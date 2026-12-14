@@ -110,9 +110,18 @@ the window when you're done.
 Get the new version of the folder (or `git pull`), then double-click
 **install.cmd** again. It keeps your settings, profile and data.
 
+## Updating
+
+More → Settings → **Updates** → **Update now**. The newest version is
+downloaded and installed over the app's code; your profile, answers,
+keys, resume, backups and database are never changed. The app restarts
+by itself. (A copy made with git is updated with git pull.)
+
 ## Something wrong?
 
 - Press **Ask** in the app.
+- More → Settings → **Save a problem report** (your name, email, phone and
+  keys are taken out), then open an issue on GitHub and attach it.
 - "Can't reach the app": double-click the desktop icon; it starts it.
 - The app's log: `backend\logs\bot.log`.
 - Gmail: the app is not verified by Google yet, so Google shows "hasn't

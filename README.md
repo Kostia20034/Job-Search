@@ -66,6 +66,8 @@ Optional, any time later in **More → Settings**:
 
 **Next time:** open **CS Basher** from your desktop (Mac: Launchpad or Desktop). It also starts by itself when you turn on your computer.
 
+**Updates:** More → Settings → **Updates** → **Update now**. It downloads the newest version and keeps your profile, answers, keys, resume and applications. (Don't download a new ZIP into a new folder: the app would start empty there.)
+
 ---
 
 ## Something went wrong?
@@ -76,6 +78,7 @@ Optional, any time later in **More → Settings**:
 | The app doesn't open | Double-click the **CS Basher** icon again and wait 30 seconds. |
 | The extension says it can't reach the app | Open the app once (it connects the extension by itself). |
 | Anything else | Press **Ask** (bottom-right in the app): the assistant knows every step. |
+| Still broken | More → Settings → **Save a problem report**, then [open an issue](https://github.com/Kostia20034/Job-Search/issues/new?template=problem.yml) and attach the file. |
 
 ---
 

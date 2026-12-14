@@ -28,7 +28,13 @@ only form questions (and chat messages) go to the free AI services.
 - **More → Settings**: bot buttons (Run morning routine now, Restart bot),
   phone access, AI keys, appearance
   (light/dark), the morning routine (on/off, time, how many jobs, favourite
-  places), sending by itself (Greenhouse, Workday, daily limit).
+  places), sending by itself (Greenhouse, Workday, daily limit),
+  Updates (Update now: newest version from GitHub; profile, answers,
+  keys, resume and applications are kept), "Save a problem report" (a
+  text file with the version, system and recent log, personal details
+  removed, to attach to a GitHub issue), and "What this app does and
+  doesn't do" (what goes to the AI, nothing sent without OK, sites may
+  not like automated applications).
 
 ## Statuses
 - Waiting: queued for preparation. Preparing: being filled now.
