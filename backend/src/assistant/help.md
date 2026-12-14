@@ -23,7 +23,7 @@ only form questions (and chat messages) go to the free AI services.
   (upload a new PDF), and answers the app learned from the user.
 - **More → Stats**: applications sent per week, replies, interviews.
 - **More → Settings**: bot buttons (Run morning routine now, Restart bot,
-  Fix missed fields), phone access, AI keys, Telegram, appearance
+  Fix missed fields, developer copies only), phone access, AI keys, Telegram, appearance
   (light/dark), the morning routine (on/off, time, how many jobs, favourite
   places), sending by itself (Greenhouse, Workday, daily limit).
 

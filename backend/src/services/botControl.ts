@@ -24,8 +24,13 @@ export type FixStatus = {
 
 const fix: FixStatus = { running: false, startedAt: null, finishedAt: null, message: "" };
 
-export function fixStatus(): FixStatus {
-  return { ...fix };
+// "Fix missed fields" changes this copy's code with Claude Code: only for
+// the developer (DEVELOPER_TOOLS=true in .env). On a friend's copy it
+// would need Claude Code and make their code drift from the shared one.
+const developerTools = () => process.env.DEVELOPER_TOOLS === "true";
+
+export function fixStatus(): FixStatus & { available: boolean } {
+  return { ...fix, available: developerTools() };
 }
 
 function busyReason(): string | null {
@@ -98,6 +103,7 @@ function claudeBin(): string {
 // Starts the run and returns at once; `notify` gets the result
 export async function startFixMissedFields(notify: (text: string) => Promise<unknown>): Promise<Result> {
   if (isDemoAccount()) return { ok: false, message: DEMO_REFUSED };
+  if (!developerTools()) return { ok: false, message: "This is a developer tool (DEVELOPER_TOOLS=true in .env)." };
   const busy = busyReason();
   if (busy) return { ok: false, message: busy };
 
