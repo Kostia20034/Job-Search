@@ -265,6 +265,7 @@ export default function SettingsScreen() {
       <GmailCard />
 
       <LiveDemo />
+      <ReportProblem />
       <AboutApp />
 
       <div className="row">
@@ -272,5 +273,33 @@ export default function SettingsScreen() {
         <span>{saved}</span>
       </div>
     </div>
+  );
+}
+
+// "Report a problem": saves a text file (version, system, recent log with
+// personal details removed) to attach to a GitHub issue
+function ReportProblem() {
+  const [message, setMessage] = useState("");
+  const save = async () => {
+    setMessage("Making the report…");
+    const r = await api<{ text: string }>("/report").catch(() => null);
+    if (!r) return setMessage("Can't reach the app.");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([r.text], { type: "text/plain" }));
+    link.download = `cs-basher-report-${new Date().toISOString().slice(0, 10)}.txt`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    setMessage("Saved to your Downloads. Open it first to check what it says, then attach it to a new issue.");
+  };
+  return (
+    <section className="card">
+      <h2>Something not working?</h2>
+      <p className="muted">Save a report and send it with a new issue on GitHub. It has the app's version, your system and the recent log, with your name, email, phone and keys taken out.</p>
+      <div className="row">
+        <button onClick={save}>📄 Save a problem report</button>
+        <a href="https://github.com/Kostia20034/Job-Search/issues/new?template=problem.yml" target="_blank" rel="noopener">Open a new issue ↗</a>
+      </div>
+      {message && <p className="muted small">{message}</p>}
+    </section>
   );
 }

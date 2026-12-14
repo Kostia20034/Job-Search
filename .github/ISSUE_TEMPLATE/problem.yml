@@ -1,0 +1,43 @@
+name: Something isn't working
+description: The app, the installer or the Chrome extension did something wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please don't paste your profile, answers, keys or emails here.
+        In the app: More → Settings → **Save a problem report**, check the file, and attach it below.
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your computer
+      options: [Windows 11, Windows 10, "Mac (Apple chip)", "Mac (Intel)", Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options: [Installing, "Set up screen", "Today / job list", "Greenhouse", "Lever", "Workday", "Ashby", "A company's own site (Fill this page)", "Gmail", "Phone", Other]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: "I pressed Apply on a Workday job; the page opened but nothing was filled."
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Job link (if it's about one job)
+  - type: textarea
+    id: error
+    attributes:
+      label: Error text on the screen (copy it, or attach a screenshot)
+  - type: textarea
+    id: report
+    attributes:
+      label: Problem report
+      description: Drag the file from More → Settings → "Save a problem report" here.

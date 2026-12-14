@@ -28,3 +28,6 @@ backend/.claude_*
 # Working notes, kept on this PC only
 CLAUDE.md
 TASKS.md
+
+# Written by the Update button: the installed version
+backend/.installed-version

@@ -3,6 +3,7 @@ import http from "node:http";
 import { chat } from "../assistant/assistant.js";
 import { keyStatus, saveKeys } from "./keysApi.js";
 import { recordApplied, deleteManual } from "../database/manualApplications.js";
+import { problemReport } from "../services/problemReport.js";
 import { phoneStatus, enablePhone } from "../services/phoneAccess.js";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
@@ -285,6 +286,7 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
     }
     json(res, 200, { results, more: links.length > 50 });
   }
+  else if (route === "GET /report") json(res, 200, { text: await problemReport() });
   else if (route === "GET /job-filters") json(res, 200, await jobFiltersView());
   else if (route === "PUT /job-filters") { await saveJobFilters(await body(req)); json(res, 200, await jobFiltersView()); }
   // Phone view: notifications, and phones that get them
