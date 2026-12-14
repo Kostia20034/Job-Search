@@ -57,9 +57,6 @@ The app opens a **Set up** screen:
 2. **Resume:** choose your resume PDF.
 3. **About you, school, work permission:** write them exactly as on a
    form. Work permission is never guessed: you set it here.
-4. **Telegram (optional):** for updates on your phone. Follow the steps
-   on the screen: make a bot with @BotFather, paste its token, send the
-   6-digit code to your bot.
 
 Press **Done**.
 

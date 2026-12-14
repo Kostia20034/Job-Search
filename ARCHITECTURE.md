@@ -19,8 +19,7 @@ runs their own copy with their own database, profile and API keys.
                                      │   │    └─ API for the Chrome extension        │
                                      │   ├─ Send queue (10-minute undo)              │
                                      │   ├─ Gmail reader (optional, read-only)       │
-                                     │   ├─ Phone notifications (Web Push)           │
-                                     │   └─ Telegram bot (optional)                  │
+                                     │   └─ Phone notifications (Web Push)           │
                                      │                                               │
                                      │  PostgreSQL: jobs, applications, submissions, │
                                      │  replies, settings, missed fields             │
@@ -105,7 +104,6 @@ browser.
 | Web UI | React, Vite, plain CSS with light and dark themes; a phone view (notifications and stats) installable on the home screen |
 | Notifications | Web Push (VAPID, service worker, `web-push`) |
 | Chrome extension | Manifest V3, plain JavaScript, content scripts and a service worker |
-| Messaging | Telegram Bot API (Telegraf), optional |
 | Email | Gmail API with OAuth 2.0 (desktop app, loopback redirect), read-only |
 | Security | AES-256-GCM, local token auth, loopback-only server |
 | Phone access | Tailscale (`tailscale serve`), optional |

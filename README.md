@@ -62,7 +62,7 @@ The app shows a **Set up** screen. Follow it:
 
 Optional, any time later in **More → Settings**:
 - **Connect Gmail**: the app reads verification codes and company replies by itself (read-only). Google may say *"hasn't verified this app"*: press **Advanced → Go to CS Basher**.
-- **Telegram**: updates on your phone.
+- **Phone**: notifications (morning summary, replies, what was sent) and stats: Settings → Use it on your phone.
 
 **Next time:** open **CS Basher** from your desktop (Mac: Launchpad or Desktop). It also starts by itself when you turn on your computer.
 
