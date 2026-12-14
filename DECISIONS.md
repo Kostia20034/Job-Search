@@ -143,4 +143,4 @@ companies.
 One double-click installer for Windows, one Terminal line for Mac; keys
 are entered and tested in the app.
 
-**Why:** the app is shared with friends who aren't developers.
+**Why:** any student looking for a job should be able to set it up in minutes, without installing developer tools by hand.

@@ -182,6 +182,12 @@ export function startExtensionApi(): void {
     return;
   }
 
+  // What the phone view may use (ui/src/Phone.tsx)
+  const PHONE_ROUTES = new Set([
+    "GET /api/ui/notifications", "GET /api/ui/stats",
+    "GET /api/ui/push/key", "POST /api/ui/push/subscribe", "POST /api/ui/push/unsubscribe"
+  ]);
+
   const server = http.createServer(async (req, res) => {
     try {
       // Only this PC's own addresses (blocks DNS-rebinding pages), and
@@ -195,6 +201,12 @@ export function startExtensionApi(): void {
       if (req.method === "GET" && !url.pathname.startsWith("/api/")) return await serveUi(res, url.pathname);
 
       if (!authorized(req, token)) return json(res, 401, { error: "Unauthorized" });
+
+      // The phone gets notifications and stats only, never the full app
+      // or the extension's routes
+      if (isPhoneHost(host) && !PHONE_ROUTES.has(`${req.method} ${url.pathname}`)) {
+        return json(res, 403, { error: "Not on the phone: open the app on your PC" });
+      }
 
       if (await handleUiApi(req, res, url, json)) return;
       // Paused: the extension neither fills, clicks Submit nor opens jobs

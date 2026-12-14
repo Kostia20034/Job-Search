@@ -8,15 +8,15 @@ type StatsData = {
   platforms: { platform: string; submitted: number; answered: number; positive: number }[];
   timing: { median_days: number | null; answered: number };
   fill?: { platform: string; week: string; percent: number; applications: number }[];
-  skills?: { postings: number; skills: { skill: string; jobs: number; percent: number }[] };
+  skills?: { postings: number; groups: { group: string; skills: { skill: string; jobs: number; percent: number }[] }[] };
 };
 
 // What companies ask for: share of recent postings naming each skill.
 // One series, ranked: horizontal bars with the share at the end;
 // hover gives the count.
-function SkillBars({ data }: { data: NonNullable<StatsData["skills"]> }) {
+type SkillRow = { skill: string; jobs: number; percent: number };
+function SkillBars({ rows, postings }: { rows: SkillRow[]; postings: number }) {
   const [hover, setHover] = useState<number | null>(null);
-  const rows = data.skills;
   const width = 640, label = 130, right = 44, row = 26, bar = 16;
   const height = rows.length * row;
   const max = Math.max(1, ...rows.map(r => r.percent));
@@ -40,7 +40,7 @@ function SkillBars({ data }: { data: NonNullable<StatsData["skills"]> }) {
       </svg>
       {hover !== null && rows[hover] && (
         <div className="tooltip" style={{ left: `${((label + w(rows[hover].percent) / 2) / width) * 100}%`, top: `${(hover * row / height) * 100}%` }}>
-          {rows[hover].skill}: <b>{rows[hover].jobs}</b> of {data.postings} postings
+          {rows[hover].skill}: <b>{rows[hover].jobs}</b> of {postings} postings
         </div>
       )}
     </div>
@@ -130,7 +130,8 @@ function DailyLine({ days }: { days: StatsData["days"] }) {
   );
 }
 
-export default function Stats() {
+// On the phone the technologies chart is left out (PC only)
+export default function Stats({ phone = false }: { phone?: boolean }) {
   const [data, setData] = useState<StatsData | null>(null);
   const [showTable, setShowTable] = useState(false);
 
@@ -151,11 +152,16 @@ export default function Stats() {
         <div className="stat"><div className="big">{data.timing.median_days ?? "–"}</div><div>days until an answer (typical)</div></div>
       </section>
 
-      {data.skills && data.skills.skills.length > 0 && (
+      {!phone && data.skills && data.skills.groups.length > 0 && (
         <section className="card">
-          <h2>What companies ask for</h2>
-          <p className="muted small">Skills named in {data.skills.postings} job postings from the last 90 days. Counted from the postings only, so it's the same for everyone.</p>
-          <SkillBars data={data.skills} />
+          <h2>Technologies companies ask for</h2>
+          <p className="muted small">Frameworks, databases, cloud and tools named in {data.skills.postings} job postings from the last 90 days (programming languages left out). Counted from the postings only, so it's the same for everyone.</p>
+          {data.skills.groups.map(g => (
+            <div key={g.group} className="tech-group">
+              <h3>{g.group}</h3>
+              <SkillBars rows={g.skills} postings={data.skills!.postings} />
+            </div>
+          ))}
         </section>
       )}
 

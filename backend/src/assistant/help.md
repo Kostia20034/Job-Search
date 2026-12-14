@@ -139,7 +139,7 @@ skills to learn or mention.
   "I need visa sponsorship". Only matching jobs show on Today and are
   picked in the morning. Nothing is deleted; changes apply at once.
 - Phone: opened through phone access, the app shows only Notifications
-  and Stats (applying needs the PC). "Turn on notifications" sends the
+  and Stats (applying needs the PC); the full app opens only on the PC. "Turn on notifications" sends the
   morning summary, company replies, what the app sent, and code requests
   to the phone. iPhone: add the app to the Home Screen first (iOS 16.4+).
 - Restart app (sidebar, under Account; also Settings → Bot): restarts the
@@ -155,8 +155,10 @@ skills to learn or mention.
   Applications, where Send still works.
 - Applications → "What was sent" (or "Answers"): every answer and where
   it came from (profile, AI draft, learned, you, agreement).
-- Stats → "What companies ask for": the skills named most in recent job
-  postings (same for everyone).
+- Stats → "Technologies companies ask for" (PC only): frameworks,
+  databases, cloud and tools (Spring Boot, Redis, AWS...) named most in
+  recent job postings, by group; programming languages are left out.
+  Counted from postings only, never your data.
 - Test mode (Settings → Sending by myself): forms are filled, nothing
   is sent by the app. Stats → "How much I filled by myself" shows how
   much of each form the app filled, per platform and week.

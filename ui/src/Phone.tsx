@@ -4,9 +4,9 @@ import Stats from "./Stats";
 
 // The phone view: notifications and stats only (applying needs the PC
 // and its Chrome extension). Opened through phone access, not on the PC.
+// (On the PC, ?phone shows this view for a check.)
 export const isPhoneView = () =>
-  (!["127.0.0.1", "localhost"].includes(location.hostname) && !new URLSearchParams(location.search).has("full")) ||
-  new URLSearchParams(location.search).has("phone");
+  !["127.0.0.1", "localhost"].includes(location.hostname) || new URLSearchParams(location.search).has("phone");
 
 type Note = { id: number; kind: string; title: string; body: string; createdAt: string };
 const ICON: Record<string, string> = { morning: "☀️", reply: "📬", sent: "📤", code: "🔑" };
@@ -108,8 +108,8 @@ export function PhoneApp() {
           <button className={tab === "stats" ? "chip active" : "chip"} onClick={() => setTab("stats")}>Stats</button>
         </div>
       </header>
-      <main>{tab === "notifications" ? <Notifications /> : <Stats />}</main>
-      <p className="muted small phone-foot">Applying happens on your PC. <a href="?full">Open the full app</a></p>
+      <main>{tab === "notifications" ? <Notifications /> : <Stats phone />}</main>
+      <p className="muted small phone-foot">Applying happens on your PC.</p>
     </div>
   );
 }
