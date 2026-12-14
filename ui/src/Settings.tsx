@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AiKeys } from "./Keys";
+import { AboutApp } from "./About";
 import { GmailCard } from "./Gmail";
 import { JobFiltersCard } from "./JobFilters";
 import { themeChoice, setTheme, type ThemeChoice } from "./theme";
@@ -264,6 +265,7 @@ export default function SettingsScreen() {
       <GmailCard />
 
       <LiveDemo />
+      <AboutApp />
 
       <div className="row">
         <button className="primary" onClick={save}>Save</button>

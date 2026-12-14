@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "./api";
 import { AiKeys, type KeyStatus } from "./Keys";
+import { AboutApp } from "./About";
 
 // First run of a new copy: the facts every application needs. Work
 // permission is never pre-filled; voluntary questions offer "don't
@@ -101,6 +102,8 @@ export default function Setup({ start, onDone }: { start: ProfileData; onDone: (
         <h1>Let's set you up</h1>
         <p className="muted">Fill this in once. The app copies these answers into every application, so write them exactly as you would on a form. You can change everything later on the Profile screen.</p>
       </section>
+
+      <AboutApp first />
 
       <AiKeys />
 
