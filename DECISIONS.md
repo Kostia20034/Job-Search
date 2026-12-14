@@ -16,11 +16,19 @@ The design stays movable to a server later.
 
 Greenhouse is filled and sent by the app's Playwright browser. Lever,
 Workday, Ashby and company sites are filled by a Chrome extension in the
-user's own browser, and the user presses Submit.
+user's own browser. On Lever, Ashby and company sites the user always
+presses Submit. On Workday the extension presses Submit itself only with
+the user's approval: the user pressed Apply on that job, or turned on
+"send Workday by myself" (with a daily cap), and only when no required
+field is empty and Workday shows no error. It stops at any CAPTCHA or
+human check and hands it to the user.
 
 **Why:** those sites block automated browsers. Disguising the bot to get
 past their checks would be dishonest and fragile, so the work moves to a
-real browser with a real person in control.
+real browser with a real person in control. Workday's Submit button is
+the one exception the user can switch on: the user is signed in in their
+own browser, chose the job or the standing rule, and can turn it off;
+the extension never hides what it is or gets past a human check.
 
 ## Truthful answers over more answers
 

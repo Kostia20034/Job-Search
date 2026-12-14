@@ -118,5 +118,8 @@ Get the new version of the folder (or `git pull`), then double-click
 - Press **Ask** in the app.
 - "Can't reach the app": double-click the desktop icon; it starts it.
 - The app's log: `backend\logs\bot.log`.
-- Gmail features (reading company replies) are only for the owner's
-  copy for now.
+- Gmail: the app is not verified by Google yet, so Google shows "hasn't
+  verified this app" and at most 100 people can connect it. That is
+  fine for a small group; a public release needs Google's verification
+  of the Gmail permission. Gmail stays optional: the code box and "Got a
+  reply" work without it.
