@@ -228,6 +228,7 @@ export default function SettingsScreen() {
       </section>
       <Learning />
       <BotControls />
+      <AppUpdate />
       <PhoneAccess />
       <AiKeys />
       <Appearance />
@@ -303,3 +304,41 @@ function ReportProblem() {
     </section>
   );
 }
+
+type UpdateInfo = { running: boolean; step: string; message: string; current: string | null; latest: string | null; available: boolean; clone: boolean; error?: string };
+
+// Update: the newest version from GitHub; keeps the user's data
+function AppUpdate() {
+  const [info, setInfo] = useState<UpdateInfo | null>(null);
+  const [message, setMessage] = useState("");
+  const load = () => api<UpdateInfo>("/update").then(setInfo).catch(() => {});
+  useEffect(() => { load(); }, []);
+  // While it runs: check every 3 seconds; the app restarts at the end
+  useEffect(() => {
+    if (!info?.running) return;
+    const timer = setInterval(load, 3000);
+    return () => clearInterval(timer);
+  }, [info?.running]);
+
+  const update = async () => {
+    if (!confirm("Update the app now? It takes a few minutes and restarts the app. Your profile, answers, keys and applications are kept.")) return;
+    const r = await api<{ ok: boolean; message: string }>("/update", { method: "POST" }).catch(() => ({ ok: false, message: "Can't reach the app." }));
+    setMessage(r.message);
+    load();
+  };
+  if (!info) return null;
+  const short = (v: string | null) => v ? v.slice(0, 7) : "unknown";
+  return (
+    <section className="card">
+      <h2>Updates</h2>
+      {info.running ? <p>⏳ {info.step || "Updating"}…</p>
+        : info.error ? <p className="muted">{info.error}</p>
+        : info.available ? <p>A new version is ready ({short(info.latest)}; you have {short(info.current)}).</p>
+        : <p className="ok">✓ You have the newest version ({short(info.current)}).</p>}
+      {!info.running && info.available && <button className="primary" onClick={update}>⬇️ Update now</button>}
+      {(message || info.message) && !info.running && <p className="muted small">{info.message || message}</p>}
+      <p className="muted small">Your profile, answers, keys, resume and applications are never changed by an update.</p>
+    </section>
+  );
+}
+

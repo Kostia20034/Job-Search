@@ -359,3 +359,22 @@ test("Problem report removes personal details", async () => {
   assert.ok(out.includes("https://x.com/apply"));
   assert.ok(out.includes("a key problem"));
 });
+
+test("Update never overwrites personal files", async () => {
+  const { copyOver } = await import("../src/services/appUpdate.js");
+  const { mkdtemp, mkdir, writeFile, readFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const from = await mkdtemp(join(tmpdir(), "upd-from-"));
+  const to = await mkdtemp(join(tmpdir(), "upd-to-"));
+  for (const dir of ["backend/src", "backend/backups", "ui/node_modules"]) {
+    await mkdir(join(from, dir), { recursive: true });
+    await mkdir(join(to, dir), { recursive: true });
+  }
+  const mine = ["backend/.env", "backend/profile.json", "backend/answers.json", "backend/resume.txt", "backend/backups/db.sql", "ui/node_modules/x.js"];
+  for (const f of mine) { await writeFile(join(to, f), "MINE"); await writeFile(join(from, f), "NEW"); }
+  await writeFile(join(from, "backend/src/main.ts"), "NEW CODE");
+  await copyOver(from, to);
+  for (const f of mine) assert.equal(await readFile(join(to, f), "utf8"), "MINE", f);
+  assert.equal(await readFile(join(to, "backend/src/main.ts"), "utf8"), "NEW CODE");
+});
