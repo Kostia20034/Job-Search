@@ -6,7 +6,7 @@ mkdir -p logs
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # Only one bot at a time
-if pgrep -f "src/telegram/testBot.ts" >/dev/null; then
+if pgrep -f "src/main.ts" >/dev/null; then
   echo "Bot already running, not starting a second one."
   exit 0
 fi
@@ -15,7 +15,7 @@ fi
 export JH_LOOP=1
 while true; do
   echo "[$(date)] Starting bot" >> logs/bot.log
-  node --import tsx src/telegram/testBot.ts >> logs/bot.log 2>&1
+  node --import tsx src/main.ts >> logs/bot.log 2>&1
   echo "[$(date)] Bot stopped (exit $?), restarting in 10 seconds" >> logs/bot.log
   sleep 10
 done

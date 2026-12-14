@@ -10,7 +10,7 @@ import { jobKey } from "../src/database/manualApplications.js";
 import { cleanTitle } from "../src/api/pageApplications.js";
 import { validAction } from "../src/assistant/assistant.js";
 import { skillsIn } from "../src/filters/skills.js";
-import { waitForCode, giveCode, pendingCodes, attachTelegramMessage, applicationForTelegramReply } from "../src/services/codeRequests.js";
+import { waitForCode, giveCode, pendingCodes } from "../src/services/codeRequests.js";
 import { gmailConnected } from "../src/services/gmailCodes.js";
 import { cleanJobFilters } from "../src/filters/jobFilters.js";
 import { learnFrom, adjustFor, titleWords } from "../src/filters/learning.js";
@@ -289,19 +289,14 @@ test("field names in What was sent", () => {
     ["GitHub", "School", "Location", "First name", "Start month", "Race", "Current job"]);
 });
 
-test("Verification codes: app box and Telegram share one wait", async () => {
+test("Verification codes: the app's code box answers each wait", async () => {
   const first = waitForCode(7, "Acme", false);
   const second = waitForCode(8, "Globex", true);
-  attachTelegramMessage(8, 555);
   assert.deepEqual(pendingCodes().map(c => c.id).sort(), [7, 8]);
-  // A Telegram reply finds its request; with two waiting, a loose one doesn't
-  assert.equal(applicationForTelegramReply(555), 8);
-  assert.equal(applicationForTelegramReply(undefined), undefined);
   assert.equal(giveCode(7, "not a code!"), "bad");
   assert.equal(giveCode(7, " ab12-cd34 "), "ok");
   assert.equal(await first, "ab12cd34");
   assert.equal(giveCode(7, "ab12cd34"), "none");
-  assert.equal(applicationForTelegramReply(undefined), 8);
   assert.equal(giveCode(8, "ZZ99YY88"), "ok");
   assert.equal(await second, "ZZ99YY88");
   assert.equal(pendingCodes().length, 0);

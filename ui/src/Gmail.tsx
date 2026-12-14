@@ -60,7 +60,7 @@ export function GmailCard() {
 }
 
 // A verification code the app is waiting for (Greenhouse emailed it
-// while sending): typed here, or in Telegram
+// while sending): typed here
 export function CodeBox() {
   const [codes, setCodes] = useState<{ id: number; company: string; retry: boolean }[]>([]);
   const [typed, setTyped] = useState<Record<number, string>>({});

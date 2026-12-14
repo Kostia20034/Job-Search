@@ -1,10 +1,10 @@
 import { createInterface } from "node:readline";
 
 // Longer than the bot's wait: up to 2 minutes for Gmail (admin)
-// plus 10 minutes for a code relayed in Telegram
+// plus 10 minutes for a code typed in the app
 const WAIT_MS = 13 * 60 * 1000;
 
-// Asks the parent process (the Telegram bot) for the email
+// Asks the parent process (the app) for the email
 // verification code and waits for one line on stdin.
 // When run by hand, the code can be typed into the terminal.
 // The code itself is never printed or stored.

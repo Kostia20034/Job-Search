@@ -30,7 +30,7 @@ type Sent = {
 };
 const APPROVAL: Record<string, string> = {
   auto: "sent by the app (your standing OK on Autopilot)", choice: "sent after you pressed Apply", review: "sent from the review window",
-  telegram: "sent from Telegram", extension: "you pressed Submit in your browser", user: "you marked it as sent", email: "confirmed by the company's email"
+  button: "you pressed Send in the app", telegram: "sent from Telegram", extension: "you pressed Submit in your browser", user: "you marked it as sent", email: "confirmed by the company's email"
 };
 const SOURCE_CLASS: Record<string, string> = { "AI draft": "src-ai", "Learned answer": "src-learned", "You": "src-you", "Agreement (you allowed it)": "src-agree" };
 
@@ -184,6 +184,37 @@ export default function Applications() {
       </table>
       {!shown.length && <p className="muted">Nothing here.</p>}
       {details !== null && <SentPanel id={details} onClose={() => setDetails(null)} />}
+      <AppliedElsewhere onDone={load} />
+    </div>
+  );
+}
+
+// Jobs the user applied to without the app: saved as sent, so the app
+// never picks them; added by mistake ones can be taken back
+function AppliedElsewhere({ onDone }: { onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [links, setLinks] = useState("");
+  const [result, setResult] = useState<string[]>([]);
+  const run = async (remove: boolean) => {
+    const r = await api<{ results: { result: string }[]; more: boolean }>("/applications/manual", {
+      method: "POST", body: JSON.stringify({ links, remove })
+    }).catch(() => null);
+    if (!r) return setResult(["Can't reach the app."]);
+    setResult([...r.results.map(x => x.result), ...(r.more ? ["Only the first 50 links were used."] : [])]);
+    if (r.results.length) setLinks("");
+    onDone();
+  };
+  if (!open) return <p className="muted small" style={{ marginTop: 16 }}><a href="#" onClick={e => { e.preventDefault(); setOpen(true); }}>Applied to jobs without the app? Add them</a></p>;
+  return (
+    <div className="applied-elsewhere">
+      <h3>Jobs I applied to myself</h3>
+      <p className="muted small">Paste the job links, one per line. They are saved as sent, and the app never picks them.</p>
+      <textarea rows={3} value={links} onChange={e => setLinks(e.target.value)} placeholder="https://..." />
+      <div className="row">
+        <button className="primary" disabled={!links.trim()} onClick={() => run(false)}>Add as sent</button>
+        <button className="ghost" disabled={!links.trim()} onClick={() => run(true)}>Remove (added by mistake)</button>
+      </div>
+      {result.length > 0 && <ul className="small">{result.map((r, i) => <li key={i}>{r}</li>)}</ul>}
     </div>
   );
 }

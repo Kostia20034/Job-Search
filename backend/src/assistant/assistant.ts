@@ -84,7 +84,6 @@ async function appState() {
       aiWorking: aiAvailable(),
       profileComplete: profile ? !profile.setupNeeded : false,
       resume: Boolean(profile?.resume),
-      telegram: keys.telegramConnected ? "connected" : keys.telegram ? "token saved, not paired" : "off",
       gmail: keys.gmail
     },
     applications: counts,

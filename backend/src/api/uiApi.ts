@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 import http from "node:http";
 import { chat } from "../assistant/assistant.js";
-import { keyStatus, saveKeys, newPairingCode } from "./keysApi.js";
+import { keyStatus, saveKeys } from "./keysApi.js";
+import { recordApplied, deleteManual } from "../database/manualApplications.js";
 import { phoneStatus, enablePhone } from "../services/phoneAccess.js";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
@@ -38,8 +39,6 @@ const actions: {
   prepare?: () => void;
   replies?: () => Promise<unknown>;
   restart?: () => Promise<{ ok: boolean; message: string }>;
-  fixFields?: () => Promise<{ ok: boolean; message: string }>;
-  fixStatus?: () => unknown;
   application?: (action: "review" | "submit" | "retry" | "not-sent" | "sent", id: number) => Promise<{ ok: boolean; message: string }>;
 } = {};
 
@@ -274,6 +273,18 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
     const outcome = String((await body(req)).outcome) as ManualOutcome;
     json(res, 200, MANUAL_OUTCOMES.includes(outcome) ? await setManualReply(Number(replied[1]), outcome) : { ok: false, message: "Unknown reply" });
   }
+  // Jobs the user applied to without the app (links): saved as sent so
+  // they are never picked; "remove" takes back only ones added this way
+  else if (route === "POST /applications/manual") {
+    const input = await body(req);
+    const links = String(input.links ?? "").match(/https?:\/\/\S+/g) ?? [];
+    const action = input.remove === true ? deleteManual : recordApplied;
+    const results = [];
+    for (const link of links.slice(0, 50)) {
+      results.push(await action(link).catch(error => ({ url: link, result: `❌ ${String(error).slice(0, 80)}` })));
+    }
+    json(res, 200, { results, more: links.length > 50 });
+  }
   else if (route === "GET /job-filters") json(res, 200, await jobFiltersView());
   else if (route === "PUT /job-filters") { await saveJobFilters(await body(req)); json(res, 200, await jobFiltersView()); }
   // Phone view: notifications, and phones that get them
@@ -332,14 +343,10 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
       void actions.daily()
         .catch(error => console.error("Daily run failed:", error))
         .finally(() => { dailyRunning = false; });
-      json(res, 200, { started: true, message: "Started: finding jobs and preparing applications. Results come to Telegram." });
+      json(res, 200, { started: true, message: "Started: finding jobs and preparing applications. Results show on Today and Applications." });
     }
   } else if (route === "POST /run/restart" && actions.restart) {
     json(res, 200, await actions.restart());
-  } else if (route === "POST /run/fix-fields" && actions.fixFields) {
-    json(res, 200, await actions.fixFields());
-  } else if (route === "GET /run/fix-fields" && actions.fixStatus) {
-    json(res, 200, actions.fixStatus());
   } else if (route === "POST /assistant") {
     const input = await body(req);
     json(res, 200, await chat(Array.isArray(input.messages) ? input.messages : [], String(input.screen ?? "")));
@@ -347,8 +354,6 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
     json(res, 200, keyStatus());
   } else if (route === "POST /keys") {
     json(res, 200, await saveKeys(await body(req)));
-  } else if (route === "POST /keys/telegram-code") {
-    json(res, 200, { code: newPairingCode() });
   } else if (route === "GET /phone") {
     json(res, 200, await phoneStatus());
   } else if (route === "POST /phone") {

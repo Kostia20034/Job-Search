@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "./api";
-import { AiKeys, TelegramKey, type KeyStatus } from "./Keys";
+import { AiKeys, type KeyStatus } from "./Keys";
 
 // First run of a new copy: the facts every application needs. Work
 // permission is never pre-filled; voluntary questions offer "don't
@@ -154,8 +154,6 @@ export default function Setup({ start, onDone }: { start: ProfileData; onDone: (
           ))}
         </div>
       </section>
-
-      <TelegramKey />
 
       <div className="row sticky-save">
         <button className="primary" onClick={finish}>Done: start using the app</button>

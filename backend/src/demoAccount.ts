@@ -3,7 +3,7 @@
 // (src/services/demoAccountRunner.ts). It has its own database
 // (<name>_demo, with the real job list copied in), its own folder
 // outside the repository (~/.ai-job-hunter/demo: profile, answers,
-// resume, documents), port 4318, and no Telegram, Gmail or backups.
+// resume, documents), port 4318, and no Gmail or backups.
 // It never submits (src/config/account.ts guards) and test mode is
 // always on. It ends with the bot that started it.
 
@@ -104,14 +104,14 @@ async function main() {
     EXTENSION_API_PORT: String(DEMO_PORT),
     DOCUMENTS_DIR: path.join(DEMO_HOME, "documents")
   });
-  // No Telegram, no Gmail, no Claude fixes for the made-up person
+  // No Gmail for the made-up person
   for (const key of Object.keys(process.env)) {
-    if (/^(TELEGRAM_|GMAIL_|ADMIN_TELEGRAM_ID$|JH_LOOP$)/.test(key)) delete process.env[key];
+    if (/^(GMAIL_|JH_LOOP$)/.test(key)) delete process.env[key];
   }
   process.chdir(DEMO_HOME);
   followParent();
 
-  await import("./telegram/testBot.js");
+  await import("./main.js");
 }
 
 main().catch(error => {

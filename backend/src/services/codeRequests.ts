@@ -1,6 +1,6 @@
 // Verification codes the app is waiting for (a Greenhouse submission
 // that asks for the code it emailed). The user types it in the app (the
-// code box) or replies in Telegram; whichever comes first is used.
+// code box), unless Gmail gave it first.
 // Held in memory only; a code is never logged or stored.
 
 type Pending = {
@@ -8,7 +8,6 @@ type Pending = {
   retry: boolean;
   resolve: (code: string | null) => void;
   timer: NodeJS.Timeout;
-  telegramMessage?: number;
 };
 
 export const CODE_WAIT_MS = 10 * 60 * 1000;
@@ -31,25 +30,9 @@ export function waitForCode(id: number, company: string, retry: boolean): Promis
   });
 }
 
-export function attachTelegramMessage(id: number, messageId: number) {
-  const request = pending.get(id);
-  if (request) request.telegramMessage = messageId;
-}
-
 // For the app's code box
 export function pendingCodes(): { id: number; company: string; retry: boolean }[] {
   return [...pending].map(([id, p]) => ({ id, company: p.company, retry: p.retry }));
-}
-
-export function pendingCount(): number {
-  return pending.size;
-}
-
-// The application a Telegram reply belongs to: the request it replies
-// to, else the only one waiting
-export function applicationForTelegramReply(replyTo: number | undefined): number | undefined {
-  for (const [id, p] of pending) if (replyTo !== undefined && p.telegramMessage === replyTo) return id;
-  return pending.size === 1 ? [...pending.keys()][0] : undefined;
 }
 
 export function cleanCode(text: string): string | null {

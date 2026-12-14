@@ -5,7 +5,7 @@ import { isDemoAccount } from "../config/account.js";
 // Reads emailed verification codes and Workday account verification
 // links from the user's Gmail (read-only access), for users who
 // connected Gmail in Settings (gmailConnect.ts); others type codes in
-// the app or Telegram. Codes are never
+// the app. Codes are never
 // logged or stored; message IDs are kept in memory so one email
 // is not used twice.
 

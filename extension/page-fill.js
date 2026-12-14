@@ -41,7 +41,7 @@
     const result = await send({ type: "pg-submitted", url: location.href });
     status(result.ok
       ? `🎉 Recorded as submitted${result.company ? ` (${result.company})` : ""}.`
-      : "The app has no application for this page. Use /applied in Telegram.");
+      : "The app has no application for this page. After you submit, press \"I submitted this\" in the extension.");
   });
 
   // ---------- reading the form ----------

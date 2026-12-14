@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AiKeys, TelegramKey } from "./Keys";
+import { AiKeys } from "./Keys";
 import { GmailCard } from "./Gmail";
 import { JobFiltersCard } from "./JobFilters";
 import { themeChoice, setTheme, type ThemeChoice } from "./theme";
@@ -33,28 +33,15 @@ function Learning() {
 }
 
 type Result = { ok?: boolean; started?: boolean; message: string };
-type FixStatus = { running: boolean; finishedAt: string | null; message: string; available?: boolean };
-
-// Buttons that control the bot: run now, restart, fix missed fields
+// Buttons that control the bot: run now, restart
 function BotControls() {
   const [message, setMessage] = useState("");
-  const [fix, setFix] = useState<FixStatus | null>(null);
-
-  const loadFix = () => api<FixStatus>("/run/fix-fields").then(setFix).catch(() => {});
-
-  // The fix run takes minutes: check on it while it runs
-  useEffect(() => {
-    loadFix();
-    const timer = setInterval(loadFix, 5000);
-    return () => clearInterval(timer);
-  }, []);
 
   const press = async (path: string, question: string) => {
     if (!confirm(question)) return;
     const result: Result = await api<Result>(path, { method: "POST" })
       .catch(() => ({ ok: false, message: "Can't reach the app." }));
     setMessage(`${result.ok === false || result.started === false ? "" : "✅"} ${result.message}`);
-    loadFix();
   };
 
   return (
@@ -63,19 +50,8 @@ function BotControls() {
       <div className="row">
         <button onClick={() => press("/run/daily", "Run the morning routine now? It finds new jobs and prepares applications.")}>Run morning routine now</button>
         <button onClick={() => press("/run/restart", "Restart the bot? It's back in about 15 seconds.")}>🔄 Restart bot</button>
-        {fix?.available && (
-          <button disabled={fix.running} onClick={() => press("/run/fix-fields",
-            "Let Claude fix the fields the app missed? It changes the code, runs the tests, and commits only if they pass.")}>
-            {fix.running ? "Fixing…" : "🔧 Fix missed fields"}
-          </button>
-        )}
       </div>
       {message && <div className="message">{message}</div>}
-      {fix?.message && !fix.running && fix.finishedAt && (
-        <div className="message small" style={{ whiteSpace: "pre-wrap" }}>
-          Last fix ({new Date(fix.finishedAt).toLocaleString()}): {fix.message}
-        </div>
-      )}
     </section>
   );
 }
@@ -253,7 +229,6 @@ export default function SettingsScreen() {
       <BotControls />
       <PhoneAccess />
       <AiKeys />
-      <TelegramKey />
       <Appearance />
       <JobFiltersCard />
 

@@ -789,7 +789,7 @@
     const auto = sessionStorage.getItem("__jobHunterAuto") === "1";
     sessionStorage.removeItem("__jobHunterAuto");
     send({ type: "submitted-url", url: jobUrl, auto }).then(r => {
-      status(r?.ok ? "🎉 Recorded as submitted." : "Submitted. The app could not match this job; use /applied in Telegram.");
+      status(r?.ok ? "🎉 Recorded as submitted." : "Submitted. The app could not match this job; add it in the app: Applications → 'Applied to jobs without the app?'.");
     });
   }
 

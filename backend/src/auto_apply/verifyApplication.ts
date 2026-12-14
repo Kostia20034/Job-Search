@@ -51,7 +51,7 @@ export async function verifyApplication(page: Page) {
       }
 
       // The emailed security code (8 boxes, security-input-0..7) is
-      // entered at submit time through the Telegram relay; it is never
+      // entered at submit time through the app's code box; it is never
       // a missing answer during preparation or review
       if (/^security-input-\d+$/.test(field.id)) {
         continue;

@@ -444,7 +444,7 @@ async function main() {
             WHERE application_url = $1
           `, [url, JSON.stringify({ submission: { clickedAt } })]);
         },
-        // Emailed verification code, relayed by the user via Telegram
+        // Emailed verification code, from Gmail or typed in the app
         attempt => requestVerificationCode(attempt),
         // CAPTCHA: the bot tells the user to solve it in the browser
         reason => console.log(`HUMAN_REQUIRED: ${reason}`)

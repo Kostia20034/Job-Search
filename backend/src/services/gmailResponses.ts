@@ -330,23 +330,3 @@ export async function checkReplies(): Promise<CheckResult> {
 
   return { checked: replies.length, changed };
 }
-
-// Totals for Telegram, from the saved data
-export async function replyTotals() {
-  const row = (await pool.query(`
-    SELECT count(*)::int AS submitted,
-           count(*) FILTER (WHERE outcome = 'rejected')::int AS rejected,
-           count(*) FILTER (WHERE outcome = 'interview')::int AS interview,
-           count(*) FILTER (WHERE outcome = 'assessment')::int AS assessment,
-           count(*) FILTER (WHERE outcome = 'next_step')::int AS next_step,
-           count(*) FILTER (WHERE outcome = 'offer')::int AS offer,
-           (SELECT count(DISTINCT submission_id)::int FROM email_replies WHERE submission_id IS NOT NULL) AS answered,
-           (SELECT count(*)::int FROM email_replies WHERE submission_id IS NULL AND outcome = 'rejected') AS outside_rejected,
-           (SELECT count(*)::int FROM email_replies WHERE submission_id IS NULL AND outcome IN ('next_step', 'interview', 'assessment', 'offer')) AS outside_positive
-    FROM submissions
-  `)).rows[0];
-  return row as {
-    submitted: number; rejected: number; interview: number; assessment: number; next_step: number; offer: number; answered: number;
-    outside_rejected: number; outside_positive: number;
-  };
-}

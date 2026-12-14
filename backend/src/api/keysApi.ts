@@ -1,4 +1,3 @@
-import { randomInt } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
 
@@ -8,12 +7,11 @@ import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
 
 const ENV_FILE = ".env";
 
-export type KeyName = "groq" | "gemini" | "telegram";
+export type KeyName = "groq" | "gemini";
 
 const VARIABLE: Record<KeyName, string> = {
   groq: "GROQ_API_KEY",
-  gemini: "GEMINI_API_KEY",
-  telegram: "TELEGRAM_BOT_TOKEN"
+  gemini: "GEMINI_API_KEY"
 };
 
 export function keyStatus() {
@@ -21,8 +19,6 @@ export function keyStatus() {
   return {
     groq: has("GROQ_API_KEY"),
     gemini: has("GEMINI_API_KEY"),
-    telegram: has("TELEGRAM_BOT_TOKEN"),
-    telegramConnected: has("TELEGRAM_BOT_TOKEN") && has("TELEGRAM_USER_ID") && has("TELEGRAM_CHAT_ID"),
     gmail: has("GMAIL_REFRESH_TOKEN")
   };
 }
@@ -43,11 +39,7 @@ export async function testKey(name: KeyName, value: string): Promise<boolean> {
   if (name === "groq") {
     return reachable("https://api.groq.com/openai/v1/models", { headers: { authorization: `Bearer ${key}` } });
   }
-  if (name === "gemini") {
-    return reachable("https://generativelanguage.googleapis.com/v1beta/models", { headers: { "x-goog-api-key": key } });
-  }
-  if (!/^\d+:[\w-]+$/.test(key)) return false;
-  return reachable(`https://api.telegram.org/bot${key}/getMe`);
+  return reachable("https://generativelanguage.googleapis.com/v1beta/models", { headers: { "x-goog-api-key": key } });
 }
 
 // Sets variables in .env (other lines kept) and in this process
@@ -84,21 +76,4 @@ export async function saveKeys(input: Partial<Record<KeyName, string>>) {
 
   if (Object.keys(good).length) await writeEnv(good);
   return { saved: Object.keys(good).length, wrong, status: keyStatus() };
-}
-
-// Telegram pairing: the page shows a code, the user sends it to their
-// bot, and the bot saves who they are (src/telegram/bot.ts). A
-// stranger who finds the bot cannot take it over without the code.
-let pairing: { code: string; until: number } | null = null;
-
-export function newPairingCode(): string {
-  pairing = { code: String(randomInt(100000, 1000000)), until: Date.now() + 15 * 60_000 };
-  return pairing.code;
-}
-
-export function pairingMatches(text: string): boolean {
-  if (!pairing || Date.now() > pairing.until) return false;
-  const ok = text.trim() === pairing.code;
-  if (ok) pairing = null;
-  return ok;
 }

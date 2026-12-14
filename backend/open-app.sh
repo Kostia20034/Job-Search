@@ -7,7 +7,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 up() { [ "$(curl -s -o /dev/null -m 1 -w '%{http_code}' "$URL/")" = "200" ]; }
 
-if ! pgrep -f "src/telegram/testBot.ts" >/dev/null; then
+if ! pgrep -f "src/main.ts" >/dev/null; then
   nohup /bin/bash "$DIR/start-bot.sh" >/dev/null 2>&1 &
   disown
 fi

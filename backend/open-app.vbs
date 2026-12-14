@@ -17,7 +17,7 @@ Function BotRunning()
   Set processes = GetObject("winmgmts:\\.\root\cimv2").ExecQuery("SELECT CommandLine FROM Win32_Process WHERE Name = 'node.exe'")
   For Each p In processes
     If Not IsNull(p.CommandLine) Then
-      If InStr(1, p.CommandLine, "testBot.ts", vbTextCompare) > 0 Then BotRunning = True
+      If InStr(1, p.CommandLine, "src\main.ts", vbTextCompare) > 0 Then BotRunning = True
     End If
   Next
 End Function

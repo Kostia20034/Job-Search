@@ -17,13 +17,16 @@ only form questions (and chat messages) go to the free AI services.
   Needs you, Sent, Replies. Buttons: Review (opens a window to check and
   fix a Greenhouse application), Send (sends a ready Greenhouse one), Try
   again (prepares a failed one again), I sent it (you sent it yourself),
-  It wasn't sent, Letter (reads the cover letter the app wrote).
+  It wasn't sent, Letter (reads the cover letter the app wrote). At the
+  bottom, "Applied to jobs without the app? Add them": paste job links to
+  save them as sent (the app never picks them), or remove ones added by
+  mistake.
 - **More → Profile**: name, contact, address, school, latest job,
   preferences, work permission answers, voluntary questions, the resume
   (upload a new PDF), and answers the app learned from the user.
 - **More → Stats**: applications sent per week, replies, interviews.
-- **More → Settings**: bot buttons (Run morning routine now, Restart bot,
-  Fix missed fields, developer copies only), phone access, AI keys, Telegram, appearance
+- **More → Settings**: bot buttons (Run morning routine now, Restart bot),
+  phone access, AI keys, appearance
   (light/dark), the morning routine (on/off, time, how many jobs, favourite
   places), sending by itself (Greenhouse, Workday, daily limit).
 
@@ -50,7 +53,7 @@ only form questions (and chat messages) go to the free AI services.
   "Fill this page", check, press the site's Submit, then the extension's
   "I submitted this".
 - Email codes: Workday and others sometimes email a code. The user
-  types it in the page (or sends it to the Telegram bot if asked).
+  types it in the page (or in the app's code box if asked).
 
 ## The morning routine
 Every morning at the set time (Settings) the app finds new jobs, picks
@@ -85,9 +88,6 @@ skills to learn or mention.
 4. Chrome extension: open chrome://extensions, turn on Developer mode
    (top right), "Load unpacked", choose the folder "extension" inside
    the app folder. It connects to the app by itself.
-5. Optional: Telegram for phone updates: Settings → Telegram, make a bot
-   with @BotFather (https://t.me/BotFather, /newbot), paste the token,
-   then send the 6-digit code to the bot.
 6. Optional: phone app: install Tailscale on the PC and the phone (same
    account), Settings → "Turn on phone access", copy the link to the
    phone, open it, Share → Add to Home Screen.
@@ -131,7 +131,7 @@ skills to learn or mention.
   changes or deletes). Google may say the app isn't verified: press
   Advanced → Go to CS Basher. Disconnect anytime. Without Gmail: when
   Greenhouse emails a code, a box appears at the top of the app to paste
-  it (or reply in Telegram); mark replies in Applications with the Reply
+  it; mark replies in Applications with the Reply
   menu (No reply yet, Next step, Test, Interview, Rejected, Offer).
 - Which jobs I look for (Settings): job type (internships, new grad),
   fields (Software, AI/ML/Data, Hardware, Product, Quant), words the title

@@ -298,7 +298,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }).catch(() => null);
         id = response ? (await response.json()).id : null;
         if (!id) {
-          await setStatus("Submitted a job the app does not know. Use /applied in Telegram to record it.");
+          await setStatus("Submitted a job the app does not know. Add it in the app: Applications → 'Applied to jobs without the app?'.");
           return;
         }
       }
