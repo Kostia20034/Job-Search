@@ -91,6 +91,6 @@ export type Settings = {
 
 // How much the app does by itself, in plain words
 export const MODES: [Mode, string, string, string][] = [
-  ["autopilot", "🚀", "Autopilot", "I pick jobs, fill them, and send the ones I could fill completely. You only see what I couldn't finish."],
+  ["autopilot", "🚀", "Autopilot", "I pick jobs, fill them, and send the Greenhouse ones I could fill completely. Workday and other sites wait for you (unless you turn on Workday below)."],
   ["manual", "🎮", "Manual", "I suggest jobs. You read about each one and press Apply; I fill it and send it (Lever and company sites: you press Submit)."]
 ];

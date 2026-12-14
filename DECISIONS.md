@@ -93,11 +93,14 @@ shape, and a history that cleanup can never delete.
 
 ## Two modes: Autopilot and Manual
 
-Autopilot picks, fills and sends fully verified forms by itself; Manual
-only finds jobs, and the user presses Apply on each.
+Autopilot picks, fills and sends fully verified Greenhouse forms by
+itself; Manual only finds jobs, and the user presses Apply on each.
+Pressing Submit on Workday is a separate switch that no mode turns on.
 
 **Why:** some people want hands-off volume, others want to choose every
-job. A mode is just a preset of the same switches.
+job. A mode is just a preset of the same switches. Workday's Submit is
+clicked in the user's own browser under their name, so only the user
+turns it on, knowingly.
 
 ## Learning from the user, not from guesses
 

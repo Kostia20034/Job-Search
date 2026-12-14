@@ -333,3 +333,16 @@ test("Job filters keep only known values and tidy word lists", () => {
   // Nothing given: every type and field
   assert.equal(cleanJobFilters({}).types.length, 2);
 });
+
+test("Autopilot never turns on Workday's Submit; Manual turns it off", async () => {
+  const { DEFAULT_SETTINGS, withMode, modeOf } = await import("../src/settings.js");
+  const off = withMode(DEFAULT_SETTINGS, "autopilot");
+  assert.equal(off.autoSubmit.workday, false);
+  assert.equal(modeOf(off), "autopilot");
+  // The user's own switch is kept, and it is still Autopilot
+  const on = withMode({ ...off, autoSubmit: { ...off.autoSubmit, workday: true } }, "autopilot");
+  assert.equal(on.autoSubmit.workday, true);
+  assert.equal(modeOf(on), "autopilot");
+  assert.equal(withMode(on, "manual").autoSubmit.workday, false);
+  assert.equal(modeOf({ ...withMode(on, "manual"), autoSubmit: { ...on.autoSubmit, greenhouse: false } }), "custom");
+});

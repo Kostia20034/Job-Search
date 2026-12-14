@@ -106,8 +106,9 @@ skills to learn or mention.
   the app once (it hands the extension its key).
 - Wrong answer on forms: fix it in Profile; new applications use it.
 - Modes (Settings, top; also shown on Today): 🚀 Autopilot picks jobs,
-  fills them and sends the ones filled completely (up to the daily
-  limit). 🎮 Manual: the app suggests jobs; the user presses Read more,
+  fills them and sends the Greenhouse ones filled completely (up to the
+  daily limit). It never presses Submit on Workday unless the user turns
+  on "Press Submit on Workday for me" (Settings → Sending by myself). 🎮 Manual: the app suggests jobs; the user presses Read more,
   then Apply: that job is filled and sent (Greenhouse by the app,
   Workday by the extension; Lever and company sites: the user presses
   Submit). "Custom" means switches were changed by hand.

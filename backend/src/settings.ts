@@ -36,9 +36,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
 // How much the user lets the app do. A mode is a preset over the
 // switches above; switches changed by hand make it "custom".
 export type Mode = "autopilot" | "manual";
-export const MODES: Record<Mode, { pick: "app" | "you"; greenhouse: boolean; workday: boolean }> = {
-  // Picks, fills and sends fully filled forms (standing approval)
-  autopilot: { pick: "app", greenhouse: true, workday: true },
+// workday null: the mode leaves "Press Submit on Workday" as it is. That
+// switch is the user's own choice, never turned on by a mode, because it
+// clicks Submit in the user's own browser.
+export const MODES: Record<Mode, { pick: "app" | "you"; greenhouse: boolean; workday: boolean | null }> = {
+  // Picks, fills and sends fully filled Greenhouse forms (standing approval)
+  autopilot: { pick: "app", greenhouse: true, workday: null },
   // The user picks on Today (after Read more); Apply on a job is the
   // OK to fill and send that one job (approval via "choice")
   manual: { pick: "you", greenhouse: false, workday: false }
@@ -49,7 +52,7 @@ export function modeOf(settings: AppSettings): Mode | "custom" {
     const preset = MODES[mode];
     return settings.dailyRun.pick === preset.pick &&
       settings.autoSubmit.greenhouse === preset.greenhouse &&
-      settings.autoSubmit.workday === preset.workday;
+      (preset.workday === null || settings.autoSubmit.workday === preset.workday);
   });
   return found ?? "custom";
 }
@@ -58,7 +61,7 @@ export function withMode(settings: AppSettings, mode: Mode): AppSettings {
   const preset = MODES[mode];
   return {
     dailyRun: { ...settings.dailyRun, pick: preset.pick },
-    autoSubmit: { ...settings.autoSubmit, greenhouse: preset.greenhouse, workday: preset.workday }
+    autoSubmit: { ...settings.autoSubmit, greenhouse: preset.greenhouse, workday: preset.workday ?? settings.autoSubmit.workday }
   };
 }
 

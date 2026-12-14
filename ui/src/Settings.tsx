@@ -255,7 +255,7 @@ export default function SettingsScreen() {
         <h2>Sending by myself</h2>
         <label className="toggle"><input type="checkbox" checked={s.autoSubmit.testMode} onChange={e => auto({ testMode: e.target.checked })} /> 🧪 Test mode: fill forms but never send anything by myself (also Apply in Manual and Workday Submit)</label>
         <label className="toggle"><input type="checkbox" checked={s.autoSubmit.greenhouse} onChange={e => auto({ greenhouse: e.target.checked })} /> Send Greenhouse applications when everything is filled</label>
-        <label className="toggle"><input type="checkbox" checked={s.autoSubmit.workday} onChange={e => auto({ workday: e.target.checked })} /> Press Submit on Workday when nothing is red</label>
+        <label className="toggle"><input type="checkbox" checked={s.autoSubmit.workday} onChange={e => auto({ workday: e.target.checked })} /> Press Submit on Workday for me (in your browser, under your name) when nothing is red. Off: you press Submit yourself</label>
         <label>Most applications sent by myself per day (each platform)
           <input type="number" min={0} max={30} value={s.autoSubmit.dailyCap} onChange={e => auto({ dailyCap: Number(e.target.value) })} />
         </label>
