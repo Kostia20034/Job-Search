@@ -18,12 +18,13 @@ export const CLEARANCE_TITLE_SQL = `${CLEARANCE_SQL}|\\ycleared\\y`;
 const literal = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
 // SQL condition for a job (alias j) the user may apply to: active,
-// relevant title (priority > 0), no clearance or citizenship, and
-// not applied to (or skipped) yet. Built from the constants above
-// only, never from user input.
+// wanted by the user's job filters (job_wanted(), sql/job_filters.sql,
+// which reads them from the settings table), no clearance or
+// citizenship, and not applied to (or skipped) yet. Built from the
+// constants above only, never from user input.
 export const ELIGIBLE_JOB_SQL = `
   j.active = TRUE
-  AND j.priority > 0
+  AND job_wanted(j.source_feed, j.category, j.title, j.locations, j.raw_data)
   AND j.title !~* ${literal(CLEARANCE_TITLE_SQL)}
   AND COALESCE(j.description, '') !~* ${literal(CLEARANCE_SQL)}
   AND COALESCE(j.raw_data->>'sponsorship', '') !~* 'citizenship'

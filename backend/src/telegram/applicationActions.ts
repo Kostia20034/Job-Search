@@ -12,6 +12,7 @@ import { recordApplied, deleteManual } from "../database/manualApplications.js";
 import { gmailConnected, waitForEmailCode, GREENHOUSE_CODE } from "../services/gmailCodes.js";
 import { waitForCode, attachTelegramMessage, pendingCount, applicationForTelegramReply, giveCode } from "../services/codeRequests.js";
 import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
+import { notify } from "../services/notify.js";
 
 type Row = {
   id: number;
@@ -90,6 +91,7 @@ async function askForCode(
 
   // The app's code box shows it at once; Telegram too, when set up
   const waiting = waitForCode(id, company, attempt === "retry");
+  void notify("code", `${company} needs a verification code`, "Open the app on your PC and paste the code from the email (10 minutes).");
   try {
     const prompt = await bot.telegram.sendMessage(
       chatId(),
@@ -413,6 +415,11 @@ export function startSendQueue(): void {
           lines.push(await submitOne(id, via).catch(error => `❌ #${id}: ${String(error).slice(0, 200)}`));
         }
         const rows = await load(due.map(d => d.id));
+        const sent = rows.filter(r => r.status === "submitted");
+        if (sent.length) {
+          await notify("sent", `Sent ${sent.length} application${sent.length === 1 ? "" : "s"}`,
+            sent.map(r => `${r.company_name}: ${r.title}`).join("\n"));
+        }
         const keyboard = rows.filter(r => r.status !== "submitted").map(buttonsFor).filter(b => b.length);
         await send(`🤖 Sent by the app (Greenhouse): ${await autoSubmittedToday()}/${cap} today\n\n${lines.join("\n")}`, keyboard).catch(console.error);
       });

@@ -1,5 +1,6 @@
 import { pool } from "../database/connection.js";
 import { accessToken, get, emailContent, type Part } from "./gmailCodes.js";
+import { notify } from "./notify.js";
 
 // Admin-only, read-only: finds company replies to submitted
 // applications in the admin's Gmail and classifies them. Only the
@@ -316,6 +317,16 @@ export async function checkReplies(): Promise<CheckResult> {
       ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
     `, [JSON.stringify({ version: RULES_VERSION })]);
   }
+
+  // The phone: one notification per new reply (a recheck of old mail
+  // can find many: then one summary)
+  const WORD: Record<string, string> = {
+    rejected: "said no", interview: "wants an interview", assessment: "sent a test", offer: "made an offer!",
+    next_step: "moved you to the next step", confirmation: "confirmed your application"
+  };
+  const fresh = changed.filter(c => Date.now() - c.receivedAt.getTime() < 3 * 86_400_000);
+  if (fresh.length > 4) await notify("reply", `${fresh.length} company replies`, "Open the app to see them.");
+  else for (const c of fresh) await notify("reply", `${c.company} ${WORD[c.outcome] ?? "replied"}`, c.inHistory ? c.title : "");
 
   return { checked: replies.length, changed };
 }

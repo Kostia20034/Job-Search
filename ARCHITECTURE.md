@@ -19,6 +19,7 @@ runs their own copy with their own database, profile and API keys.
                                      │   │    └─ API for the Chrome extension        │
                                      │   ├─ Send queue (10-minute undo)              │
                                      │   ├─ Gmail reader (optional, read-only)       │
+                                     │   ├─ Phone notifications (Web Push)           │
                                      │   └─ Telegram bot (optional)                  │
                                      │                                               │
                                      │  PostgreSQL: jobs, applications, submissions, │
@@ -40,7 +41,7 @@ The six responsibilities are kept apart:
 | Module | What it does | Main files |
 |---|---|---|
 | Discovery | Syncs public job lists into PostgreSQL, dedupes reposts, fetches descriptions | `services/jobSyncService.ts`, `services/candidateDescriptions.ts` |
-| Filtering and ranking | Eligibility (no clearance / citizenship-only jobs), match score 0-100 with plain reasons, lessons learned from the user's choices | `filters/eligibility.ts`, `filters/matchScore.ts`, `filters/learning.ts`, `filters/ranking.ts` |
+| Filtering and ranking | The user's job filters (type, field, title words, places, degree, sponsorship) applied in SQL, eligibility (no clearance / citizenship-only jobs), match score 0-100 with plain reasons, lessons learned from the user's choices | `filters/jobFilters.ts`, `sql/job_filters.sql`, `filters/eligibility.ts`, `filters/matchScore.ts`, `filters/learning.ts` |
 | Preparation | Opens the form, fills standard fields, extracts questions, resolves answers, verifies, saves | `auto_apply/applyPipeline.ts`, `auto_apply/resolveAnswers.ts`, `auto_apply/answerMapper.ts` |
 | Storage | Applications with all answers, sources and verification in JSONB; permanent submission history kept by a trigger | `sql/`, `database/` |
 | Review | Reopens a prepared form with saved answers so the user can correct and approve | `applyPipeline.ts --review`, web UI |
@@ -101,7 +102,8 @@ browser.
 | Database | PostgreSQL (JSONB, triggers, `FOR UPDATE SKIP LOCKED` job claiming, advisory locks), node-postgres |
 | Browser automation | Playwright (Chromium), one browser per application in its own process |
 | AI | Groq and Google Gemini free models; batched prompts, answer validation, shared rate limiting |
-| Web UI | React, Vite, plain CSS with light and dark themes; installable on a phone (web app manifest) |
+| Web UI | React, Vite, plain CSS with light and dark themes; a phone view (notifications and stats) installable on the home screen |
+| Notifications | Web Push (VAPID, service worker, `web-push`) |
 | Chrome extension | Manifest V3, plain JavaScript, content scripts and a service worker |
 | Messaging | Telegram Bot API (Telegraf), optional |
 | Email | Gmail API with OAuth 2.0 (desktop app, loopback redirect), read-only |
@@ -119,7 +121,8 @@ browser.
 | `applications` | one row per application; `form_data` (JSONB) holds questions, options, answers, sources, verification and approval |
 | `submissions` | permanent history of sent applications (filled by a trigger, never deleted) |
 | `email_replies` | company replies: message ID, label, sender domain, date only |
-| `job_choices`, `field_issues`, `workday_accounts`, `settings` | the user's choices on Today, fields the app missed, encrypted site accounts, settings |
+| `job_choices`, `field_issues`, `workday_accounts`, `settings` | the user's choices on Today, fields the app missed, encrypted site accounts, settings (including job filters) |
+| `notifications`, `push_subscriptions` | short notices for the phone, and the phones that get them |
 
 ## Folders
 

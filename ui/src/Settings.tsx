@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AiKeys, TelegramKey } from "./Keys";
 import { GmailCard } from "./Gmail";
+import { JobFiltersCard } from "./JobFilters";
 import { themeChoice, setTheme, type ThemeChoice } from "./theme";
 import { api, currentToken, MODES, type Mode, type Settings } from "./api";
 
@@ -252,6 +253,8 @@ export default function SettingsScreen() {
       <AiKeys />
       <TelegramKey />
       <Appearance />
+      <JobFiltersCard />
+
       <section className="card">
         <h2>Morning routine</h2>
         <label className="toggle"><input type="checkbox" checked={s.dailyRun.enabled} onChange={e => daily({ enabled: e.target.checked })} /> Run every morning by itself</label>

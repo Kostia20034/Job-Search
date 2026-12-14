@@ -84,9 +84,10 @@ Optional, any time later in **More → Settings**:
 - **Finds jobs** (Greenhouse, Lever, Ashby, Workday, company sites) with a match score and plain reasons.
 - **Fills applications** from your own profile and resume. Never makes up experience, never guesses your work permission.
 - **You stay in control:** *Manual* mode (you press Apply on each job) or *Autopilot*, plus **Pause everything**, **Undo send** (10 minutes) and **Test mode** (fills but never sends).
+- **Your filters:** internships or new grad, fields, title words, places, degree, visa sponsorship.
 - **Learns** from the jobs you pick or skip and the answers you type.
 - **Demo account:** switch to a made-up person to show the app. Nothing is ever sent there.
 
 Your data stays on your computer. [Privacy policy](https://kostia20034.github.io/privacy.html) · Full guide: [SETUP.md](SETUP.md) · How it works: [ARCHITECTURE.md](ARCHITECTURE.md) · Why it works this way: [DECISIONS.md](DECISIONS.md)
 
-**Needs:** Windows 10/11 or a Mac (macOS 12+), and Google Chrome. Doesn't run on phones, but you can open it on your phone while your computer is on (Settings → Use it on your phone).
+**Needs:** Windows 10/11 or a Mac (macOS 12+), and Google Chrome. Doesn't run on phones, but your phone can get its notifications and stats while your computer is on (Settings → Use it on your phone).

@@ -99,6 +99,26 @@ become small, visible score adjustments the user can forget.
 **Why:** the ranking should get closer to what the user actually wants,
 in a way they can see and undo.
 
+## The user decides which jobs count
+
+Job type, field, title words, places, degree and sponsorship are filters
+the user sets in the app; they are applied in the database whenever jobs
+are picked. Hidden jobs are never deleted.
+
+**Why:** the first version had the owner's taste built in (backend,
+software, QA), which hid three quarters of the jobs. Every user should
+get the jobs they want, and the defaults keep the original behavior.
+
+## The phone is for notifications and stats
+
+On a phone the app shows only notifications (morning summary, company
+replies, what was sent, code requests) and stats, with real phone
+notifications.
+
+**Why:** applying needs the PC anyway (the Chrome extension fills
+Lever, Workday and company sites, and the user presses Submit), so the
+phone only needs to tell the user what happened.
+
 ## Gmail is optional and read-only
 
 Connecting Gmail lets the app read verification codes and company

@@ -286,3 +286,14 @@ code { font-size: 13px; background: var(--soft); padding: 1px 6px; border-radius
 .reply-pick { font-size: 13px; padding: 3px 6px; max-width: 130px; }
 .code-box { border: 2px solid var(--accent, #c9761a); }
 .code-box input { flex: 1; min-width: 160px; }
+.filter-group { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin: 6px 0 12px; }
+.filter-group > span { width: 100%; }
+.phone-app { max-width: 640px; margin: 0 auto; padding: 16px 14px 40px; }
+.phone-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.phone-top .logo { padding-left: 0; display: block; }
+.phone-top .chips { margin: 0; }
+.notes { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.notes .card { margin: 0; padding: 12px 14px; }
+.note-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.phone-push { margin-bottom: 12px; }
+.phone-foot { text-align: center; margin-top: 24px; }

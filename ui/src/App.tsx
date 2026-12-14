@@ -11,6 +11,7 @@ import { PauseButton } from "./Pause";
 import { AccountSwitch, DemoBanner } from "./Account";
 import { RestartButton } from "./Restart";
 import { CodeBox } from "./Gmail";
+import { PhoneApp, isPhoneView } from "./Phone";
 import Assistant, { type Screen } from "./Assistant";
 
 // Simple line icons (24px grid)
@@ -86,6 +87,9 @@ export default function App() {
       </div>
     );
   }
+
+  // Phone: notifications and stats only (applying needs the PC)
+  if (isPhoneView()) return <PhoneApp />;
 
   if (setup) {
     return (

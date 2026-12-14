@@ -23,6 +23,9 @@ import { gmailStatus, startGmailConnect, disconnectGmail } from "../services/gma
 import { pendingCodes, giveCode } from "../services/codeRequests.js";
 import { setManualReply, MANUAL_OUTCOMES, type ManualOutcome } from "../database/manualReplies.js";
 import { getProfile, updateProfile, replaceResume, getAnswers, forgetAnswer } from "./profileApi.js";
+import { loadJobFilters, saveJobFilters } from "../filters/jobFilters.js";
+import { ELIGIBLE_JOB_SQL } from "../filters/eligibility.js";
+import { listNotifications, pushPublicKey, addPushSubscription, removePushSubscription } from "../services/notify.js";
 
 // API for the web UI (ui/, served from this same local server). Every
 // route needs the same token as the extension. Actions that live in
@@ -128,6 +131,18 @@ async function chooseJob(jobId: number) {
 async function applicationStatus(id: number) {
   const row = (await pool.query(`SELECT status FROM applications WHERE id = $1`, [id])).rows[0];
   return { status: row?.status ?? null };
+}
+
+// The filters, how many jobs they let through, and how many open jobs
+// each field has (for the Settings card)
+async function jobFiltersView() {
+  const [filters, matching, fields] = await Promise.all([
+    loadJobFilters(),
+    pool.query(`SELECT count(*)::int AS n FROM jobs j WHERE ${ELIGIBLE_JOB_SQL}`).then(r => r.rows[0].n as number),
+    pool.query(`SELECT job_field(category) AS field, count(*)::int AS n FROM jobs WHERE active GROUP BY 1`)
+      .then(r => Object.fromEntries(r.rows.map(x => [x.field, x.n])))
+  ]);
+  return { filters, matching, fields };
 }
 
 async function applications() {
@@ -259,6 +274,13 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
     const outcome = String((await body(req)).outcome) as ManualOutcome;
     json(res, 200, MANUAL_OUTCOMES.includes(outcome) ? await setManualReply(Number(replied[1]), outcome) : { ok: false, message: "Unknown reply" });
   }
+  else if (route === "GET /job-filters") json(res, 200, await jobFiltersView());
+  else if (route === "PUT /job-filters") { await saveJobFilters(await body(req)); json(res, 200, await jobFiltersView()); }
+  // Phone view: notifications, and phones that get them
+  else if (route === "GET /notifications") json(res, 200, { notifications: await listNotifications() });
+  else if (route === "GET /push/key") json(res, 200, { key: await pushPublicKey() });
+  else if (route === "POST /push/subscribe") json(res, 200, await addPushSubscription(await body(req)));
+  else if (route === "POST /push/unsubscribe") json(res, 200, await removePushSubscription(String((await body(req)).endpoint ?? "")));
   else if (route === "GET /pause") json(res, 200, { paused: await isPaused() });
   else if (route === "POST /pause") json(res, 200, await setPaused((await body(req)).on === true));
   else if (req.method === "POST" && cancel) json(res, 200, await cancelSend(Number(cancel[1])));

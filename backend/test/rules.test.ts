@@ -12,6 +12,7 @@ import { validAction } from "../src/assistant/assistant.js";
 import { skillsIn } from "../src/filters/skills.js";
 import { waitForCode, giveCode, pendingCodes, attachTelegramMessage, applicationForTelegramReply } from "../src/services/codeRequests.js";
 import { gmailConnected } from "../src/services/gmailCodes.js";
+import { cleanJobFilters } from "../src/filters/jobFilters.js";
 import { learnFrom, adjustFor, titleWords } from "../src/filters/learning.js";
 import { pickJobs } from "../src/filters/ranking.js";
 import { learnable } from "../src/api/learnAnswers.js";
@@ -319,4 +320,21 @@ test("Gmail is never on in the Demo account", () => {
       if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key];
     }
   }
+});
+
+test("Job filters keep only known values and tidy word lists", () => {
+  const f = cleanJobFilters({
+    types: ["internships", "fullTime"], fields: ["Software", "Cooking"],
+    titleWords: ["  Backend ", "backend", "", "C++", "x".repeat(80)], excludeWords: "senior",
+    places: ["Chicago, IL", "Remote"], needSponsorship: "yes", degree: "Doctor"
+  });
+  assert.deepEqual(f.types, ["internships"]);
+  assert.deepEqual(f.fields, ["Software"]);
+  assert.deepEqual(f.titleWords, ["backend", "c++", "x".repeat(40)]);
+  assert.deepEqual(f.excludeWords, []);
+  assert.deepEqual(f.places, ["Chicago, IL", "Remote"]);
+  assert.equal(f.needSponsorship, false);
+  assert.equal(f.degree, null);
+  // Nothing given: every type and field
+  assert.equal(cleanJobFilters({}).types.length, 2);
 });

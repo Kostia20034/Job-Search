@@ -15,6 +15,7 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
+    "@types/web-push": "^3.6.4",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
@@ -26,6 +27,7 @@
     "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "playwright": "^1.65.0",
-    "telegraf": "^4.16.3"
+    "telegraf": "^4.16.3",
+    "web-push": "^3.6.7"
   }
 }

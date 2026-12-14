@@ -22,6 +22,8 @@ import {
 import {
   runWorker
 } from "../auto_apply/applicationWorker.js";
+import { ensureJobFilters } from "../filters/jobFilters.js";
+import { ensureNotifications, notify } from "../services/notify.js";
 
 // One list for /help and for Telegram's command menu
 const COMMANDS: [string, string][] = [
@@ -39,6 +41,9 @@ const COMMANDS: [string, string][] = [
 ];
 
 async function main() {
+  // The job filter function and default filters (Settings → Which jobs I look for)
+  await ensureJobFilters();
+  await ensureNotifications();
 
   bot.command("help", async ctx => {
     await ctx.reply(
@@ -171,6 +176,15 @@ async function main() {
         replies
       ].filter(Boolean).join("\n")
     ).catch(console.error);
+
+    // The phone: one short summary
+    await notify("morning", "Good morning",
+      [
+        jobsFound === null ? "I couldn't check for new jobs." : `${jobsFound} new job postings.`,
+        rows.length ? `Applying to ${rows.length} job(s) for you.` : youPick ? "Pick today's jobs on your PC." : "",
+        extensionJobs ? `${extensionJobs} job(s) wait for you on the PC (Workday and company sites).` : "",
+        replyList?.length ? `${replyList.length} new company repl${replyList.length === 1 ? "y" : "ies"}.` : ""
+      ].filter(Boolean).join(" "));
 
     void runWorker().catch(console.error);
   }

@@ -133,6 +133,15 @@ skills to learn or mention.
   Greenhouse emails a code, a box appears at the top of the app to paste
   it (or reply in Telegram); mark replies in Applications with the Reply
   menu (No reply yet, Next step, Test, Interview, Rejected, Offer).
+- Which jobs I look for (Settings): job type (internships, new grad),
+  fields (Software, AI/ML/Data, Hardware, Product, Quant), words the title
+  must have or must not have, only certain places, highest degree, and
+  "I need visa sponsorship". Only matching jobs show on Today and are
+  picked in the morning. Nothing is deleted; changes apply at once.
+- Phone: opened through phone access, the app shows only Notifications
+  and Stats (applying needs the PC). "Turn on notifications" sends the
+  morning summary, company replies, what the app sent, and code requests
+  to the phone. iPhone: add the app to the Home Screen first (iOS 16.4+).
 - Restart app (sidebar, under Account; also Settings → Bot): restarts the
   app; the page reloads by itself in about 15 seconds.
 - Live demo (Settings → Live demo): shows the app filling three real
