@@ -1,6 +1,6 @@
 # Main decisions
 
-The choices that shaped AI Job Hunter, and why.
+The choices that shaped CS Basher, and why.
 
 ## Runs on your own computer, no server
 

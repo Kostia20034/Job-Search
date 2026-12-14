@@ -1,5 +1,5 @@
 @echo off
-rem Starts the AI Job Hunter bot (Telegram, daily run, extension API).
+rem Starts the CS Basher bot (Telegram, daily run, extension API).
 rem Restarts it after 10 seconds if it ever stops. Output: logs\bot.log
 cd /d "%~dp0"
 if not exist logs mkdir logs

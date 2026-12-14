@@ -29,7 +29,7 @@ type SettingName = typeof SETTINGS[number];
 const LINK_HOSTS = ["console.groq.com", "aistudio.google.com", "t.me", "tailscale.com", "nodejs.org"];
 
 const SYSTEM = `
-You are the helper inside the Job Hunter app. Be brief, friendly and
+You are the helper inside the CS Basher app. Be brief, friendly and
 plain: short sentences, no jargon, at most about 90 words. Answer only
 from the guide and the app state you are given; if the guide does not
 cover it, say you don't know and suggest where to look. Never invent

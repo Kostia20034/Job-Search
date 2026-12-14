@@ -1,4 +1,4 @@
-# AI Job Hunter installer for Windows. Safe to run again.
+# CS Basher installer for Windows. Safe to run again.
 # Installs what is missing (Node.js, PostgreSQL) with winget, makes
 # backend\.env with a generated database password, then runs
 # `npm run setup` (database, browser, website, desktop icon).
@@ -23,7 +23,7 @@ function Refresh-Path {
   $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 }
 
-Write-Host "AI Job Hunter installer" -ForegroundColor White
+Write-Host "CS Basher installer" -ForegroundColor White
 
 # 1. Node.js
 Step "Node.js"
@@ -68,5 +68,5 @@ try {
 # 4. Start
 Step "Starting"
 Start-Process "wscript.exe" -ArgumentList "`"$(Join-Path $backend 'open-app.vbs')`""
-Write-Host "`nDone! The app is opening. Next time use the 'AI Job Hunter' icon on your desktop." -ForegroundColor Green
+Write-Host "`nDone! The app is opening. Next time use the 'CS Basher' icon on your desktop." -ForegroundColor Green
 Write-Host "Last step in Chrome: chrome://extensions -> Developer mode -> Load unpacked -> the 'extension' folder."

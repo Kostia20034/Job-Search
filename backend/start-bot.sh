@@ -1,5 +1,5 @@
 #!/bin/bash
-# Mac (and Linux): starts the AI Job Hunter bot and restarts it after 10
+# Mac (and Linux): starts the CS Basher bot and restarts it after 10
 # seconds if it ever stops. Output: logs/bot.log. Same as start-bot.cmd.
 cd "$(dirname "$0")" || exit 1
 mkdir -p logs

@@ -1,7 +1,7 @@
-# Job Hunter: guide for the assistant
+# CS Basher: guide for the assistant
 
 ## What the app is
-Job Hunter finds internship and new-grad software jobs in the United
+CS Basher finds internship and new-grad software jobs in the United
 States, fills in the applications, and sends the ones the user allows.
 It runs on the user's own Windows PC. The user's data stays on the PC;
 only form questions (and chat messages) go to the free AI services.
@@ -94,7 +94,7 @@ skills to learn or mention.
 
 ## Common problems
 - "Can't reach the app": the bot is not running. Double-click the
-  "AI Job Hunter" desktop icon (it starts it).
+  "CS Basher" desktop icon (it starts it).
 - Nothing new on Today: the morning routine has not run, or all jobs
   were handled. Run it now from Settings or Today.
 - Many "Needs you": usually questions only the user can answer
@@ -129,7 +129,7 @@ skills to learn or mention.
 - Email (Settings → Email, optional): "Connect Gmail" lets the app read
   only verification codes and company replies (read-only; never sends,
   changes or deletes). Google may say the app isn't verified: press
-  Advanced → Go to AI Job Hunter. Disconnect anytime. Without Gmail: when
+  Advanced → Go to CS Basher. Disconnect anytime. Without Gmail: when
   Greenhouse emails a code, a box appears at the top of the app to paste
   it (or reply in Telegram); mark replies in Applications with the Reply
   menu (No reply yet, Next step, Test, Interview, Rejected, Offer).

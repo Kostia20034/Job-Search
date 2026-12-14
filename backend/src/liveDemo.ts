@@ -58,7 +58,7 @@ const GUARD = `
       bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;padding:10px 16px;font:600 14px system-ui,sans-serif;color:#fff;background:#c9761a;text-align:center;pointer-events:none';
       document.documentElement.appendChild(bar);
     }
-    bar.textContent = 'DEMO · sample person "Alex Rivera" · filled automatically by AI Job Hunter · never submitted';
+    bar.textContent = 'DEMO · sample person "Alex Rivera" · filled automatically by CS Basher · never submitted';
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
 })();

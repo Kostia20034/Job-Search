@@ -3,7 +3,7 @@
 self.addEventListener("push", event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { title: event.data?.text() }; }
-  event.waitUntil(self.registration.showNotification(data.title || "AI Job Hunter", {
+  event.waitUntil(self.registration.showNotification(data.title || "CS Basher", {
     body: data.body || "",
     icon: "/icon-256.png",
     badge: "/icon-256.png",

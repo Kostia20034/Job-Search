@@ -1,5 +1,5 @@
 #!/bin/bash
-# AI Job Hunter installer for Mac. Safe to run again.
+# CS Basher installer for Mac. Safe to run again.
 # Installs what is missing (Homebrew, Node.js, PostgreSQL), makes
 # backend/.env with a generated database password, then runs
 # `npm run setup` (database, browser, website, app icon, start at login).
@@ -15,7 +15,7 @@ ok()   { printf "   \033[32mOK\033[0m  %s\n" "$1"; }
 fail() { printf "\n\033[31m%s\033[0m\n" "$1"; exit 1; }
 trap 'fail "Setup stopped (see the message above). Fix it and run this again."' ERR
 
-echo "AI Job Hunter installer"
+echo "CS Basher installer"
 
 # 1. Homebrew (the usual way to install developer tools on a Mac)
 step "Homebrew"
@@ -74,5 +74,5 @@ chmod +x "$BACKEND/start-bot.sh" "$BACKEND/open-app.sh"
 step "Starting"
 /bin/bash "$BACKEND/open-app.sh" &
 open "$ROOT/extension"
-printf "\n\033[32mDone! The app is opening.\033[0m Next time open \"AI Job Hunter\" from Launchpad or your Desktop.\n"
+printf "\n\033[32mDone! The app is opening.\033[0m Next time open \"CS Basher\" from Launchpad or your Desktop.\n"
 echo "Last step in Chrome: chrome://extensions -> turn on Developer mode -> Load unpacked -> pick the 'extension' folder (it's open in Finder now)."

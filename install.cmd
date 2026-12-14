@@ -1,4 +1,4 @@
 @echo off
-rem Double-click to install AI Job Hunter (runs install.ps1).
+rem Double-click to install CS Basher (runs install.ps1).
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"
 pause

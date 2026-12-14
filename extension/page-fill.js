@@ -25,7 +25,7 @@
     "font:13px/1.4 system-ui,sans-serif;color:#111;background:#fff;max-height:70vh;overflow:auto;" +
     "border:2px solid #2563eb;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:10px");
   panel.innerHTML =
-    '<div style="font-weight:700;margin-bottom:4px">🤖 AI Job Hunter</div>' +
+    '<div style="font-weight:700;margin-bottom:4px">🤖 CS Basher</div>' +
     '<div data-jh="status" style="white-space:pre-line"></div>' +
     '<div data-jh="missing" style="white-space:pre-line;color:#dc2626;margin-top:4px;max-height:160px;overflow:auto"></div>' +
     '<div style="display:flex;gap:6px;margin-top:6px">' +

@@ -1,5 +1,5 @@
 ' Opens the web UI in its own window, like an app (desktop shortcut
-' "AI Job Hunter"). Starts the bot first when it is not running.
+' "CS Basher"). Starts the bot first when it is not running.
 ' Chrome is used with the normal profile, so the extension (which
 ' hands the UI its token and fills Workday tabs) works in the window.
 Option Explicit
@@ -47,7 +47,7 @@ Do While Not ServerUp() And waited < 45
 Loop
 
 If waited >= 45 Then
-  MsgBox "The bot did not start. See backend\logs\bot.log.", vbExclamation, "AI Job Hunter"
+  MsgBox "The bot did not start. See backend\logs\bot.log.", vbExclamation, "CS Basher"
   WScript.Quit 1
 End If
 

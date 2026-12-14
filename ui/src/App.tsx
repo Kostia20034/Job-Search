@@ -79,7 +79,7 @@ export default function App() {
     return (
       <div className="center">
         <div className="card login">
-          <h1>Welcome to Job Hunter</h1>
+          <h1>Welcome to CS Basher</h1>
           <p className="muted">Paste your app key once (EXTENSION_TOKEN in backend/.env). With the Chrome extension set up, this step is skipped.</p>
           <input type="password" value={draft} onChange={e => setDraft(e.target.value)} placeholder="App key" />
           <button className="primary" onClick={() => { setToken(draft); setReady(true); }}>Start</button>
@@ -94,7 +94,7 @@ export default function App() {
   if (setup) {
     return (
       <div className="app">
-        <header className="side"><div className="logo">Job<span>Hunter</span></div></header>
+        <header className="side"><div className="logo">CS<span>Basher</span></div></header>
         <main><Setup start={setup} onDone={() => { setSetup(null); setTab("today"); }} /></main>
         <Assistant screen="settings" onOpen={() => {}} />
       </div>
@@ -104,7 +104,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="side">
-        <div className="logo">Job<span>Hunter</span></div>
+        <div className="logo">CS<span>Basher</span></div>
         <nav>
           {TABS.map(t => (
             <button key={t.id} className={tab === t.id ? "tab active" : "tab"} onClick={() => setTab(t.id)}>

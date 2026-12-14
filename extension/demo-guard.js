@@ -21,7 +21,7 @@
     }
     bar.textContent = text;
   };
-  const NOTE = "Demo account · made-up person · filled by AI Job Hunter · Submit is blocked";
+  const NOTE = "Demo account · made-up person · filled by CS Basher · Submit is blocked";
   const stop = event => {
     event.preventDefault();
     event.stopImmediatePropagation();

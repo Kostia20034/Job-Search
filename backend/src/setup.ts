@@ -1,7 +1,7 @@
 import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, copyFile, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -157,34 +157,37 @@ function shortcut(folder: "Startup" | "Desktop", name: string, script: string, i
   }).trim();
 }
 
-// Mac: an "AI Job Hunter" app (in ~/Applications, so it is in Launchpad
+// Mac: a "CS Basher" app (in ~/Applications, so it is in Launchpad
 // and Spotlight, and on the Desktop) that runs open-app.sh, and a login
 // item that starts the bot (start-bot.sh) when the user logs in
 async function createMacApp() {
   const home = os.homedir();
-  const app = path.join(home, "Applications", "AI Job Hunter.app");
+  const app = path.join(home, "Applications", "CS Basher.app");
   await mkdir(path.join(app, "Contents", "MacOS"), { recursive: true });
   await mkdir(path.join(app, "Contents", "Resources"), { recursive: true });
   await writeFile(path.join(app, "Contents", "Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>AI Job Hunter</string>
+  <key>CFBundleName</key><string>CS Basher</string>
   <key>CFBundleIdentifier</key><string>local.ai-job-hunter</string>
-  <key>CFBundleExecutable</key><string>AI Job Hunter</string>
+  <key>CFBundleExecutable</key><string>CS Basher</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSUIElement</key><true/>
 </dict></plist>
 `);
-  const launcher = path.join(app, "Contents", "MacOS", "AI Job Hunter");
+  const launcher = path.join(app, "Contents", "MacOS", "CS Basher");
   await writeFile(launcher, `#!/bin/bash\nexec /bin/bash ${JSON.stringify(path.resolve("open-app.sh"))}\n`);
   await chmod(launcher, 0o755);
   try {
     execSync(`sips -s format icns ${JSON.stringify(path.resolve("..", "ui", "public", "icon-512.png"))} --out ${JSON.stringify(path.join(app, "Contents", "Resources", "icon.icns"))}`, { stdio: "ignore" });
   } catch { /* the app works without its icon */ }
-  const desktop = path.join(home, "Desktop", "AI Job Hunter.app");
+  // The app's old name ("AI Job Hunter"): removed so there is one icon
+  await rm(path.join(home, "Applications", "AI Job Hunter.app"), { recursive: true, force: true }).catch(() => {});
+  await rm(path.join(home, "Desktop", "AI Job Hunter.app"), { force: true }).catch(() => {});
+  const desktop = path.join(home, "Desktop", "CS Basher.app");
   if (!existsSync(desktop)) await symlink(app, desktop).catch(() => {});
-  ok("App \"AI Job Hunter\" made (Launchpad, Spotlight and the Desktop)");
+  ok("App \"CS Basher\" made (Launchpad, Spotlight and the Desktop)");
 
   const agents = path.join(home, "Library", "LaunchAgents");
   const plist = path.join(agents, "local.ai-job-hunter.bot.plist");
@@ -204,6 +207,9 @@ async function createMacApp() {
   ok("Bot now starts when you log in to this Mac");
 }
 
+// Kept from the app's old name: a second login shortcut would start the bot twice
+const STARTUP_LINK = "AI Job Hunter Bot.lnk";
+
 async function createShortcuts() {
   if (process.platform === "darwin") return createMacApp();
   if (process.platform !== "win32") {
@@ -211,11 +217,13 @@ async function createShortcuts() {
     return;
   }
 
-  const startup = shortcut("Startup", "AI Job Hunter Bot.lnk", "start-bot-hidden.vbs", "", true);
+  const startup = shortcut("Startup", STARTUP_LINK, "start-bot-hidden.vbs", "", true);
   ok(startup === "exists" ? "Bot starts at login (shortcut exists)" : "Bot now starts when you log in to Windows");
 
-  shortcut("Desktop", "AI Job Hunter.lnk", "open-app.vbs", path.resolve("..", "ui", "public", "favicon.ico"), false);
-  ok("Desktop icon \"AI Job Hunter\" opens the app");
+  // The desktop icon's old name ("AI Job Hunter"): removed so there is one icon
+  execSync(`powershell -NoProfile -Command "Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AI Job Hunter.lnk') -ErrorAction SilentlyContinue"`, { stdio: "ignore" });
+  shortcut("Desktop", "CS Basher.lnk", "open-app.vbs", path.resolve("..", "ui", "public", "favicon.ico"), false);
+  ok("Desktop icon \"CS Basher\" opens the app");
 }
 
 async function main() {
@@ -232,7 +240,7 @@ async function main() {
   if (!process.argv.includes("--no-shortcuts")) await createShortcuts();
 
   console.log("");
-  todo("Double-click \"AI Job Hunter\" on the desktop. The app asks for a free AI key and your details.");
+  todo("Double-click \"CS Basher\" on the desktop. The app asks for a free AI key and your details.");
 }
 
 main().catch(error => {

@@ -1,6 +1,6 @@
-# Setting up AI Job Hunter
+# Setting up CS Basher
 
-AI Job Hunter finds internships and new-grad software jobs, fills in
+CS Basher finds internships and new-grad software jobs, fills in
 the applications for you, and sends the ones you allow. It runs on
 your own computer (Windows or Mac): your data stays there, except the questions sent
 to the free AI services to draft answers.
@@ -18,7 +18,7 @@ assistant knows every step.
    Windows asks for permission.
 
 It installs what is missing (Node.js and the PostgreSQL database),
-sets everything up, puts an **AI Job Hunter** icon on your desktop,
+sets everything up, puts an **CS Basher** icon on your desktop,
 and opens the app. If PostgreSQL is already on your PC, it asks for
 the password you chose back then.
 
@@ -41,7 +41,7 @@ The app starts by itself when Windows starts.
    shows while you type) and press Enter.
 
 It installs what is missing (Homebrew, Node.js and the PostgreSQL
-database), sets everything up, adds an **AI Job Hunter** app (Launchpad,
+database), sets everything up, adds an **CS Basher** app (Launchpad,
 Spotlight and your Desktop), and opens the app. The first run takes
 10–20 minutes. Chrome is recommended (the extension needs it).
 
@@ -65,7 +65,7 @@ Press **Done**.
 
 **Email (optional, any time later):** More → Settings → **Connect Gmail**.
 Pick your Gmail and press **Allow**. If Google says the app isn't
-verified, press **Advanced → Go to AI Job Hunter**. The app then reads
+verified, press **Advanced → Go to CS Basher**. The app then reads
 verification codes and company replies by itself (read-only; it never
 sends or deletes email). Without it, paste codes in the box the app
 shows, and mark replies in Applications.

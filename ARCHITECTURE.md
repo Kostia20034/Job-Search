@@ -1,6 +1,6 @@
 # Architecture
 
-AI Job Hunter is a local-first app: everything runs on the user's own
+CS Basher is a local-first app: everything runs on the user's own
 computer. There is no shared server and no user accounts; each person
 runs their own copy with their own database, profile and API keys.
 

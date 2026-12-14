@@ -33,7 +33,7 @@ bot.use(async (ctx, next) => {
       return;
     }
 
-    await ctx.reply("👋 To connect me, open the Job Hunter app: More → Settings → Telegram, and send me the 6-digit code shown there.").catch(() => {});
+    await ctx.reply("👋 To connect me, open the CS Basher app: More → Settings → Telegram, and send me the 6-digit code shown there.").catch(() => {});
     return;
   }
 

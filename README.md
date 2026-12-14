@@ -1,6 +1,6 @@
-<p align="center"><img src="ui/public/icon-256.png" width="110" alt="AI Job Hunter logo"></p>
+<p align="center"><img src="ui/public/icon-256.png" width="110" alt="CS Basher logo"></p>
 
-<h1 align="center">AI Job Hunter</h1>
+<h1 align="center">CS Basher</h1>
 
 <p align="center">Finds internship and new-grad software jobs every morning, fills in the applications for you, and sends only the ones you allow.<br>Runs on your own computer. Free.</p>
 
@@ -61,10 +61,10 @@ The app shows a **Set up** screen. Follow it:
 3. **About you:** your name, school and work permission, exactly as you'd write them on a form.
 
 Optional, any time later in **More → Settings**:
-- **Connect Gmail**: the app reads verification codes and company replies by itself (read-only). Google may say *"hasn't verified this app"*: press **Advanced → Go to AI Job Hunter**.
+- **Connect Gmail**: the app reads verification codes and company replies by itself (read-only). Google may say *"hasn't verified this app"*: press **Advanced → Go to CS Basher**.
 - **Telegram**: updates on your phone.
 
-**Next time:** open **AI Job Hunter** from your desktop (Mac: Launchpad or Desktop). It also starts by itself when you turn on your computer.
+**Next time:** open **CS Basher** from your desktop (Mac: Launchpad or Desktop). It also starts by itself when you turn on your computer.
 
 ---
 
@@ -73,7 +73,7 @@ Optional, any time later in **More → Settings**:
 | What you see | What to do |
 |---|---|
 | The installer window stopped with a red message | Run the installer again: it continues where it stopped. Still stuck? Send the last lines of that window to whoever shared the app. |
-| The app doesn't open | Double-click the **AI Job Hunter** icon again and wait 30 seconds. |
+| The app doesn't open | Double-click the **CS Basher** icon again and wait 30 seconds. |
 | The extension says it can't reach the app | Open the app once (it connects the extension by itself). |
 | Anything else | Press **Ask** (bottom-right in the app): the assistant knows every step. |
 

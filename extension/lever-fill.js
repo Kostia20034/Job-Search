@@ -272,8 +272,8 @@
     document.title = `${missing ? "✏️" : "✅"} ${document.title}`;
     showBanner(
       missing
-        ? `AI Job Hunter filled ${filled} fields. ${missing} required field(s) outlined in red need you, then click Submit application.`
-        : `AI Job Hunter filled ${filled} fields. Check the answers and click Submit application.`,
+        ? `CS Basher filled ${filled} fields. ${missing} required field(s) outlined in red need you, then click Submit application.`
+        : `CS Basher filled ${filled} fields. Check the answers and click Submit application.`,
       missing > 0
     );
 

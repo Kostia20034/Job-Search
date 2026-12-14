@@ -11,7 +11,7 @@ import { gmailClient, gmailConnected, accessToken, get } from "./gmailCodes.js";
 // change or delete email.
 
 const SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
-const PAGE = (text: string) => `<!doctype html><meta charset="utf-8"><title>AI Job Hunter</title>
+const PAGE = (text: string) => `<!doctype html><meta charset="utf-8"><title>CS Basher</title>
 <body style="font:16px system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0"><p>${text}</p></body>`;
 
 let waiting: Server | null = null;

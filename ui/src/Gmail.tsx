@@ -28,7 +28,7 @@ export function GmailCard() {
     if (!r.ok || !r.url) { setMessage(r.message ?? "Couldn't start."); return; }
     window.open(r.url, "_blank");
     setWaiting(true);
-    setMessage("Google's page opened: pick your Gmail and press Allow. If Google says the app isn't verified, press Advanced → Go to AI Job Hunter.");
+    setMessage("Google's page opened: pick your Gmail and press Allow. If Google says the app isn't verified, press Advanced → Go to CS Basher.");
   };
   const disconnect = async () => {
     if (!confirm("Disconnect Gmail? I'll stop reading codes and replies, and Google forgets the access.")) return;

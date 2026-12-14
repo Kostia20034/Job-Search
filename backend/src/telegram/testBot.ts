@@ -47,7 +47,7 @@ async function main() {
 
   bot.command("help", async ctx => {
     await ctx.reply(
-      "🤖 AI Job Hunter commands\n\n" +
+      "🤖 CS Basher commands\n\n" +
       COMMANDS.map(([name, text]) => `/${name} — ${text}`).join("\n") +
       "\n\nLever applications are filled with the Chrome extension; " +
       "Greenhouse ones are submitted here (or automatically, max 10/day)."

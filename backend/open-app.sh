@@ -1,5 +1,5 @@
 #!/bin/bash
-# Mac: opens the app in its own Chrome window (the "AI Job Hunter" app
+# Mac: opens the app in its own Chrome window (the "CS Basher" app
 # icon). Starts the bot first when it is not running. Same as open-app.vbs.
 DIR="$(cd "$(dirname "$0")" && pwd)"
 URL="http://127.0.0.1:4317"
@@ -14,7 +14,7 @@ fi
 
 for _ in $(seq 1 45); do up && break; sleep 1; done
 if ! up; then
-  osascript -e 'display alert "AI Job Hunter" message "The app did not start. See backend/logs/bot.log."' >/dev/null
+  osascript -e 'display alert "CS Basher" message "The app did not start. See backend/logs/bot.log."' >/dev/null
   exit 1
 fi
 

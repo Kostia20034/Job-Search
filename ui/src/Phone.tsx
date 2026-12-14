@@ -102,7 +102,7 @@ export function PhoneApp() {
   return (
     <div className="phone-app">
       <header className="phone-top">
-        <div className="logo">Job<span>Hunter</span></div>
+        <div className="logo">CS<span>Basher</span></div>
         <div className="chips segmented">
           <button className={tab === "notifications" ? "chip active" : "chip"} onClick={() => setTab("notifications")}>Notifications</button>
           <button className={tab === "stats" ? "chip active" : "chip"} onClick={() => setTab("stats")}>Stats</button>
