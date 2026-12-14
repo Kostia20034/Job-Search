@@ -2,7 +2,7 @@
 node_modules/
 dist/
 
-# Secrets (database, Telegram, AI keys, EXTENSION_TOKEN)
+# Secrets (database, AI keys, Gmail key, EXTENSION_TOKEN)
 .env
 .env.*
 !.env.example

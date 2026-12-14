@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS submissions (
     title TEXT NOT NULL,
     platform TEXT NOT NULL,
     submitted_at TIMESTAMPTZ NOT NULL,
-    -- telegram (button) | auto | extension | review
+    -- button (Send in the app; "telegram" in older rows) | auto | choice | extension | review | user | email
     via TEXT,
     confirmation_url TEXT,
     -- applied | assessment | interview | rejected | offer (from Gmail replies)
