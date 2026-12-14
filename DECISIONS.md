@@ -1,0 +1,126 @@
+# Main decisions
+
+The choices that shaped AI Job Hunter, and why.
+
+## Runs on your own computer, no server
+
+Each person installs their own copy, with their own database, profile,
+documents and API keys. There are no user accounts.
+
+**Why:** applications hold sensitive data (resume, work permission,
+voluntary self-identification). Keeping it on the user's machine avoids
+storing strangers' data, needs no login system, and costs nothing to run.
+The design stays movable to a server later.
+
+## The user's own browser fills the hard sites
+
+Greenhouse is filled and sent by the app's Playwright browser. Lever,
+Workday, Ashby and company sites are filled by a Chrome extension in the
+user's own browser, and the user presses Submit.
+
+**Why:** those sites block automated browsers. Disguising the bot to get
+past their checks would be dishonest and fragile, so the work moves to a
+real browser with a real person in control.
+
+## Truthful answers over more answers
+
+The AI never invents experience, education or personal facts, never
+guesses work authorization, and never accepts legal agreements unless the
+user opted in (then by fixed code, not AI). Uncertain questions are left
+for the user.
+
+**Why:** a wrong answer on an application is worse than an empty one.
+
+## Rules first, AI last, in one batch
+
+Answers come from profile rules, then from answers the user confirmed
+before, and only the rest go to the AI, all questions of a form in one
+request, each answer checked against the field's real options.
+
+**Why:** fewer AI calls (they are free but rate-limited), faster runs and
+fewer wrong answers. About 89% of form answers are filled without the user.
+
+## Free AI models with fallback
+
+Groq and Google Gemini free models, tried in order; one that runs out of
+quota or fails is skipped for the rest of the run.
+
+**Why:** anyone can use the app without paying; no single provider's
+limits stop a run.
+
+## Preparation never waits for the user
+
+Preparation fills, verifies and saves, then closes the browser. It never
+stops to ask a question. Anything missing is recorded for review.
+
+**Why:** the user should only review, approve and send, at a time that
+suits them, not answer questions one by one.
+
+## Nothing is sent without approval
+
+An application is sent only after an Apply press, a review, or a standing
+setting the user turned on (fully verified Greenhouse forms, with a daily
+cap). Every required field is checked again right before sending. Undo
+send (10 minutes), Pause everything and Test mode are always available.
+
+**Why:** the user's name is on every application.
+
+## One process and one browser per application
+
+Applications run in separate processes, claimed from PostgreSQL with
+`FOR UPDATE SKIP LOCKED`.
+
+**Why:** the browser is the heavy, crash-prone part; isolating it keeps
+one bad page from stopping the rest, and the database guarantees no
+application is taken twice.
+
+## PostgreSQL with JSONB
+
+Jobs and applications are tables; each application's questions, options,
+answers, sources and verification live in one JSONB column. Sent
+applications are copied by a trigger into a permanent history table.
+
+**Why:** one flexible record per application without a table per form
+shape, and a history that cleanup can never delete.
+
+## Two modes: Autopilot and Manual
+
+Autopilot picks, fills and sends fully verified forms by itself; Manual
+only finds jobs, and the user presses Apply on each.
+
+**Why:** some people want hands-off volume, others want to choose every
+job. A mode is just a preset of the same switches.
+
+## Learning from the user, not from guesses
+
+Skipped and chosen jobs, answers the user typed, and company replies
+become small, visible score adjustments the user can forget.
+
+**Why:** the ranking should get closer to what the user actually wants,
+in a way they can see and undo.
+
+## Gmail is optional and read-only
+
+Connecting Gmail lets the app read verification codes and company
+replies. It never sends, changes or deletes email, and stores no email
+content. Without Gmail, the user pastes codes into the app and marks
+replies by hand.
+
+**Why:** it saves a lot of manual work for those who want it, without
+making anyone hand over their inbox.
+
+## A demo that never submits
+
+A Demo account with a made-up person (its own database and port) lets
+the app be shown on real job forms; Submit is blocked there at several
+levels.
+
+**Why:** showing the app should never send fake applications to real
+companies.
+
+## Simple to install
+
+One double-click installer for Windows, one Terminal line for Mac; keys
+are entered and tested in the app.
+
+**Why:** the app is shared with friends who aren't developers.

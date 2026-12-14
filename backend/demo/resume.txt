@@ -1,0 +1,18 @@
+Alex Rivera
+Chicago, IL · alex.rivera@example.com · github.com/example-alex-rivera
+(Sample person for the demo. Not a real resume.)
+
+EDUCATION
+Lakeshore State University, B.S. Computer Science, expected May 2027. GPA 3.6
+
+EXPERIENCE
+Campus IT Help Desk, Student Software Assistant (Sep 2024 - present)
+- Wrote Python scripts that sort 300+ weekly help tickets by topic.
+- Built a small React dashboard over a PostgreSQL database for ticket stats.
+
+PROJECTS
+Transit Tracker: Node.js and TypeScript service that reads public bus data and sends alerts. Docker, GitHub Actions.
+Study Buddy: Java Android app for planning study sessions with friends.
+
+SKILLS
+Python, Java, TypeScript, JavaScript, SQL, React, Node.js, PostgreSQL, Docker, Git, Linux

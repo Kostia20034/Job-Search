@@ -1,0 +1,189 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, type Application } from "./api";
+
+// Plain words for each status
+const STATUS: Record<string, [string, string]> = {
+  queued: ["⏳ Waiting", "gray"],
+  processing: ["Preparing", "blue"],
+  ready_for_review: ["Ready to send", "green"],
+  approved: ["Approved", "green"],
+  manual_review: ["Needs you", "orange"],
+  submitted: ["Sent", "purple"],
+  failed: ["Problem", "red"],
+  job_closed: ["Closed", "gray"]
+};
+const OUTCOME: Record<string, string> = { rejected: "Rejected", interview: "Interview", assessment: "Test", next_step: "Next step", offer: "Offer" };
+const FILTERS = ["all", "needs you", "sent", "replies"] as const;
+
+// Buttons, in plain words
+const ACTION: Record<string, [string, string]> = {
+  review: ["Review", "Opens a browser window on your computer so you can check and fix it."],
+  submit: ["Send", "Sends it now. Answers are checked first."],
+  retry: ["Try again", "Prepares it again from the start."],
+  "not-sent": ["It wasn't sent", "No confirmation email came: lets you send it again."],
+  sent: ["I sent it", "You already sent this one in your browser: marks it as sent."]
+};
+
+type Sent = {
+  company: string; title: string; status: string; url: string; sentAt: string | null; approval: string | null;
+  fields: { label: string; value: string; source: string }[]; coverLetter: boolean; byExtension: boolean;
+};
+const APPROVAL: Record<string, string> = {
+  auto: "sent by the app (your standing OK on Autopilot)", choice: "sent after you pressed Apply", review: "sent from the review window",
+  telegram: "sent from Telegram", extension: "you pressed Submit in your browser", user: "you marked it as sent", email: "confirmed by the company's email"
+};
+const SOURCE_CLASS: Record<string, string> = { "AI draft": "src-ai", "Learned answer": "src-learned", "You": "src-you", "Agreement (you allowed it)": "src-agree" };
+
+// What the app put into the form, and where each answer came from
+function SentPanel({ id, onClose }: { id: number; onClose: () => void }) {
+  const [data, setData] = useState<Sent | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { api<Sent>(`/applications/${id}/details`).then(setData).catch(() => setError("Couldn't load it.")); }, [id]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const sources = data ? [...new Set(data.fields.map(f => f.source))] : [];
+  return (
+    <div className="panel-backdrop" onClick={onClose}>
+      <aside className="panel wide" onClick={e => e.stopPropagation()} role="dialog" aria-label="What was sent">
+        <button className="ghost close" onClick={onClose} aria-label="Close">✕</button>
+        {!data ? <p className="muted">{error || "Loading…"}</p> : (
+          <>
+            <p className="eyebrow">{data.status === "submitted" ? "What was sent" : "What I filled so far"}</p>
+            <h2 className="display small-display">{data.company}</h2>
+            <p className="muted">{data.title}</p>
+            {data.status === "submitted" && (
+              <p className="small">✅ {data.sentAt ? new Date(data.sentAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Sent"}
+                {data.approval && APPROVAL[data.approval] ? ` · ${APPROVAL[data.approval]}` : ""}</p>
+            )}
+            {data.byExtension && <p className="muted small">Filled in your browser: if you changed a field before pressing Submit, the page has your version.</p>}
+            <p className="small">
+              {sources.map(src => <span key={src} className={`source ${SOURCE_CLASS[src] ?? ""}`}>{src}: {data.fields.filter(f => f.source === src).length}</span>)}
+              {data.coverLetter && <span className="source src-ai">Cover letter (AI draft, checked)</span>}
+            </p>
+            <table className="sent-table">
+              <thead><tr><th>Question</th><th>Answer</th><th>From</th></tr></thead>
+              <tbody>
+                {data.fields.map((f, i) => (
+                  <tr key={i}><td>{f.label}</td><td className="answer">{f.value}</td><td><span className={`source ${SOURCE_CLASS[f.source] ?? ""}`}>{f.source}</span></td></tr>
+                ))}
+              </tbody>
+            </table>
+            {!data.fields.length && <p className="muted">No answers were saved for this one.</p>}
+            <p><a href={data.url} target="_blank" rel="noopener noreferrer">Open the job page ↗</a></p>
+          </>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+export default function Applications() {
+  const [list, setList] = useState<Application[] | null>(null);
+  const [filter, setFilter] = useState<typeof FILTERS[number]>("all");
+  const [details, setDetails] = useState<number | null>(null);
+  const [letter, setLetter] = useState<{ id: number; company: string; paragraphs: string[] } | null>(null);
+  const [search, setSearch] = useState("");
+  const [message, setMessage] = useState("");
+
+  const load = useCallback(() => { api<Application[]>("/applications").then(setList).catch(() => setList(l => l ?? [])); }, []);
+
+  // Refresh every 10 seconds: statuses change while the app works
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 10000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  // "Got a reply": saved like a Gmail reply (Today, Stats, learning)
+  const markReply = async (id: number, outcome: string) => {
+    setList(l => l?.map(x => x.id === id ? { ...x, outcome } : x) ?? l);
+    await api(`/applications/${id}/reply`, { method: "POST", body: JSON.stringify({ outcome }) }).catch(() => {});
+    load();
+  };
+
+  const act = async (a: Application, action: string) => {
+    if (action === "submit" && !confirm(`Send the application to ${a.company}?`)) return;
+    if (action === "sent" && !confirm(`Mark ${a.company} as sent? Only if you already submitted it.`)) return;
+    const result = await api<{ ok: boolean; message: string }>(`/applications/${a.id}/${action}`, { method: "POST" })
+      .catch(() => ({ ok: false, message: "Can't reach the app." }));
+    setMessage(`${result.ok ? "✅" : "⚠️"} ${a.company}: ${result.message}`);
+    setTimeout(load, 1500);
+  };
+
+  if (!list) return <div className="muted">Loading…</div>;
+
+  const shown = list.filter(a =>
+    (filter === "all" ||
+      (filter === "needs you" && ["manual_review", "ready_for_review", "approved"].includes(a.status)) ||
+      (filter === "sent" && a.status === "submitted") ||
+      (filter === "replies" && a.outcome && a.outcome !== "applied")) &&
+    `${a.company} ${a.title}`.toLowerCase().includes(search.toLowerCase()));
+
+  const showLetter = async (a: Application) => {
+    if (letter?.id === a.id) return setLetter(null);
+    const { paragraphs } = await api<{ paragraphs: string[] }>(`/applications/${a.id}/cover-letter`).catch(() => ({ paragraphs: [] }));
+    setLetter({ id: a.id, company: a.company, paragraphs });
+  };
+
+  return (
+    <div className="card">
+      <div className="row">
+        {FILTERS.map(f => <button key={f} className={filter === f ? "chip active" : "chip"} onClick={() => setFilter(f)}>{f}</button>)}
+        <input className="search" placeholder="Search company or title" value={search} onChange={e => setSearch(e.target.value)} />
+      </div>
+      {message && <div className="message">{message}</div>}
+      {letter && (
+        <div className="letter">
+          <div className="row"><b>Cover letter for {letter.company}</b><span className="muted small">AI draft, checked against your resume. Sent only with your OK.</span>
+            <button className="small-button" onClick={() => setLetter(null)}>Close</button></div>
+          {letter.paragraphs.length ? letter.paragraphs.map((p, i) => <p key={i}>{p}</p>) : <p className="muted">Not found.</p>}
+        </div>
+      )}
+      <table>
+        <thead><tr><th>Company</th><th>Job</th><th>Where</th><th>Status</th><th>Reply</th><th>Updated</th><th></th></tr></thead>
+        <tbody>
+          {shown.map(a => {
+            const [label, color] = STATUS[a.status] ?? [a.status, "gray"];
+            return (
+              <tr key={a.id}>
+                <td><b>{a.company}</b></td>
+                <td><a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a></td>
+                <td className="muted" style={{ textTransform: "capitalize" }}>{a.platform}</td>
+                <td>
+                  <span className="status"><span className={`dot ${color}`} />{label}</span>
+                  {a.required > 0 && a.status !== "submitted" && <span className="muted small"> {a.filled}/{a.required}</span>}
+                  {a.problem && <div className="problem small">{a.problem}</div>}
+                </td>
+                <td>
+                  {a.status === "submitted" ? (
+                    <select className="reply-pick" value={a.outcome ?? "applied"} title="Got a reply? Mark it here (Gmail does it by itself when connected)"
+                      onChange={e => markReply(a.id, e.target.value)}>
+                      <option value="applied">No reply yet</option>
+                      {Object.entries(OUTCOME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </select>
+                  ) : ""}
+                </td>
+                <td className="muted small">{new Date(a.updatedAt).toLocaleDateString()}</td>
+                <td className="buttons">
+                  {!["queued", "processing", "job_closed"].includes(a.status) && (
+                    <button className="small-button" title="Every answer and where it came from" onClick={() => setDetails(a.id)}>{a.status === "submitted" ? "What was sent" : "Answers"}</button>
+                  )}
+                  {a.coverLetter && <button className="small-button" title="Read the cover letter I wrote" onClick={() => showLetter(a)}>Letter</button>}
+                  {a.actions.map(action => (
+                    <button key={action} className={action === "submit" ? "primary small-button" : "small-button"}
+                      title={ACTION[action][1]} onClick={() => act(a, action)}>{ACTION[action][0]}</button>
+                  ))}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {!shown.length && <p className="muted">Nothing here.</p>}
+      {details !== null && <SentPanel id={details} onClose={() => setDetails(null)} />}
+    </div>
+  );
+}

@@ -1,0 +1,133 @@
+import { pool } from "../database/connection.js";
+import { jobKey } from "../database/manualApplications.js";
+import { platformFor } from "../auto_apply/platforms.js";
+import { isWorkdayUrl } from "./workday.js";
+import { answerForApplication, type ExtensionQuestion } from "./extensionAnswers.js";
+
+// Any company career site, filled by the extension's "Fill this page"
+// (extension/page-fill.js). These applications always stay in
+// manual_review: the user checks the page and submits it, then marks
+// it submitted (popup button or /applied).
+
+// Same job: host plus the path key used for /applied links
+function pageKey(url: string): { host: string; key: string } | null {
+  try {
+    const parsed = new URL(url);
+    const key = jobKey(url);
+    if (parsed.protocol !== "https:" || !key) return null;
+    return { host: parsed.hostname.toLowerCase().replace(/^www\./, ""), key };
+  } catch {
+    return null;
+  }
+}
+
+// Greenhouse, Lever and Workday have their own flows
+export function isOtherSite(url: string): boolean {
+  return Boolean(pageKey(url)) && !platformFor(url) && !isWorkdayUrl(url);
+}
+
+async function findByKey(table: "jobs" | "applications", url: string) {
+  const page = pageKey(url);
+  if (!page) return [];
+
+  const columns = table === "jobs"
+    ? "id, company_name, title, application_url, description"
+    : "id, company_name, title, application_url, status, form_data";
+
+  const result = await pool.query(
+    `SELECT ${columns} FROM ${table}
+     WHERE lower(application_url) LIKE $1 OR lower(application_url) LIKE $2`,
+    [`https://${page.host}/%`, `https://www.${page.host}/%`]
+  );
+
+  return result.rows.filter(row => jobKey(row.application_url) === page.key);
+}
+
+// A company name for a page the job list does not know. Hosted career
+// sites (Oracle Cloud "eeho.fa.us2.oraclecloud.com") have meaningless
+// hosts: the job list's company on the same host, else the page
+// title's "... - Oracle Careers", else the host's first word.
+async function companyFor(host: string, pageTitle: string): Promise<string> {
+  const known = await pool.query(
+    `SELECT DISTINCT company_name FROM jobs WHERE lower(application_url) LIKE $1 LIMIT 2`,
+    [`https://${host}/%`]
+  );
+  if (known.rows.length === 1) return known.rows[0].company_name;
+
+  const fromTitle = pageTitle.match(/[-|–]\s*([^-|–]{2,40}?)\s+Careers\s*$/i)?.[1]?.trim();
+  if (fromTitle) return fromTitle;
+
+  const word = host.replace(/^(?:careers|jobs|apply|boards)\./, "").split(".")[0] ?? host;
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+// "Personal Info - Intern Conversion - Engineer - Oracle Careers" -> "Intern Conversion - Engineer"
+export function cleanTitle(pageTitle: string, company: string): string {
+  return pageTitle
+    .replace(/\s*[-|–]\s*[^-|–]*careers?\s*$/i, "")
+    .replace(/^(?:personal info(?:rmation)?|my information|contact info(?:rmation)?|application|apply)\s*[-|–:]\s*/i, "")
+    .replace(new RegExp(`\\s*[-|–]\\s*${company.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i"), "")
+    .trim();
+}
+
+// The application for this page; created (manual_review) the first
+// time, linked to the job when the app knows it
+async function applicationFor(url: string, pageTitle: string) {
+  const [existing] = await findByKey("applications", url);
+  if (existing) return existing;
+
+  const page = pageKey(url)!;
+  const [job] = await findByKey("jobs", url);
+  const company = job?.company_name ?? await companyFor(page.host, pageTitle);
+
+  await pool.query(`
+    INSERT INTO applications (job_id, company_name, title, application_url, status, form_data)
+    VALUES ($1, $2, $3, $4, 'manual_review', '{"platform": "page"}'::jsonb)
+    ON CONFLICT DO NOTHING
+  `, [
+    job ? String(job.id) : `page:${page.host}${page.key}`,
+    company,
+    job?.title ?? (cleanTitle(pageTitle, company).slice(0, 200) || "(company site)"),
+    job?.application_url ?? url.split(/[?#]/)[0]
+  ]);
+
+  const [created] = await findByKey("applications", url);
+  return created;
+}
+
+export async function pageAnswers(url: string, pageTitle: string, input: ExtensionQuestion[]) {
+  if (!isOtherSite(url)) throw new Error("Not a company career site page");
+
+  const app = await applicationFor(url, pageTitle);
+  if (!app) throw new Error("No application for this page");
+
+  const [job] = await findByKey("jobs", url);
+  return answerForApplication(app, input, "page", job?.description);
+}
+
+// The application for a page, if the app has one (for the fill score)
+export async function pageApplicationId(url: string): Promise<number | null> {
+  if (!isOtherSite(url)) return null;
+  const [app] = await findByKey("applications", url);
+  return app ? Number(app.id) : null;
+}
+
+// The user submitted the page and pressed "I submitted this"
+export async function markPageSubmitted(url: string): Promise<{ ok: boolean; company?: string }> {
+  if (!isOtherSite(url)) return { ok: false };
+
+  const [app] = await findByKey("applications", url);
+  if (!app) return { ok: false };
+
+  const result = await pool.query(`
+    UPDATE applications
+    SET status = 'submitted', submitted_at = NOW(), last_error = NULL, updated_at = NOW(),
+        form_data = form_data || jsonb_build_object(
+          'approval', jsonb_build_object('state', 'approved', 'approvedAt', NOW(), 'via', 'extension'),
+          'submission', jsonb_build_object('confirmedAt', NOW(), 'confirmationUrl', $2::text, 'via', 'extension')
+        )
+    WHERE id = $1 AND status NOT IN ('submitted', 'job_closed')
+  `, [app.id, url.slice(0, 500)]);
+
+  return { ok: result.rowCount === 1 || app.status === "submitted", company: app.company_name };
+}

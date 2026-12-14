@@ -1,0 +1,115 @@
+// The popup: two buttons for the job in the current tab (fill it,
+// record it as sent) and quick starts. Lists of jobs live in the app.
+const $ = id => document.getElementById(id);
+let tab = null;
+let leverApp = null;
+let readyIds = [];
+let newWorkday = [];
+
+const say = text => { $("status").textContent = text; };
+const kind = url => {
+  const host = url ? new URL(url).hostname : "";
+  if (/myworkdayjobs\.com$/.test(host)) return "workday";
+  if (/lever\.co$/.test(host)) return "lever";
+  if (/greenhouse\.io$/.test(host)) return "greenhouse";
+  return /^https?:/.test(url || "") ? "site" : "none";
+};
+
+function describePage() {
+  const k = kind(tab?.url);
+  const host = tab?.url && k !== "none" ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
+  const text = {
+    workday: "Workday: I fill each step by myself (panel on the page).",
+    lever: leverApp ? `Lever: ${leverApp.company}, prepared by the app.` : "Lever: this job was not prepared by the app.",
+    greenhouse: "Greenhouse: the app fills and sends these. Use Applications in the app.",
+    site: `${host}: I fill your details, resume and the questions I can.`,
+    none: "Open a job application page first."
+  }[k];
+  $("page").textContent = text;
+  $("fillPage").disabled = k === "workday" || k === "greenhouse" || k === "none" || (k === "lever" && !leverApp);
+  $("submitted").disabled = k === "none" || k === "greenhouse";
+}
+
+$("fillPage").addEventListener("click", async () => {
+  const k = kind(tab?.url);
+  if (k === "lever" && leverApp) {
+    chrome.runtime.sendMessage({ type: "fill", ids: [leverApp.id] });
+    return say("Filling in a new tab…");
+  }
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["demo-guard.js", "common.js", "page-fill.js"] });
+    window.close();
+  } catch (error) {
+    say(`Can't fill this page: ${error.message}`);
+  }
+});
+
+$("submitted").addEventListener("click", () => {
+  $("submitted").disabled = true;
+  chrome.runtime.sendMessage({ type: "tab-submitted", url: tab.url }, response => {
+    say(response?.result || response?.error || "The app did not answer. Is the bot running?");
+    if (!response?.result?.startsWith("✅") && !response?.result?.startsWith("✔")) $("submitted").disabled = false;
+  });
+});
+
+$("openApp").addEventListener("click", async () => {
+  const { base } = await chrome.storage.local.get("base");
+  chrome.tabs.create({ url: `${base === "http://127.0.0.1:4318" ? base : "http://127.0.0.1:4317"}/` });
+});
+
+$("openNewWorkday").addEventListener("click", () => {
+  say(`Opening ${Math.min(newWorkday.length, 10)} Workday job(s)…`);
+  chrome.runtime.sendMessage({ type: "open-workday", urls: newWorkday.slice(0, 10) });
+});
+
+$("fillReady").addEventListener("click", () => {
+  say("Opening tabs in the background…");
+  chrome.runtime.sendMessage({ type: "fill", ids: readyIds });
+});
+
+$("save").addEventListener("click", async () => {
+  await chrome.storage.local.set({ token: $("token").value.trim() });
+  $("token").value = "";
+  $("settings").hidden = true;
+  load();
+});
+
+chrome.runtime.onMessage.addListener(message => {
+  if (message.type === "status") say(message.text);
+});
+
+function load() {
+  // Lever applications the app prepared (and the one in this tab)
+  chrome.runtime.sendMessage({ type: "list" }, response => {
+    if (!response || response.error) return say(response?.error || "The app is not running. Open it with the desktop icon.");
+    const lever = response.list.filter(a => a.platform !== "workday");
+    readyIds = lever.filter(a => a.status !== "manual_review").map(a => a.id);
+    const posting = tab?.url?.match(/lever\.co\/[^/]+\/([0-9a-f-]{36})/i)?.[1];
+    leverApp = posting ? lever.find(a => a.url.includes(posting)) ?? null : null;
+    describePage();
+    $("fillReady").hidden = !readyIds.length;
+    $("fillReady").textContent = `Fill prepared Lever jobs (${readyIds.length})`;
+    showNothing();
+  });
+
+  // New Workday jobs from today's list
+  chrome.runtime.sendMessage({ type: "today" }, response => {
+    newWorkday = (response?.jobs ?? []).filter(j => j.isNew && j.platform === "workday").map(j => j.url);
+    $("openNewWorkday").hidden = !newWorkday.length;
+    $("openNewWorkday").textContent = `Open new Workday jobs (${newWorkday.length})`;
+    showNothing();
+  });
+}
+
+const showNothing = () => { $("nothing").hidden = !$("openNewWorkday").hidden || !$("fillReady").hidden; };
+
+(async () => {
+  [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const { token, account } = await chrome.storage.local.get(["token", "account"]);
+  $("settings").hidden = Boolean(token);
+  $("demo").hidden = account !== "demo";
+  const { status } = await chrome.storage.session.get("status");
+  if (status) say(status);
+  describePage();
+  load();
+})();

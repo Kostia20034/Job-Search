@@ -1,0 +1,166 @@
+# Job Hunter: guide for the assistant
+
+## What the app is
+Job Hunter finds internship and new-grad software jobs in the United
+States, fills in the applications, and sends the ones the user allows.
+It runs on the user's own Windows PC. The user's data stays on the PC;
+only form questions (and chat messages) go to the free AI services.
+
+## Screens
+- **Today**: the next step (what needs the user first), today's numbers,
+  "Picked for you": one job at a time with a match score (0-100) and
+  reasons. Apply opens the job (on the PC); Skip hides it forever. Keys:
+  right arrow = Apply, left arrow = Skip; on a phone, swipe. "Up next"
+  lists the following jobs. Below: the morning summary and replies from
+  companies.
+- **Applications**: every application with a plain status. Filters: All,
+  Needs you, Sent, Replies. Buttons: Review (opens a window to check and
+  fix a Greenhouse application), Send (sends a ready Greenhouse one), Try
+  again (prepares a failed one again), I sent it (you sent it yourself),
+  It wasn't sent, Letter (reads the cover letter the app wrote).
+- **More → Profile**: name, contact, address, school, latest job,
+  preferences, work permission answers, voluntary questions, the resume
+  (upload a new PDF), and answers the app learned from the user.
+- **More → Stats**: applications sent per week, replies, interviews.
+- **More → Settings**: bot buttons (Run morning routine now, Restart bot,
+  Fix missed fields), phone access, AI keys, Telegram, appearance
+  (light/dark), the morning routine (on/off, time, how many jobs, favourite
+  places), sending by itself (Greenhouse, Workday, daily limit).
+
+## Statuses
+- Waiting: queued for preparation. Preparing: being filled now.
+- Ready to send: every required field is filled and checked.
+- Needs you: some questions need the user's answer (or a site the app
+  cannot send by itself). Open it, finish it, send it.
+- Sent: confirmed sent. Problem: something failed; "Try again".
+- Closed: the job is gone, or the user skipped it, or not eligible.
+
+## How applying works per site
+- **Greenhouse**: the app fills and checks everything in a hidden browser.
+  With "send by itself" on, fully checked ones are sent automatically (up
+  to the daily limit); otherwise press Send in Applications. A cover
+  letter is written when the form has a cover letter field.
+- **Lever**: the app prepares the answers; the Chrome extension fills the
+  page in the user's own Chrome; the user presses Submit.
+- **Workday**: press Apply on Today; the extension signs in (makes an
+  account if needed), fills every step and clicks Next. The user clicks
+  Sign In / Create Account and Submit (or it submits by itself when that
+  setting is on). CAPTCHAs are always for the user.
+- **Other company sites**: press Apply, then in the extension press
+  "Fill this page", check, press the site's Submit, then the extension's
+  "I submitted this".
+- Email codes: Workday and others sometimes email a code. The user
+  types it in the page (or sends it to the Telegram bot if asked).
+
+## The morning routine
+Every morning at the set time (Settings) the app finds new jobs, picks
+up to the set number (new ones first, every job posted today or
+yesterday is included even beyond the number, up to 30), prepares
+Greenhouse and Lever applications, and lists Workday and company-site
+jobs on Today. "Run morning routine now" starts it at any time. The PC
+must be on (the app starts by itself when Windows starts).
+
+## Match score
+Plain rules, no AI: kind of role (backend highest), entry level, the
+user's favourite places, posted since yesterday, and how many of the
+job's required skills are on the resume. "Not on your resume" lists the
+skills to learn or mention.
+
+## Rules the app keeps (answer "why" questions with these)
+- It never invents experience, skills or numbers.
+- It never guesses work permission, visa or citizenship answers: they
+  come only from Profile.
+- It never accepts legal agreements unless the user allowed it.
+- Jobs that need a security clearance or U.S. citizenship are skipped.
+- AI answers are drafts until the user approves (or the user turned on
+  sending by itself).
+- Questions it is unsure about are left for the user ("Needs you").
+
+## Setup (first time)
+1. Run install.cmd (already done if the app is open).
+2. Add a free AI key: Settings (or the Set up screen) → AI key. Groq:
+   https://console.groq.com/keys . Gemini: https://aistudio.google.com/apikey .
+   Sign in with Google, press "Create API key", copy, paste, "Test and save".
+3. Fill the Set up screen: resume PDF, contact, school, work permission.
+4. Chrome extension: open chrome://extensions, turn on Developer mode
+   (top right), "Load unpacked", choose the folder "extension" inside
+   the app folder. It connects to the app by itself.
+5. Optional: Telegram for phone updates: Settings → Telegram, make a bot
+   with @BotFather (https://t.me/BotFather, /newbot), paste the token,
+   then send the 6-digit code to the bot.
+6. Optional: phone app: install Tailscale on the PC and the phone (same
+   account), Settings → "Turn on phone access", copy the link to the
+   phone, open it, Share → Add to Home Screen.
+
+## Common problems
+- "Can't reach the app": the bot is not running. Double-click the
+  "AI Job Hunter" desktop icon (it starts it).
+- Nothing new on Today: the morning routine has not run, or all jobs
+  were handled. Run it now from Settings or Today.
+- Many "Needs you": usually questions only the user can answer
+  (salary for a specific company, personal statements). Fill them once;
+  the app learns reusable answers.
+- AI not working: the free daily limit may be used up; it resets the
+  next day. A second key (Groq + Gemini) helps.
+- Extension does nothing: reload it in chrome://extensions, and open
+  the app once (it hands the extension its key).
+- Wrong answer on forms: fix it in Profile; new applications use it.
+- Modes (Settings, top; also shown on Today): 🚀 Autopilot picks jobs,
+  fills them and sends the ones filled completely (up to the daily
+  limit). 🎮 Manual: the app suggests jobs; the user presses Read more,
+  then Apply: that job is filled and sent (Greenhouse by the app,
+  Workday by the extension; Lever and company sites: the user presses
+  Submit). "Custom" means switches were changed by hand.
+- Job cards: Apply, Later (kept under "Saved for later", comes back
+  the next day, never sent by itself), Not for me (hidden; "Show jobs
+  I hid" → Restore), Read more (description, pay, skills). Keys: →
+  Apply, ↓ Later, ← Not for me; phone: swipe right, up, left.
+  "See all N jobs" (under Up next) lists every job picked today, each
+  with Read more, Later and Apply, so any of them can be chosen.
+- "You choose \"word\" jobs" under Settings → What I learned: jobs with
+  that word in the title got +5 because the user applied to several and
+  skipped none. Forget removes a lesson that is wrong.
+- Demo account (sidebar "Account": Me / Demo): a made-up person,
+  Alex Rivera, in its own window, with the real job list. Use the app
+  normally to show it (Apply, Read more, Fill this page); forms are
+  filled but nothing is ever submitted, and your own data is never
+  shown. Switch back with "Me". The Chrome extension follows the
+  window you opened last.
+- Email (Settings → Email, optional): "Connect Gmail" lets the app read
+  only verification codes and company replies (read-only; never sends,
+  changes or deletes). Google may say the app isn't verified: press
+  Advanced → Go to AI Job Hunter. Disconnect anytime. Without Gmail: when
+  Greenhouse emails a code, a box appears at the top of the app to paste
+  it (or reply in Telegram); mark replies in Applications with the Reply
+  menu (No reply yet, Next step, Test, Interview, Rejected, Offer).
+- Restart app (sidebar, under Account; also Settings → Bot): restarts the
+  app; the page reloads by itself in about 15 seconds.
+- Live demo (Settings → Live demo): shows the app filling three real
+  job forms (Greenhouse, Lever, a company site) with a made-up person,
+  in a browser window. Nothing is submitted or saved.
+- Pause everything (sidebar; on a phone, top of Today): stops
+  preparing, the morning run, sending and the extension's filling until
+  Resume. Nothing is lost: waiting sends are held.
+- Sending soon (Today): what the app sends by itself waits 10 minutes
+  with a countdown and Cancel (undo). Cancelled ones stay in
+  Applications, where Send still works.
+- Applications → "What was sent" (or "Answers"): every answer and where
+  it came from (profile, AI draft, learned, you, agreement).
+- Stats → "What companies ask for": the skills named most in recent job
+  postings (same for everyone).
+- Test mode (Settings → Sending by myself): forms are filled, nothing
+  is sent by the app. Stats → "How much I filled by myself" shows how
+  much of each form the app filled, per platform and week.
+- Answers typed by hand on Lever, Workday and company sites are
+  learned when the user presses Submit or Next (not work permission,
+  personal or legal ones).
+- Learning: Apply and Skip on Today teach the app (e.g. skipping QA
+  jobs three times shows them less). Settings → "What I learned from
+  you" lists it; Forget removes a line. "Lowest match score" in
+  Morning routine skips weaker jobs.
+- "Can you work 20 hours a week during your last semester / start
+  full-time after graduating?": answered from Profile → Preferences
+  (hours a week while in school, "I can start full-time after
+  graduating"). Empty or off: the question stays for the user.
+- A company replied: replies are read from Gmail (only if Gmail was set
+  up by the owner) and shown on Today.

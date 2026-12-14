@@ -1,0 +1,30 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Secrets (database, Telegram, AI keys, EXTENSION_TOKEN)
+.env
+.env.*
+!.env.example
+
+# Personal data: profile, documents, learned answers, backups
+backend/profile.json
+backend/*.pdf
+backend/demo/*.pdf
+backend/resume.txt
+backend/answers.json
+backend/backups/
+backend/src/resume/masterResume.ts
+
+# Runtime output
+backend/logs/
+*.log
+
+# Local tool settings and temporary scripts
+.claude/settings.local.json
+.claude_*
+backend/.claude_*
+
+# Working notes, kept on this PC only
+CLAUDE.md
+TASKS.md

@@ -1,0 +1,206 @@
+// Shared by the Workday script (workday-fill.js) and the general
+// page filler (page-fill.js): messaging, reading and filling fields,
+// and matching options. Loaded first into the same content-script
+// world; everything is on window.__jobHunterCommon.
+
+(() => {
+  if (window.__jobHunterCommon) return;
+
+  const send = message => new Promise(resolve =>
+    chrome.runtime.sendMessage(message, response => resolve(response || { error: "No response from the extension" }))
+  );
+
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const visible = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+  const text = el => (el?.innerText || el?.textContent || "").replace(/\s+/g, " ").trim();
+  function setValue(input, value) {
+    const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    input.dispatchEvent(new FocusEvent("blur", { bubbles: true }));
+    input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  }
+
+  const MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+  // "April 2023", "04/2023", "2023-04" or "04/15/2023" in the format a
+  // month or date input needs (yyyy-MM, yyyy-MM-dd); null if unclear
+  function dateInputValue(type, value) {
+    const v = String(value).trim();
+    let year, month, day;
+    let m;
+    if ((m = v.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?/))) [, year, month, day] = m;
+    else if ((m = v.match(/^(\d{1,2})\/(?:(\d{1,2})\/)?(\d{4})$/))) [, month, day, year] = m;
+    else if ((m = v.match(/^([a-z]{3})[a-z]*\.?\s+(?:(\d{1,2}),?\s+)?(\d{4})$/i))) {
+      month = MONTH_NAMES.indexOf(m[1].toLowerCase()) + 1 || null;
+      [day, year] = [m[2], m[3]];
+    }
+    if (!year || !month || month > 12) return null;
+    const ym = `${year}-${String(month).padStart(2, "0")}`;
+    if (type === "month") return ym;
+    return day ? `${ym}-${String(day).padStart(2, "0")}` : null;
+  }
+
+  function fillText(input, value) {
+    if (!input || !value || input.value.trim()) return false;
+    if (input.type === "month" || input.type === "date") {
+      value = dateInputValue(input.type, value);
+      if (!value) return false;
+    }
+    input.focus();
+    setValue(input, value);
+    return input.value === value;
+  }
+
+  async function openListbox(button) {
+    button.click();
+    for (let i = 0; i < 15; i++) {
+      await sleep(100);
+      const options = [...document.querySelectorAll('[role="listbox"] [role="option"]')].filter(visible);
+      if (options.length) return options;
+    }
+    return [];
+  }
+
+  function closeListbox(button) {
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    if ([...document.querySelectorAll('[role="listbox"]')].some(visible)) button.click();
+  }
+
+  function pick(options, value) {
+    const wanted = value.toLowerCase();
+    return options.find(o => text(o) === value) ||
+      options.find(o => text(o).toLowerCase() === wanted) ||
+      options.find(o => text(o).toLowerCase().startsWith(wanted));
+  }
+
+  // Closest option for profile values worded differently
+  // ("White" -> "White (United States of America)"). `prefer` is
+  // tried before word overlap, for answers whose meaning differs
+  // by one word.
+  function pickBest(options, value, read = text, prefer = null) {
+    const wanted = value.toLowerCase().trim();
+    const label = o => read(o).toLowerCase().trim();
+    const escaped = wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const unique = list => (list.length === 1 ? list[0] : null);
+
+    const found =
+      options.find(o => label(o) === wanted) ||
+      unique(options.filter(o => new RegExp(`^${escaped}\\b`).test(label(o)))) ||
+      unique(options.filter(o => label(o) && wanted.startsWith(label(o)))) ||
+      unique(options.filter(o => label(o) && (label(o).includes(wanted) || wanted.includes(label(o))))) ||
+      (prefer && unique(options.filter(o => prefer.test(label(o)))));
+    if (found) return found;
+
+    const words = w => new Set(w.match(/[a-z0-9]+/g) || []);
+    const want = words(wanted);
+    let best = null;
+    let bestScore = 0.5;
+    for (const o of options) {
+      const have = words(label(o));
+      const score = [...want].filter(w => have.has(w)).length / Math.max(want.size, have.size, 1);
+      if (score > bestScore) { best = o; bestScore = score; }
+    }
+    return best;
+  }
+
+  // Styled checkboxes and radios (Workday and others) may ignore a click on
+  // the hidden input; then its label is clicked
+  function clickChoice(input) {
+    const before = input.checked;
+    input.click();
+    if (input.checked === before) {
+      const label = (input.id && document.querySelector(`label[for="${CSS.escape(input.id)}"]`)) ||
+        input.closest("label") || input.parentElement;
+      label?.click();
+    }
+    return input.checked !== before;
+  }
+
+  function labelOf(input) {
+    return text(input.id && document.querySelector(`label[for="${CSS.escape(input.id)}"]`)) ||
+      text(input.closest("label")) ||
+      input.getAttribute("aria-label") || "";
+  }
+
+  const humanCheck = () => [...document.querySelectorAll(
+    'iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="challenges.cloudflare"]'
+  )].some(visible);
+
+
+  // The page asks for a security clearance or U.S. citizenship, which
+  // the user does not have. Keep in step with
+  // backend/src/filters/eligibility.ts. "U.S. person" is not matched.
+  const NOT_ELIGIBLE = /security clearance|clearance (?:is )?required|secret clearance|ts\/sci|top secret|dod clearance|public trust|u\.?s\.? citizenship (?:is )?required|requires? u\.?s\.? citizenship|must be (?:a )?u\.?s\.? citizens?|u\.?s\.? citizens? only|only u\.?s\.? citizens/i;
+  const notEligible = () => NOT_ELIGIBLE.exec(document.body?.innerText || "")?.[0] || null;
+
+  // Puts a file (base64) into a file input as if the user chose it
+  function uploadFile(input, file, type = "application/pdf") {
+    const bytes = Uint8Array.from(atob(file.base64), c => c.charCodeAt(0));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([bytes], file.name, { type }));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  // Puts our panel on the page inside its own shadow root: the site's
+  // CSS (line heights, sizes, div rules) cannot squash or overlap it
+  function mountPanel(panel) {
+    document.getElementById("jh-host")?.remove();
+    const host = document.createElement("div");
+    host.id = "jh-host";
+    host.style.cssText = "all:initial;position:fixed;bottom:0;right:0;width:0;height:0;z-index:2147483647";
+    const root = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent =
+      "*{box-sizing:border-box;margin:0;letter-spacing:normal;text-transform:none;text-align:left;" +
+      "font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.4;" +
+      "height:auto;min-height:0;max-width:none;float:none}" +
+      "div{display:block}button{display:block;line-height:1.3;font-weight:600}";
+    root.append(style, panel);
+    document.documentElement.appendChild(host);
+    return host;
+  }
+
+  // Questions left empty after filling: what the user types there is
+  // sent to the app when they press Submit or Next (or "I submitted
+  // this"), so the same question is filled next time. Each entry is
+  // { label, type, options, read() } where read() gives the current
+  // value ("" while empty); each one is sent once.
+  const pendingLearn = [];
+  let learnHooked = false;
+
+  function flushLearn() {
+    const answers = [];
+    for (const entry of [...pendingLearn]) {
+      let value = "";
+      try { value = String(entry.read() || "").trim(); } catch { value = ""; }
+      if (!value) continue;
+      answers.push({ label: entry.label, type: entry.type, options: entry.options || [], value });
+      pendingLearn.splice(pendingLearn.indexOf(entry), 1);
+    }
+    if (answers.length) send({ type: "learn", url: location.href, answers });
+  }
+
+  function learnWhenSent(entries) {
+    for (const entry of entries) {
+      if (entry.label && !pendingLearn.some(p => p.label === entry.label)) pendingLearn.push(entry);
+    }
+    if (learnHooked) return;
+    learnHooked = true;
+    document.addEventListener("click", event => {
+      const button = event.target.closest?.('button, input[type="submit"], [role="button"]');
+      const name = (button?.innerText || button?.value || button?.getAttribute?.("aria-label") || "").trim();
+      if (button && /^(?:submit|send|next|save and continue|continue|review)\b/i.test(name)) flushLearn();
+    }, true);
+    document.addEventListener("submit", flushLearn, true);
+  }
+
+  window.__jobHunterCommon = {
+    send, sleep, visible, text, setValue, fillText, openListbox, closeListbox,
+    pick, pickBest, clickChoice, labelOf, humanCheck, uploadFile, notEligible, mountPanel,
+    learnWhenSent, flushLearn
+  };
+})();

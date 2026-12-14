@@ -1,0 +1,328 @@
+// Service worker: talks to the local app API (127.0.0.1 only),
+// opens applications in background tabs and fills them. The user
+// reviews each tab and clicks Submit; nothing is submitted here.
+
+// Your account's app, or the Demo account's (the app window last
+// opened says which: ui-bridge.js); only these two addresses
+const APPS = ["http://127.0.0.1:4317", "http://127.0.0.1:4318"];
+async function appBase() {
+  const { base } = await chrome.storage.local.get("base");
+  return APPS.includes(base) ? base : APPS[0];
+}
+
+async function token() {
+  const { token } = await chrome.storage.local.get("token");
+  if (!token) throw new Error("Set the token in the extension popup first.");
+  return token;
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(`${await appBase()}${path}`, {
+    ...options,
+    headers: { "x-job-hunter-token": await token(), "content-type": "application/json", ...(options.headers || {}) }
+  });
+  if (!response.ok) throw new Error(`App API ${path}: ${response.status}`);
+  return response;
+}
+
+// Lever posting ID from a URL like /company/<uuid>/apply or /thanks
+function postingId(url) {
+  return new URL(url).pathname.split("/").filter(Boolean)[1] || "";
+}
+
+async function resumeFile() {
+  const response = await api("/api/resume");
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return { base64: btoa(binary), name: response.headers.get("x-file-name") || "resume.pdf" };
+}
+
+async function setStatus(text) {
+  await chrome.storage.session.set({ status: text });
+  chrome.runtime.sendMessage({ type: "status", text }).catch(() => {});
+}
+
+// Opens one application in a background tab and fills it
+async function fillApplication(id, resume) {
+  const data = await (await api(`/api/applications/${id}`)).json();
+  // Paused in the app (or not found): no tab is opened
+  if (data.error) throw new Error(data.error);
+
+  const tab = await chrome.tabs.create({ url: data.url, active: false });
+
+  // Remember which application each Lever posting belongs to, so the
+  // thanks page can be reported back after the user submits
+  const { postings = {} } = await chrome.storage.local.get("postings");
+  postings[postingId(data.url)] = id;
+  await chrome.storage.local.set({ postings });
+
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      chrome.tabs.onUpdated.removeListener(listener);
+      reject(new Error("Page took too long to load"));
+    }, 45000);
+
+    function listener(tabId, info) {
+      if (tabId === tab.id && info.status === "complete") {
+        clearTimeout(timer);
+        chrome.tabs.onUpdated.removeListener(listener);
+        resolve();
+      }
+    }
+
+    chrome.tabs.onUpdated.addListener(listener);
+  });
+
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["demo-guard.js", "common.js", "lever-fill.js"] });
+
+  const [result] = await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: (data, resume) => window.__jobHunterFill(data, resume),
+    args: [data, resume]
+  });
+
+  return { company: data.company, ...(result?.result || { error: "No result from the page" }) };
+}
+
+async function fillMany(ids) {
+  const resume = await resumeFile();
+  const lines = [];
+
+  for (const [index, id] of ids.entries()) {
+    await setStatus(`Filling ${index + 1} of ${ids.length}…`);
+
+    try {
+      const r = await fillApplication(id, resume);
+      lines.push(r.error
+        ? `❌ ${r.company}: ${r.error}`
+        : `${r.missing ? "✏️" : "✅"} ${r.company}: ${r.filled} filled${r.missing ? `, ${r.missing} still empty` : ""}`);
+    } catch (error) {
+      lines.push(`❌ #${id}: ${error.message}`);
+    }
+  }
+
+  await setStatus(`Done. Check each tab and click Submit.\n${lines.join("\n")}`);
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.type === "list") {
+    api("/api/open")
+      .then(r => r.json())
+      .then(list => sendResponse({ list }))
+      .catch(error => sendResponse({ error: error.message }));
+    return true;
+  }
+
+  // Popup: "I submitted this" for the job in the current tab
+  if (message.type === "tab-submitted") {
+    api("/api/tab/submitted", { method: "POST", body: JSON.stringify({ url: String(message.url ?? "") }) })
+      .then(r => r.json())
+      .then(sendResponse)
+      .catch(error => sendResponse({ error: error.message }));
+    return true;
+  }
+
+  // Popup: today's jobs on Workday and company sites
+  if (message.type === "today") {
+    api("/api/jobs/today")
+      .then(r => r.json())
+      .then(jobs => sendResponse({ jobs }))
+      .catch(error => sendResponse({ error: error.message }));
+    return true;
+  }
+
+  // Open a company-site job in a new tab. Ashby pages (allowed in the
+  // manifest) are filled as soon as they load; other sites wait for
+  // the user's "Fill this page" click
+  if (message.type === "open-site") {
+    if (!/^https:\/\//.test(String(message.url))) return false;
+    chrome.tabs.create({ url: message.url, active: true })
+      .then(tab => {
+        if (new URL(message.url).hostname === "jobs.ashbyhq.com") fillWhenLoaded(tab.id);
+        sendResponse({ ok: true });
+      })
+      .catch(error => sendResponse({ error: error.message }));
+    return true;
+  }
+
+  // The web UI: a Lever job the user chose is prepared; fill it now
+  if (message.type === "fill-lever" && Number.isInteger(message.id)) {
+    fillMany([message.id]).catch(error => setStatus(`Error: ${error.message}`));
+    sendResponse({ started: true });
+    return false;
+  }
+
+  if (message.type === "fill") {
+    fillMany(message.ids).catch(error => setStatus(`Error: ${error.message}`));
+    sendResponse({ started: true });
+    return false;
+  }
+
+  // Workday script (content script on *.myworkdayjobs.com)
+  const workday = {
+    "wd-account": () => api(`/api/workday/account?host=${encodeURIComponent(message.host)}`).then(r => r.json()),
+    "wd-profile": () => api("/api/workday/profile").then(r => r.json()),
+    "wd-managed": () => chrome.storage.session.get("workdayTabs")
+      .then(({ workdayTabs = [] }) => ({ managed: workdayTabs.includes(sender.tab.id) })),
+    "wd-resume": () => resumeFile(),
+    "wd-log": () => api("/api/workday/log", {
+      method: "POST",
+      body: JSON.stringify({ url: message.url, step: message.step, fields: message.fields })
+    }).then(() => ({ ok: true })),
+    "wd-answers": () => api("/api/workday/answers", {
+      method: "POST",
+      body: JSON.stringify({ url: message.url, title: message.title, questions: message.questions })
+    }).then(r => r.json()),
+    // Admin only: open the verification link Workday emailed after
+    // Create Account in a background tab, then close it
+    "wd-verify": async () => {
+      const host = new URL(sender.tab.url).hostname;
+      const result = await (await api(
+        `/api/workday/verify-link?host=${encodeURIComponent(host)}&since=${Number(message.since) || 0}`
+      )).json();
+      if (!result.link) return result;
+      const link = new URL(result.link);
+      if (link.protocol !== "https:" || link.hostname !== host) return { error: "Unexpected verification link" };
+      const tab = await chrome.tabs.create({ url: link.toString(), active: false });
+      await new Promise(resolve => {
+        const timer = setTimeout(done, 30000);
+        function done() {
+          clearTimeout(timer);
+          chrome.tabs.onUpdated.removeListener(listener);
+          resolve();
+        }
+        function listener(tabId, info) {
+          if (tabId === tab.id && info.status === "complete") setTimeout(done, 2000);
+        }
+        chrome.tabs.onUpdated.addListener(listener);
+      });
+      await chrome.tabs.remove(tab.id).catch(() => {});
+      return { verified: true };
+    },
+    // Standing approval to click Submit (profile autoSubmit.workday)
+    "wd-auto": () => api(`/api/workday/auto-submit?url=${encodeURIComponent(message.url)}`).then(r => r.json()),
+    // Confirmation after Submit (clicked by the user, or by the
+    // extension under the standing approval): matched by job URL
+    "submitted-url": () => api("/api/applications/submitted", {
+      method: "POST",
+      body: JSON.stringify({ confirmationUrl: message.url, auto: message.auto === true })
+    }).then(r => r.json())
+  }[message.type];
+
+  if (workday && sender.tab && /\.myworkdayjobs\.com$/.test(new URL(sender.tab.url).hostname)) {
+    workday()
+      .then(result => sendResponse(result))
+      .catch(error => sendResponse({ error: error.message }));
+    return true;
+  }
+
+  // "Fill this page" (page-fill.js) on any company career site; only
+  // injected into a tab when the user clicks the button
+  const page = {
+    "pg-profile": () => api("/api/workday/profile").then(r => r.json()),
+    "pg-resume": () => resumeFile(),
+    "pg-answers": () => api("/api/page/answers", {
+      method: "POST",
+      body: JSON.stringify({ url: message.url, title: message.title, questions: message.questions })
+    }).then(r => r.json()),
+    "pg-log": () => api("/api/page/log", {
+      method: "POST",
+      body: JSON.stringify({ url: message.url, fields: message.fields })
+    }).then(() => ({ ok: true })),
+    "pg-submitted": () => api("/api/page/submitted", {
+      method: "POST",
+      body: JSON.stringify({ url: message.url })
+    }).then(r => r.json())
+  }[message.type];
+
+  // Any filler: answers the user typed where the extension left a
+  // question empty (learned by the app for next time)
+  if (message.type === "learn" && sender.tab) {
+    api("/api/learn", { method: "POST", body: JSON.stringify({ url: message.url, answers: message.answers }) })
+      .then(r => r.json())
+      .then(result => sendResponse(result))
+      .catch(error => sendResponse({ error: error.message }));
+    return true;
+  }
+
+  if (page && sender.tab) {
+    page()
+      .then(result => sendResponse(result))
+      .catch(error => sendResponse({ error: error.message }));
+    return true;
+  }
+
+  // Popup: open Workday applications (filled by the Workday script)
+  if (message.type === "open-workday") {
+    (async () => {
+      const jobs = message.next
+        ? await (await api(`/api/workday/next?limit=${message.next}`, { method: "POST" })).json()
+        : message.urls
+          .filter(url => { try { return new URL(url).hostname.endsWith(".myworkdayjobs.com"); } catch { return false; } })
+          .map(url => ({ url }));
+      // Tabs the extension opened may be clicked through (Apply, Sign In)
+      const { workdayTabs = [] } = await chrome.storage.session.get("workdayTabs");
+      for (const job of jobs) {
+        const tab = await chrome.tabs.create({ url: job.url, active: false });
+        workdayTabs.push(tab.id);
+      }
+      await chrome.storage.session.set({ workdayTabs: workdayTabs.slice(-50) });
+      await setStatus(jobs.length
+        ? `Opened ${jobs.length} Workday job(s). In each tab: Apply → Apply Manually; the extension fills each step.`
+        : "No new Workday jobs.");
+    })().catch(error => setStatus(`Error: ${error.message}`));
+    sendResponse({ started: true });
+    return false;
+  }
+
+  // Lever's thanks page after the user clicked Submit
+  if (message.type === "thanks" && sender.tab?.url) {
+    (async () => {
+      const { postings = {} } = await chrome.storage.local.get("postings");
+      let id = postings[postingId(sender.tab.url)];
+
+      if (id) {
+        await api(`/api/applications/${id}/submitted`, {
+          method: "POST",
+          body: JSON.stringify({ confirmationUrl: sender.tab.url })
+        });
+      } else {
+        // A tab the extension did not open: the app finds the
+        // application from the link
+        const response = await api("/api/applications/submitted", {
+          method: "POST",
+          body: JSON.stringify({ confirmationUrl: sender.tab.url })
+        }).catch(() => null);
+        id = response ? (await response.json()).id : null;
+        if (!id) {
+          await setStatus("Submitted a job the app does not know. Use /applied in Telegram to record it.");
+          return;
+        }
+      }
+
+      delete postings[postingId(sender.tab.url)];
+      await chrome.storage.local.set({ postings });
+      await setStatus(`🎉 Recorded as submitted (#${id}).`);
+    })().catch(error => setStatus(`Could not record submission: ${error.message}`));
+    return false;
+  }
+
+  return false;
+});
+
+// Runs "Fill this page" in a tab once it has loaded (at most 30 s)
+function fillWhenLoaded(tabId) {
+  const timer = setTimeout(() => chrome.tabs.onUpdated.removeListener(listener), 30000);
+  function listener(id, info) {
+    if (id !== tabId || info.status !== "complete") return;
+    clearTimeout(timer);
+    chrome.tabs.onUpdated.removeListener(listener);
+    // Ashby draws the form after load
+    setTimeout(() => chrome.scripting.executeScript({ target: { tabId }, files: ["demo-guard.js", "common.js", "page-fill.js"] })
+      .catch(error => console.warn("Fill this page failed:", error.message)), 2500);
+  }
+  chrome.tabs.onUpdated.addListener(listener);
+}

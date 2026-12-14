@@ -1,0 +1,47 @@
+// Jobs the user is not eligible for: a security clearance or U.S.
+// citizenship. These jobs are never queued (title, stored
+// description, or the job list's "U.S. Citizenship is Required") and
+// are stopped when the opened page asks for either. "U.S. person"
+// (export control) is not citizenship and is not matched.
+
+const CLEARANCE = /security clearance|clearance (?:is )?required|secret clearance|ts\/sci|top secret|dod clearance|public trust|u\.?s\.? citizenship (?:is )?required|requires? u\.?s\.? citizenship|must be (?:a )?u\.?s\.? citizens?|u\.?s\.? citizens? only|only u\.?s\.? citizens/i;
+
+export function requiresClearance(text: string): boolean {
+  return CLEARANCE.test(text);
+}
+
+// Same check in PostgreSQL (POSIX regex, case-insensitive with ~*)
+export const CLEARANCE_SQL = "security clearance|clearance (is )?required|secret clearance|ts/sci|top secret|dod clearance|public trust|" +
+  "u\\.?s\\.? citizenship (is )?required|requires? u\\.?s\\.? citizenship|must be (a )?u\\.?s\\.? citizens?|u\\.?s\\.? citizens? only|only u\\.?s\\.? citizens";
+export const CLEARANCE_TITLE_SQL = `${CLEARANCE_SQL}|\\ycleared\\y`;
+
+const literal = (value: string) => `'${value.replace(/'/g, "''")}'`;
+
+// SQL condition for a job (alias j) the user may apply to: active,
+// relevant title (priority > 0), no clearance or citizenship, and
+// not applied to (or skipped) yet. Built from the constants above
+// only, never from user input.
+export const ELIGIBLE_JOB_SQL = `
+  j.active = TRUE
+  AND j.priority > 0
+  AND j.title !~* ${literal(CLEARANCE_TITLE_SQL)}
+  AND COALESCE(j.description, '') !~* ${literal(CLEARANCE_SQL)}
+  AND COALESCE(j.raw_data->>'sponsorship', '') !~* 'citizenship'
+  AND NOT EXISTS (
+    SELECT 1 FROM applications a
+    WHERE a.job_id = j.id::text OR a.application_url = j.application_url
+  )
+  AND NOT EXISTS (
+    -- The same job posted again (other Workday site, other link):
+    -- same company and title, and a location in common (or none
+    -- known). Same title in other cities is a different job.
+    SELECT 1 FROM applications a
+    LEFT JOIN jobs o ON o.id::text = a.job_id
+    WHERE lower(a.company_name) = lower(j.company_name)
+      AND lower(a.title) = lower(j.title)
+      AND (o.locations IS NULL OR cardinality(o.locations) = 0
+           OR cardinality(j.locations) = 0 OR o.locations && j.locations)
+  )`;
+
+// "New": posted today or yesterday (posting dates have no time)
+export const NEW_JOB_SQL = "j.posted_at >= current_date - 1";

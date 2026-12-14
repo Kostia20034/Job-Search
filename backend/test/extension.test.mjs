@@ -1,0 +1,277 @@
+// The Chrome extension's page filler on a test page shaped like real
+// company sites (Avature). Runs in Playwright's Chromium.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { readFile } from "node:fs/promises";
+
+const common = await readFile(new URL("../../extension/common.js", import.meta.url), "utf8");
+const pageFill = await readFile(new URL("../../extension/page-fill.js", import.meta.url), "utf8");
+
+const PROFILE = {
+  firstName: "J", lastName: "D", email: "j@x.com", phone: "3125550100", linkedin: "https://www.linkedin.com/in/j", address: {},
+  education: { startMonth: "August", startYear: 2023, graduationMonth: "May", graduationYear: 2027 },
+  employment: { company: "Initech", title: "Software Intern", startMonth: "June", startYear: 2025, endMonth: "August", endYear: 2025, current: false },
+  eeo: { gender: "Male", disabilityStatus: "No, I do not have a disability and have not had one in the past" }
+};
+
+const FORM = `<form>
+<label for="fn">First Name *</label><input id="fn" required><label for="ln">Last Name *</label><input id="ln" required>
+<label for="em">Email *</label><input id="em" required><label for="li">LinkedIn Profile</label><input id="li">
+<label for="cv">Resume/CV *</label><input id="cv" type="file" required>
+<label for="g">Gender</label><select id="g"><option value="">Select...</option><option value="m">Male</option><option value="f">Female</option></select>
+<label for="ce">Current Employer</label><input id="ce">
+<label for="pw">Have you previously worked for Acme? * Select an option</label><select id="pw" required><option value="">Select an option</option></select>
+<label for="auth">Are you legally authorized to work in the US? *</label>
+<span><select id="auth" style="display:none" required><option value="">Choose</option><option value="1">Yes</option><option value="0">No</option></select><span>Choose</span></span>
+<h3>Education</h3><label for="es">Start date</label><input id="es" placeholder="MM/YYYY"><label for="ee">End date</label><input id="ee" placeholder="MM/YYYY">
+<h3>Work Experience</h3><label for="co">Company</label><input id="co"><label for="pt">Position title</label><input id="pt">
+<label for="ws">Start Date</label><input id="ws" type="month"><label for="we">End date</label><input id="we" placeholder="MM/YYYY">
+<fieldset><legend>Please check one of the boxes below: *</legend>
+ <label><input type="radio" name="dis" value="y">Yes, I have a disability, or have had one in the past</label>
+ <label><input type="radio" name="dis" value="n">No, I don't have a disability and have not had one in the past</label>
+ <label><input type="radio" name="dis" value="x">I do not want to answer</label></fieldset>
+<label><input type="checkbox" id="consent" required> I agree to the privacy policy *</label>
+</form>
+<script>
+ document.getElementById("pw").addEventListener("mousedown", e => { const s = e.target; if (s.options.length < 2) { s.add(new Option("Yes", "y")); s.add(new Option("No", "n")); } });
+ window.sent = [];
+ window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(
+  m.type === "pg-profile" ? ${JSON.stringify(PROFILE)} :
+  m.type === "pg-resume" ? { base64: btoa("%PDF-1.4"), name: "resume.pdf" } :
+  m.type === "pg-answers" ? (sent = m.questions, { answers: [{ id: "pw", value: "No" }, { id: "auth", value: "Yes" }], unanswered: [] }) : { ok: true }), 10) } };
+</script>`;
+
+test("Fill this page on a company form", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body: FORM }));
+    await page.goto("https://careers.acme.com/apply");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+
+    const state = await page.evaluate(() => {
+      const v = id => document.getElementById(id).value;
+      return {
+        first: v("fn"), email: v("em"), linkedin: v("li"), resume: document.getElementById("cv").files[0]?.name, gender: v("g"),
+        currentEmployer: v("ce"), previouslyWorked: v("pw"), authorized: v("auth"), eduStart: v("es"), eduEnd: v("ee"),
+        company: v("co"), title: v("pt"), workStart: v("ws"), workEnd: v("we"),
+        disability: document.querySelector('input[name="dis"]:checked')?.value, consent: document.getElementById("consent").checked,
+        asked: sent.map(q => q.label), missing: document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="missing"]').textContent
+      };
+    });
+
+    assert.deepEqual(state, {
+      first: "J", email: "j@x.com", linkedin: "https://www.linkedin.com/in/j", resume: "resume.pdf", gender: "m",
+      currentEmployer: "", previouslyWorked: "n", authorized: "1", eduStart: "08/2023", eduEnd: "05/2027",
+      company: "Initech", title: "Software Intern", workStart: "2025-06", workEnd: "08/2025",
+      disability: "n", consent: false,
+      asked: ["Have you previously worked for Acme?", "Are you legally authorized to work in the US?", "I agree to the privacy policy"],
+      missing: "Still empty (1):\n• I agree to the privacy policy"
+    });
+  } finally {
+    await browser.close();
+  }
+});
+
+test("Fill this page warns on citizenship-only jobs", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body: `<p>Applicants must be a U.S. citizen.</p>${FORM}` }));
+    await page.goto("https://careers.acme.com/apply");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForTimeout(1000);
+    assert.match(await page.locator('[data-jh="status"]').innerText(), /must be a U\.S\. citizen/);
+    assert.equal(await page.inputValue("#fn"), "");
+  } finally {
+    await browser.close();
+  }
+});
+
+// SAP SuccessFactors style: Yes/No as role="radio" elements and as
+// toggle buttons (aria-pressed), no real inputs
+test("Fill this page answers styled Yes/No choices", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const body = `<form><label for="fn">First Name *</label><input id="fn"><label for="ln">Last Name *</label><input id="ln"><label for="em">Email *</label><input id="em">
+<div class="question"><span class="label">* I am authorized to work in the US.</span>
+  <div role="radiogroup"><div role="radio" aria-checked="false" tabindex="0"><span>Yes</span></div><div role="radio" aria-checked="false" tabindex="0"><span>No</span></div></div></div>
+<div class="question"><span class="label">* Would you require sponsorship?</span>
+  <div><button type="button" aria-pressed="false">Yes</button><button type="button" aria-pressed="false">No</button></div></div>
+</form>
+<script>
+  for (const el of document.querySelectorAll('[role="radio"]')) el.addEventListener("click", () => {
+    for (const other of el.parentElement.children) other.setAttribute("aria-checked", String(other === el)); });
+  for (const el of document.querySelectorAll("button[aria-pressed]")) el.addEventListener("click", () => {
+    for (const other of el.parentElement.children) other.setAttribute("aria-pressed", String(other === el)); });
+  window.sent = [];
+  window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(
+    m.type === "pg-profile" ? ${JSON.stringify(PROFILE)} :
+    m.type === "pg-answers" ? (sent = m.questions, { answers: m.questions.map(q => ({ id: q.id, value: /authorized/.test(q.label) ? "Yes" : "No" })), unanswered: [] }) : { ok: true }), 10) } };
+</script>`;
+    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://careers.acme.com/apply");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    const state = await page.evaluate(() => ({
+      asked: sent.map(q => `${q.label} [${q.type}: ${q.options.join("/")}]`),
+      authorized: document.querySelector('[role="radio"][aria-checked="true"]')?.textContent,
+      sponsorship: document.querySelector('button[aria-pressed="true"]')?.textContent
+    }));
+    assert.deepEqual(state, {
+      asked: ["I am authorized to work in the US. [radio: Yes/No]", "Would you require sponsorship? [radio: Yes/No]"],
+      authorized: "Yes",
+      sponsorship: "No"
+    });
+  } finally {
+    await browser.close();
+  }
+});
+
+// Ashby (Rescale, 2026-12-14): question titles are <label for=name>,
+// Yes/No are aria-pressed buttons over a hidden checkbox, and the
+// "Autofill from resume" box re-draws the form when given a file
+test("Fill this page on an Ashby form", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const yesNo = name => `<div class="ashby-application-form-input-yesno"><button aria-pressed="false" data-option="yes">Yes</button><button aria-pressed="false" data-option="no">No</button><input type="checkbox" tabindex="-1" name="${name}" style="opacity:0;position:absolute"></div>`;
+    const fields = `
+<div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="_systemfield_name">Name</label><input id="_systemfield_name" name="_systemfield_name" required></div>
+<div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="_systemfield_resume">Resume</label>
+  <div><input id="_systemfield_resume" type="file" style="display:none"><button>Upload File</button><p>or drag and drop here</p></div></div>
+<div class="ashby-application-form-field-entry"><label class="_required ashby-application-form-question-title" for="q1">Do you now or in the future require Visa Sponsorship to work for Acme in the United States?</label>${yesNo("q1")}</div>
+<div class="ashby-application-form-field-entry"><label class="_required ashby-application-form-question-title" for="q2">Are you a 2027 Spring Graduate who can commit 20 hours per week during your final semester?</label>${yesNo("q2")}</div>
+<div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="q3">Why is this role with Acme exciting to you?</label><textarea id="q3" name="q3"></textarea></div>`;
+    const body = `<div class="ashby-application-form-autofill-input-root"><input id="auto" type="file" style="display:none"><h3>Autofill from resume</h3><p>Upload your resume here to autofill key application fields.</p></div>
+<div id="fields">${fields}</div>
+<script>
+  const wire = () => { for (const el of document.querySelectorAll("button[aria-pressed]")) el.addEventListener("click", e => { e.preventDefault();
+    for (const other of el.parentElement.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === el)); }); };
+  wire();
+  // Like Ashby: a file in the autofill box re-draws every field
+  document.getElementById("auto").addEventListener("change", () => { document.getElementById("fields").innerHTML = ${JSON.stringify(fields)}; wire(); });
+  window.sent = [];
+  window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(
+    m.type === "pg-profile" ? ${JSON.stringify(PROFILE)} :
+    m.type === "pg-resume" ? { base64: btoa("%PDF-1.4"), name: "resume.pdf" } :
+    m.type === "pg-answers" ? (sent = m.questions, { answers: m.questions.map(q => ({ id: q.id,
+      value: /Sponsorship/.test(q.label) ? "No" : /Graduate/.test(q.label) ? "Yes" : "I build AI agents." })), unanswered: [] }) : { ok: true }), 10) } };
+</script>`;
+    await page.route("https://jobs.ashbyhq.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://jobs.ashbyhq.com/acme/1/application");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    const state = await page.evaluate(() => ({
+      asked: sent.map(q => `${q.label} [${q.type}: ${q.options.join("/")}]`),
+      autofill: document.getElementById("auto").files.length,
+      resume: document.getElementById("_systemfield_resume").files[0]?.name,
+      pressed: [...document.querySelectorAll('button[aria-pressed="true"]')].map(b => b.textContent),
+      why: document.getElementById("q3").value
+    }));
+    assert.deepEqual(state, {
+      asked: [
+        "Why is this role with Acme exciting to you? [textarea: ]",
+        "Do you now or in the future require Visa Sponsorship to work for Acme in the United States? [radio: Yes/No]",
+        "Are you a 2027 Spring Graduate who can commit 20 hours per week during your final semester? [radio: Yes/No]"
+      ],
+      autofill: 0,
+      resume: "resume.pdf",
+      pressed: ["No", "Yes"],
+      why: "I build AI agents."
+    });
+  } finally {
+    await browser.close();
+  }
+});
+
+// What the user types into a question the app left empty is sent to
+// the app when they press Submit (learned for next time)
+test("Fill this page learns what the user typed", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const body = `<form><label for="fn">First Name *</label><input id="fn"><label for="ln">Last Name *</label><input id="ln"><label for="em">Email *</label><input id="em">
+<label for="q">How many years of Python experience do you have? *</label><input id="q" required>
+<button type="button" id="send">Submit application</button></form>
+<script>
+  window.learned = [];
+  window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(
+    m.type === "pg-profile" ? ${JSON.stringify(PROFILE)} :
+    m.type === "pg-answers" ? { answers: [], unanswered: [] } :
+    m.type === "learn" ? (learned.push(...m.answers), { learned: 1 }) : { ok: true }), 10) } };
+</script>`;
+    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://careers.acme.com/apply");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    await page.fill("#q", "3");
+    await page.click("#send");
+    await page.waitForFunction(() => window.learned.length > 0, null, { timeout: 5000 });
+    assert.deepEqual(await page.evaluate(() => window.learned), [
+      { label: "How many years of Python experience do you have?", type: "text", options: [], value: "3" }
+    ]);
+  } finally {
+    await browser.close();
+  }
+});
+
+// Sites with heavy CSS must not squash the panel (it lives in its own
+// shadow root)
+test("Fill this page panel ignores the site's CSS", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const hostile = `<style>div { line-height: 0 !important; height: 12px !important; overflow: hidden !important; font-size: 30px !important; }
+button { position: absolute !important; top: 0 !important; }</style>${FORM}`;
+    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body: hostile }));
+    await page.goto("https://careers.acme.com/apply");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    const box = await page.locator('[data-jh="status"]').boundingBox();
+    const fontSize = await page.locator('[data-jh="status"]').evaluate(el => getComputedStyle(el).fontSize);
+    // Three lines of text, at the panel's own size
+    assert.ok(box && box.height >= 45, `status height ${box?.height}`);
+    assert.equal(fontSize, "13px");
+    const buttons = await page.locator('[data-jh="done"], [data-jh="fill"]').evaluateAll(els => els.map(e => getComputedStyle(e).position));
+    assert.deepEqual(buttons, ["static", "static"]);
+  } finally {
+    await browser.close();
+  }
+});
+
+const demoGuard = await readFile(new URL("../../extension/demo-guard.js", import.meta.url), "utf8");
+const GUARD_PAGE = `<form id="f" onsubmit="event.preventDefault(); window.sent = (window.sent || 0) + 1">
+<input name="a"><button type="button" id="next" onclick="window.next = true">Next</button>
+<button type="submit" id="send">Submit application</button><button type="button" id="acct" onclick="window.account = true">Create Account</button></form>`;
+
+for (const account of ["demo", "me"]) {
+  test(`Demo account guard (${account})`, async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      await page.route("https://jobs.lever.co/**", r => r.fulfill({ contentType: "text/html", body: GUARD_PAGE }));
+      await page.goto("https://jobs.lever.co/acme/1/apply");
+      await page.addScriptTag({ content: `window.chrome = { storage: { local: { get: async () => ({ account: ${JSON.stringify(account)} }) } } };` });
+      await page.addScriptTag({ content: demoGuard });
+      await page.waitForTimeout(100);
+      await page.click("#next");
+      await page.click("#send");
+      await page.click("#acct");
+      const state = await page.evaluate(() => ({ next: !!window.next, sent: window.sent || 0, account: !!window.account, banner: /Submit is blocked|never submitted/.test(document.body.innerText) }));
+      if (account === "demo") assert.deepEqual(state, { next: true, sent: 0, account: false, banner: true });
+      else assert.deepEqual(state, { next: true, sent: 1, account: true, banner: false });
+    } finally {
+      await browser.close();
+    }
+  });
+}

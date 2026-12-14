@@ -1,0 +1,165 @@
+import { pool } from "../database/connection.js";
+import { APP_PLATFORM_SQL } from "../database/applicationRepository.js";
+import { ELIGIBLE_JOB_SQL, NEW_JOB_SQL } from "../filters/eligibility.js";
+import { rankContext, rankJob, dropTwins } from "../filters/ranking.js";
+import { skillsIn } from "../filters/skills.js";
+import { fetchJobDescription } from "../fetchers/jobDescriptionFetcher.js";
+import { updateJobDescription } from "../database/jobRepository.js";
+
+// Jobs shown on Today. Normally the ones the user applies to through
+// the Chrome extension (Workday, Ashby and other company sites;
+// Greenhouse and Lever are picked by the daily run). In hands-on mode
+// (dailyRun.pick "you") Greenhouse and Lever jobs are shown too: Apply
+// on one prepares it. Every new job (posted today or yesterday) first,
+// then the best older ones up to `fill`, each by score.
+
+export type TodayJob = {
+  id: number;
+  company: string;
+  title: string;
+  url: string;
+  platform: "workday" | "ashby" | "greenhouse" | "lever" | "site";
+  location: string;
+  isNew: boolean;
+  // Fit 0-100 with reasons (src/filters/ranking.ts)
+  score: number;
+  reasons: string[];
+  newSkills: string[];
+};
+
+const platformOf = (url: string): TodayJob["platform"] =>
+  /myworkdayjobs\.com/i.test(url) ? "workday" : /ashbyhq\.com/i.test(url) ? "ashby"
+    : /greenhouse\.io/i.test(url) ? "greenhouse" : /lever\.co/i.test(url) ? "lever" : "site";
+
+export async function todayJobs(fill = 10, includeAppPlatforms = false): Promise<TodayJob[]> {
+  // Extension jobs, and in hands-on mode Greenhouse / Lever jobs as a
+  // pool of their own (else the many company-site jobs crowd them out)
+  const pool60 = (appPlatforms: boolean) => pool.query(`
+    SELECT j.id, j.company_name, j.title, j.application_url, j.locations, ${NEW_JOB_SQL} AS is_new,
+           j.job_analysis->'required_skills' AS required_skills, j.description
+    FROM jobs j
+    WHERE ${ELIGIBLE_JOB_SQL}
+      AND ${appPlatforms ? "" : "NOT "}${APP_PLATFORM_SQL}
+      AND j.application_url ILIKE 'https://%'
+      AND NOT EXISTS (SELECT 1 FROM job_choices c WHERE c.job_id = j.id::text)
+    ORDER BY is_new DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST
+    LIMIT 60
+  `).then(r => r.rows);
+  const rows = [...await pool60(false), ...(includeAppPlatforms ? await pool60(true) : [])];
+
+  const context = await rankContext();
+  // Best fit first, new jobs before older ones
+  const scored = dropTwins(rows)
+    .map(r => ({ ...r, match: rankJob(r, context) }))
+    .sort((a, b) => Number(b.is_new) - Number(a.is_new) || b.match.score - a.match.score);
+
+  const fresh = scored.filter(r => r.is_new).slice(0, 30);
+  const older = scored.filter(r => !r.is_new).slice(0, Math.max(0, fill - fresh.length));
+
+  return [...fresh, ...older].map(toTodayJob);
+}
+
+function toTodayJob(r: any): TodayJob {
+  return {
+    id: Number(r.id),
+    company: r.company_name,
+    title: r.title,
+    url: r.application_url,
+    platform: platformOf(r.application_url),
+    location: Array.isArray(r.locations) ? String(r.locations[0] ?? "") : "",
+    isNew: r.is_new === true,
+    score: r.match.score,
+    reasons: r.match.reasons,
+    newSkills: r.match.newSkills.slice(0, 5)
+  };
+}
+
+const JOB_COLUMNS = `j.id, j.company_name, j.title, j.application_url, j.locations, ${NEW_JOB_SQL} AS is_new,
+  j.job_analysis->'required_skills' AS required_skills, j.description`;
+
+// "Later" jobs (still open, newest choice first) and hidden jobs
+// ("Not for me", and skips from before job_choices), for the lists
+// on Today; each with the day it was put there
+export async function savedJobs(kind: "later" | "hidden"): Promise<(TodayJob & { savedAt: string })[]> {
+  const result = kind === "later"
+    ? await pool.query(`
+        SELECT ${JOB_COLUMNS}, c.created_at AS saved_at
+        FROM job_choices c JOIN jobs j ON j.id::text = c.job_id
+        WHERE c.choice = 'later' AND j.active
+        ORDER BY c.created_at DESC LIMIT 100`)
+    : await pool.query(`
+        SELECT ${JOB_COLUMNS}, COALESCE(c.created_at, a.created_at) AS saved_at
+        FROM jobs j
+        LEFT JOIN job_choices c ON c.job_id = j.id::text AND c.choice = 'skip'
+        LEFT JOIN applications a ON a.job_id = j.id::text AND COALESCE((a.form_data->>'skipped')::boolean, false)
+        WHERE c.job_id IS NOT NULL OR a.id IS NOT NULL
+        ORDER BY saved_at DESC LIMIT 200`);
+  const context = await rankContext();
+  return result.rows.map(r => ({ ...toTodayJob({ ...r, match: rankJob(r, context) }), savedAt: r.saved_at }));
+}
+
+// "Not for me" undone: the job can be shown and picked again
+export async function restoreJob(jobId: number): Promise<{ ok: boolean }> {
+  await pool.query(`DELETE FROM job_choices WHERE job_id = $1::text`, [jobId]);
+  await pool.query(`
+    DELETE FROM applications
+    WHERE job_id = $1::text AND status = 'job_closed' AND COALESCE((form_data->>'skipped')::boolean, false)
+  `, [jobId]);
+  return { ok: true };
+}
+
+// Pay as the posting states it ("$45/hour", "$120,000 - $150,000")
+export function payIn(text: string): string | null {
+  const match = /\$\s?\d[\d,.]*\s?[kK]?(?:\s?(?:-|–|to)\s?\$?\s?\d[\d,.]*\s?[kK]?)?(?:\s?(?:\/|per|an|a)\s?(?:hour|hr|year|yr|annum|month))?/.exec(text);
+  return match ? match[0].replace(/\s+/g, " ").trim() : null;
+}
+
+// "Read more" on a job card. The description is untrusted page text:
+// sent as plain text only. Fetched from the public job-board API when
+// the app does not have it yet.
+export async function jobDetails(jobId: number) {
+  const row = (await pool.query(`
+    SELECT ${JOB_COLUMNS}, j.posted_at, j.description_failed_at FROM jobs j WHERE j.id = $1`, [jobId])).rows[0];
+  if (!row) return null;
+
+  let description: string | null = row.description;
+  if (!description && /^https:\/\//i.test(row.application_url)) {
+    try {
+      description = await Promise.race([
+        fetchJobDescription(row.application_url),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 15000))
+      ]);
+      await updateJobDescription(String(row.id), description);
+    } catch {
+      description = null;
+    }
+  }
+
+  const text = (description ?? "")
+    .replace(/<(?:br|\/p|\/li|\/h\d)[^>]*>/gi, "\n").replace(/<li[^>]*>/gi, "\n• ").replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"')
+    .replace(/[ \t]+/g, " ").replace(/\n\s*\n\s*/g, "\n\n").trim();
+
+  const match = rankJob({ ...row, description }, await rankContext());
+  const required: string[] = Array.isArray(row.required_skills) && row.required_skills.length
+    ? row.required_skills : description ? skillsIn(description) : [];
+
+  return {
+    ...toTodayJob({ ...row, match }),
+    postedAt: row.posted_at,
+    locations: Array.isArray(row.locations) ? row.locations : [],
+    pay: payIn(text),
+    description: text.slice(0, 20000),
+    haveSkills: required.filter(skill => !match.newSkills.includes(skill)).slice(0, 15),
+    missingSkills: match.newSkills.slice(0, 15)
+  };
+}
+
+// Counts for the morning message
+export async function todayCounts(): Promise<{ newJobs: number }> {
+  const row = (await pool.query(`
+    SELECT count(*)::int AS n FROM jobs j
+    WHERE ${ELIGIBLE_JOB_SQL} AND NOT ${APP_PLATFORM_SQL} AND ${NEW_JOB_SQL}
+  `)).rows[0];
+  return { newJobs: row.n };
+}

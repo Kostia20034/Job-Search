@@ -1,0 +1,97 @@
+{
+  "personal": {
+    "firstName": "",
+    "lastName": "",
+    "email": "",
+    "phone": "",
+    "phoneCountry": "United States",
+    "phoneDialCode": "+1"
+  },
+  "address": {
+    "street": "",
+    "apartment": "",
+    "city": "",
+    "state": "",
+    "stateCode": "",
+    "zipCode": "",
+    "country": "United States",
+    "countryCode": "US",
+    "county": ""
+  },
+  "education": {
+    "university": "",
+    "universityAliases": [],
+    "degree": "Bachelor's Degree",
+    "major": "Computer Science",
+    "startMonth": "",
+    "startYear": 2024,
+    "graduationMonth": "May",
+    "graduationYear": 2028
+  },
+  "preferences": {
+    "relocation": false,
+    "preferredLocation": "No preference",
+    "candidateLocation": "",
+    "internSeason": "Summer 2027 (May - August)",
+    "idealStartDate": "",
+    "onsiteWorkAccepted": true,
+    "hoursPerWeekDuringSchool": null,
+    "fullTimeAfterGraduation": false
+  },
+  "employment": {
+    "company": "",
+    "title": "",
+    "startMonth": "",
+    "startYear": "",
+    "endMonth": "",
+    "endYear": "",
+    "current": false
+  },
+  "links": {
+    "linkedin": "",
+    "github": ""
+  },
+  "applicationInfo": {
+    "preferredName": "",
+    "pronouns": "",
+    "heardAboutCompany": {},
+    "processingConsent": false,
+    "acceptAgreements": false,
+    "hourlyRate": 25,
+    "heardAbout": "LinkedIn",
+    "defaultNo": {
+      "referred": true,
+      "relativesAtCompany": true,
+      "workedAtCompany": true,
+      "appliedBefore": true,
+      "restrictiveAgreement": true
+    },
+    "dailyRun": {
+      "enabled": false,
+      "time": "08:00",
+      "applications": 5
+    },
+    "autoSubmit": {
+      "greenhouse": false,
+      "workday": false,
+      "dailyCap": 5
+    }
+  },
+  "workAuthorization": {
+    "authorizedToWorkInUS": null,
+    "requiresSponsorshipNow": null,
+    "requiresSponsorshipInFuture": null
+  },
+  "voluntaryIdentification": {
+    "gender": null,
+    "hispanicEthnicity": null,
+    "veteranStatus": null,
+    "race": null,
+    "disabilityStatus": null,
+    "transgender": null
+  },
+  "documents": {
+    "resume": "",
+    "transcript": ""
+  }
+}

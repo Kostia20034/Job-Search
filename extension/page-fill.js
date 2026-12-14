@@ -1,0 +1,529 @@
+// "Fill this page": fills a job application on any company career
+// site in the user's own browser. Contact details, links, education,
+// resume and voluntary self-identification come from the profile;
+// other questions are answered by the local app. Required fields
+// still empty are outlined in red. Never clicks Submit: the user
+// submits, then presses "I submitted this".
+
+(() => {
+  // Injected again by a second click: just fill again
+  if (window.__jobHunterPage) {
+    window.__jobHunterPage.run();
+    return;
+  }
+
+  const {
+    send, sleep, visible, text, setValue, fillText, openListbox, closeListbox,
+    pickBest, clickChoice, labelOf, uploadFile, notEligible, learnWhenSent, flushLearn
+  } = window.__jobHunterCommon;
+
+  // ---------- panel ----------
+
+  const panel = document.createElement("div");
+  panel.setAttribute("style",
+    "position:fixed;bottom:16px;right:16px;z-index:2147483647;width:300px;" +
+    "font:13px/1.4 system-ui,sans-serif;color:#111;background:#fff;max-height:70vh;overflow:auto;" +
+    "border:2px solid #2563eb;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:10px");
+  panel.innerHTML =
+    '<div style="font-weight:700;margin-bottom:4px">🤖 AI Job Hunter</div>' +
+    '<div data-jh="status" style="white-space:pre-line"></div>' +
+    '<div data-jh="missing" style="white-space:pre-line;color:#dc2626;margin-top:4px;max-height:160px;overflow:auto"></div>' +
+    '<div style="display:flex;gap:6px;margin-top:6px">' +
+    '<button data-jh="fill" style="flex:1;padding:6px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer">Fill again</button>' +
+    '<button data-jh="done" style="flex:1;padding:6px;border:0;border-radius:6px;background:#16a34a;color:#fff;font-weight:600;cursor:pointer">I submitted this</button>' +
+    '</div>';
+  window.__jobHunterCommon.mountPanel(panel);
+
+  const status = message => { panel.querySelector('[data-jh="status"]').textContent = message; };
+
+  panel.querySelector('[data-jh="done"]').addEventListener("click", async () => {
+    flushLearn();
+    const result = await send({ type: "pg-submitted", url: location.href });
+    status(result.ok
+      ? `🎉 Recorded as submitted${result.company ? ` (${result.company})` : ""}.`
+      : "The app has no application for this page. Use /applied in Telegram.");
+  });
+
+  // ---------- reading the form ----------
+
+  const isOurs = el => panel.contains(el);
+
+  // The form with the most fields (or the whole page)
+  function formRoot() {
+    const forms = [...document.querySelectorAll("form")]
+      .map(form => [form, form.querySelectorAll("input, textarea, select").length])
+      .sort((a, b) => b[1] - a[1]);
+    return forms[0]?.[1] >= 3 ? forms[0][0] : document.body;
+  }
+
+  // Label of a single control
+  function controlLabel(el) {
+    const byFor = el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+    const labelledBy = (el.getAttribute("aria-labelledby") || "").split(/\s+/)
+      .map(id => text(document.getElementById(id))).filter(Boolean).join(" ");
+    // Ashby and others point the label at the field's name, not its id
+    const byName = !byFor && el.name && document.querySelector(`label[for="${CSS.escape(el.name)}"]`);
+    return text(byFor) || text(byName) || labelledBy || el.getAttribute("aria-label") ||
+      text(el.closest("label")) || el.getAttribute("placeholder") || nearbyText(el);
+  }
+
+  // Question text near a group of radios/checkboxes or an unlabelled field
+  // Text that is a choice itself ("Yes", "No") is not the question.
+  // A <label> is a choice only when it belongs to a radio or checkbox
+  // (Ashby's question titles are labels too).
+  function isChoice(node) {
+    if (node.closest('[role="radio"], [aria-pressed], button, option')) return true;
+    const label = node.closest("label");
+    const target = label && (label.control || label.querySelector("input"));
+    return Boolean(target) && /^(?:radio|checkbox)$/i.test(target.type);
+  }
+
+  // The closest question text above the field (text further up the
+  // page, like a resume box's "or drag and drop here", is not it)
+  function nearbyText(el) {
+    let node = el.parentElement;
+    for (let i = 0; i < 4 && node; i++, node = node.parentElement) {
+      const before = [...node.querySelectorAll("legend, label, [class*='label' i], [class*='question' i], h3, h4, p, span")]
+        .filter(h => text(h) && !isChoice(h) && !h.querySelector("input, textarea, select") && text(h).length < 400 &&
+          !h.contains(el) && (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+      const outer = before.filter(h => !before.some(o => o !== h && o.contains(h)));
+      if (outer.length) return text(outer[outer.length - 1]);
+    }
+    return "";
+  }
+
+  function groupLabel(inputs) {
+    const first = inputs[0];
+    const fieldset = first.closest("fieldset, [role='radiogroup'], [role='group']");
+    const legend = fieldset && (fieldset.querySelector("legend") ||
+      document.getElementById(fieldset.getAttribute("aria-labelledby") || ""));
+    if (legend) return text(legend);
+    if (fieldset?.getAttribute("aria-label")) return fieldset.getAttribute("aria-label");
+    if (inputs.length === 1) return controlLabel(first);
+    return nearbyText(fieldset || first.parentElement);
+  }
+
+  // Native inputs, role="radio" elements and toggle buttons
+  const isChecked = el => el.tagName === "INPUT"
+    ? el.checked
+    : el.getAttribute("aria-checked") === "true" || el.getAttribute("aria-pressed") === "true";
+  const optionText = el => el.tagName === "INPUT" ? labelOf(el) : (text(el) || el.getAttribute("aria-label") || "");
+
+  const isRequired = (els, label) =>
+    els.some(el => el.required || el.getAttribute("aria-required") === "true") ||
+    /\*|\(required\)/i.test(label);
+
+  // "Worked here before? * Select an option" -> "Worked here before?"
+  const cleanLabel = label => label
+    .replace(/\s+/g, " ")
+    .replace(/^\s*\*\s*/, "")
+    .replace(/\s*\(required\)/gi, "")
+    .replace(/\s*\*.*$/, "")
+    .replace(/\s*(?:please )?(?:select|choose)(?: an?| one)?(?: option)?\.{0,3}\s*$/i, "")
+    .trim();
+
+  // Nearest section heading before an element ("Education",
+  // "Work Experience"), to tell same-named fields apart
+  function sectionOf(el) {
+    const headings = [...document.querySelectorAll("h1, h2, h3, h4, h5, legend, [role='heading'], [class*='section' i] > [class*='title' i]")]
+      .filter(h => !isOurs(h) && (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+    return text(headings[headings.length - 1]) || "";
+  }
+
+  // One entry per question: radios and checkboxes grouped by name
+  function readFields() {
+    const root = formRoot();
+    const fields = [];
+    const groups = new Map();
+
+    const controls = [...root.querySelectorAll(
+      'input, textarea, select, button[aria-haspopup="listbox"]'
+    )].filter(el => !isOurs(el) && !el.disabled);
+
+    for (const el of controls) {
+      const type = el.tagName === "INPUT" ? (el.type || "text").toLowerCase() : el.tagName.toLowerCase();
+
+      if (["hidden", "submit", "button", "reset", "image", "search", "password", "week", "time", "datetime-local"].includes(type)) continue;
+
+      if (type === "radio" || type === "checkbox") {
+        // Hidden box behind styled Yes/No buttons (Ashby): the buttons count
+        if (el.parentElement?.querySelector(":scope > [aria-pressed]")) continue;
+        if (!visible(el) && !visible(el.closest("label")) && !visible(el.parentElement)) continue;
+        const key = `${type}:${el.name || el.id}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(el);
+        continue;
+      }
+
+      if (type === "file") {
+        const label = controlLabel(el) || nearbyText(el);
+        // "Autofill from resume" boxes re-draw the whole form: we fill it ourselves
+        if (/autofill|auto-fill|parse|import/i.test(label) || el.closest("[class*='autofill' i]")) continue;
+        fields.push({ el, id: el.id || el.name || `file-${fields.length}`, label, type: "file",
+          required: isRequired([el], label), box: el.closest("div") || el });
+        continue;
+      }
+
+      // A native select hidden behind a styled dropdown still counts
+      const styledSelect = el.tagName === "SELECT" && !visible(el) && visible(el.parentElement) && el.options.length > 1;
+      if (!visible(el) && !styledSelect) continue;
+
+      const label = cleanLabel(controlLabel(el)) || el.name || "";
+      if (!label) continue;
+
+      const kind = el.tagName === "SELECT" ? "select"
+        : el.tagName === "BUTTON" || el.getAttribute("role") === "combobox" ? "combobox"
+        : el.tagName === "TEXTAREA" ? "textarea" : "text";
+
+      fields.push({ el, id: el.id || el.name || `${kind}-${fields.length}`, label, type: kind,
+        required: isRequired([el], controlLabel(el)), box: styledSelect ? el.parentElement : el });
+    }
+
+    // Styled choices without a real input: role="radio" elements
+    // (SAP SuccessFactors and others) and Yes/No toggle buttons
+    // (aria-pressed), grouped by their radiogroup or parent
+    const styled = [...root.querySelectorAll('[role="radio"], button[aria-pressed], [role="button"][aria-pressed]')]
+      .filter(el => el.tagName !== "INPUT" && !el.querySelector("input") && !isOurs(el) && visible(el));
+    for (const el of styled) {
+      const group = el.closest('[role="radiogroup"]') || el.parentElement;
+      const key = `aria:${[...root.querySelectorAll("*")].indexOf(group)}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(el);
+    }
+
+    for (const [key, inputs] of groups) {
+      const type = key.startsWith("checkbox") ? "checkbox" : "radio";
+      const label = cleanLabel(groupLabel(inputs));
+      if (!label) continue;
+      fields.push({ inputs, id: key, label, type, required: isRequired(inputs, groupLabel(inputs)),
+        box: inputs[0].closest("fieldset, [role='radiogroup'], [role='group']") || inputs[0].parentElement });
+    }
+
+    return fields;
+  }
+
+  // What the field holds now, as text ("" when empty)
+  function valueOf(field) {
+    if (isEmpty(field)) return "";
+    switch (field.type) {
+      case "radio":
+      case "checkbox": return field.inputs.filter(isChecked).map(optionText).join("; ");
+      case "select": return field.el.selectedOptions[0]?.text?.trim() || "";
+      case "combobox": return field.el.tagName === "BUTTON" ? text(field.el) : field.el.value.trim();
+      case "file": return "";
+      default: return field.el.value.trim();
+    }
+  }
+
+  function isEmpty(field) {
+    switch (field.type) {
+      case "radio":
+      case "checkbox": return !field.inputs.some(isChecked);
+      case "file": return !(field.el.files?.length);
+      case "select": return !field.el.value || /^(?:select|choose|please)/i.test(field.el.selectedOptions[0]?.text || "");
+      case "combobox": return field.el.tagName === "BUTTON"
+        ? !text(field.el) || /^(?:select|choose)/i.test(text(field.el))
+        : !field.el.value.trim();
+      default: return !field.el.value.trim();
+    }
+  }
+
+  // ---------- filling ----------
+
+  function selectNative(select, value) {
+    const options = [...select.options].filter(o => o.value && !/^(?:select|choose|please)/i.test(o.text));
+    const option = pickBest(options, value, o => o.text);
+    if (!option) return false;
+    select.value = option.value;
+    select.dispatchEvent(new Event("input", { bubbles: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return select.value === option.value;
+  }
+
+  async function selectCustom(el, value) {
+    const options = await openListbox(el);
+    const option = pickBest(options, value);
+    if (!option) { closeListbox(el); return false; }
+    option.click();
+    await sleep(300);
+    return true;
+  }
+
+  function choose(field, value, prefer = null) {
+    const wanted = field.type === "checkbox" ? value.split(/\s*;\s*|\n/).filter(Boolean) : [value];
+    let ok = false;
+    for (const one of wanted) {
+      const input = pickBest(field.inputs, one, optionText, prefer);
+      if (input && !isChecked(input)) {
+        if (input.tagName === "INPUT") ok = clickChoice(input) || ok;
+        else { input.click(); ok = true; }
+      }
+    }
+    return ok;
+  }
+
+  async function fill(field, value) {
+    if (!value) return false;
+    switch (field.type) {
+      case "select": return selectNative(field.el, value);
+      case "combobox": return field.el.tagName === "BUTTON" ? selectCustom(field.el, value) : fillText(field.el, value);
+      case "radio":
+      case "checkbox": return choose(field, value);
+      default: return fillText(field.el, value);
+    }
+  }
+
+  // Values from the profile, by label
+  const PROFILE = [
+    [/^(?:legal )?first name|^given name|^first$/i, p => p.firstName],
+    [/^(?:legal )?last name|^family name|^surname|^last$/i, p => p.lastName],
+    [/^(?:full )?name$|^your name/i, p => `${p.firstName} ${p.lastName}`],
+    [/e-?mail/i, p => p.email],
+    [/phone|mobile/i, p => p.phone],
+    [/address line 1|street|^address$/i, p => p.address.street],
+    [/^city|town/i, p => p.address.city],
+    [/^state|province/i, p => p.address.state],
+    [/postal|zip/i, p => p.address.zipCode],
+    [/^country/i, p => p.address.country],
+    [/linkedin/i, p => p.linkedin],
+    [/github/i, p => p.github],
+    [/portfolio|personal (?:web)?site|^website/i, p => p.github],
+    [/school|university|college/i, p => p.education?.university],
+    [/degree/i, p => p.education?.degree],
+    [/major|field of study|discipline/i, p => p.education?.major],
+    [/graduation (?:year|date)|expected graduation/i, p => `${p.education?.graduationMonth ?? ""} ${p.education?.graduationYear ?? ""}`.trim()],
+    [/hispanic|latin[oa]/i, p => p.eeo?.hispanicEthnicity],
+    [/race|ethnicity/i, p => p.eeo?.race],
+    [/gender|\bsex\b/i, p => p.eeo?.gender],
+    [/veteran/i, p => p.eeo?.veteranStatus],
+    [/disability/i, p => p.eeo?.disabilityStatus]
+  ];
+
+  const MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const monthNumber = m => Number(m) || MONTH_NAMES.indexOf(String(m || "").slice(0, 3).toLowerCase()) + 1 || null;
+
+  // A month and year in the format the field asks for
+  function dateFor(field, month, year) {
+    const m = monthNumber(month);
+    if (!m || !year) return null;
+    const mm = String(m).padStart(2, "0");
+    const el = field.el;
+    if (el?.type === "month" || el?.type === "date") return `${MONTH_NAMES[m - 1]} ${year}`;
+    const hint = `${el?.placeholder || ""} ${field.label}`.toLowerCase();
+    if (/yyyy-mm/.test(hint)) return `${year}-${mm}`;
+    if (/mm\/dd\/yyyy/.test(hint)) return `${mm}/01/${year}`;
+    if (/\byyyy\b/.test(hint) && !/mm/.test(hint)) return String(year);
+    return `${mm}/${year}`;
+  }
+
+  // Work history and education dates by section; undefined when the
+  // field is not one of these, null when it must stay empty (e.g.
+  // "current employer" without a current job)
+  function contextValue(field) {
+    if (field.type === "file" || field.type === "radio" || field.type === "checkbox") return undefined;
+    const label = field.label;
+    const section = sectionOf(field.el).toLowerCase();
+    const inEducation = /educat|school|universit|academic/.test(section);
+    const inWork = /experience|employment|work history|employer|career|professional/.test(section);
+    const job = profile.employment;
+    const school = profile.education;
+
+    if (/current (?:employer|company)/i.test(label)) return job?.current ? job.company : null;
+    if (/current (?:position|job|title|role)/i.test(label)) return job?.current ? job.title : null;
+    if (inWork && /^(?:company|employer|organization)(?: name)?$/i.test(label)) return job?.company ?? null;
+    if (inWork && /^(?:position|job)? ?title$|^role$|^position$/i.test(label)) return job?.title ?? null;
+    if (/start date|^from$|date from|start month/i.test(label) && (inEducation || inWork)) {
+      return inEducation ? dateFor(field, school?.startMonth, school?.startYear) : dateFor(field, job?.startMonth, job?.startYear);
+    }
+    if (/end date|^to$|date to|end month|graduation date/i.test(label) && (inEducation || inWork)) {
+      return inEducation ? dateFor(field, school?.graduationMonth, school?.graduationYear)
+        : job?.current ? null : dateFor(field, job?.endMonth, job?.endYear);
+    }
+    return undefined;
+  }
+
+  // Choice questions whose options show they are voluntary
+  // self-identification ("Please check one of the boxes below" with
+  // disability options); undefined when not one of these
+  async function fillByChoices(field) {
+    if (!["radio", "checkbox", "select"].includes(field.type)) return undefined;
+    const options = field.type === "select"
+      ? [...field.el.options].map(o => o.text)
+      : field.inputs.map(optionText);
+    const all = options.join(" | ").toLowerCase();
+    const eeo = profile.eeo || {};
+    const preferFor = answer => /^no\b/i.test(answer) ? /^no\b/i : /^yes\b/i.test(answer) ? /^yes\b/i : /not (?:want|wish)|decline/i;
+
+    let answer = null;
+    if (/disabilit/.test(all)) answer = eeo.disabilityStatus;
+    else if (/protected veteran|not a veteran|veteran/.test(all)) answer = eeo.veteranStatus;
+    else if (/hispanic|latin[oa]/.test(all) && options.length <= 4) answer = eeo.hispanicEthnicity;
+    else return undefined;
+
+    if (!answer) return false;
+    if (field.type === "select") return selectNative(field.el, answer);
+    return choose(field, answer, preferFor(answer));
+  }
+
+  let profile = null;
+  let resume = null;
+  let skipWarning = false;
+
+  async function fillPage() {
+    profile = profile || await send({ type: "pg-profile" });
+    if (profile.error) { status(`❌ ${profile.error}`); return; }
+
+    const reason = notEligible();
+    if (reason && !skipWarning) {
+      skipWarning = true;
+      status(`⛔ This job asks for "${reason}". You're probably not eligible: close the tab, or press "Fill again" to fill it anyway.`);
+      return;
+    }
+
+    let filled = 0;
+    const questions = [];
+
+    // Files first: an upload may re-draw the form, so the other
+    // fields are read again afterwards
+    const files = readFields().filter(f => f.type === "file");
+    for (const field of files.filter(isEmpty)) {
+      if (/resume|\bcv\b/i.test(field.label) || files.length === 1) {
+        resume = resume || await send({ type: "pg-resume" });
+        if (!resume.error) {
+          uploadFile(field.el, resume);
+          await sleep(1000);
+          if (!isEmpty(field)) filled++;
+        }
+      }
+    }
+
+    const fields = readFields().filter(f => f.type !== "file");
+
+    for (const field of fields.filter(isEmpty)) {
+
+      // Work history and dates from the profile (null: leave empty)
+      const fromContext = contextValue(field);
+      if (fromContext !== undefined) {
+        if (fromContext && await fill(field, fromContext)) filled++;
+        continue;
+      }
+
+      // Voluntary questions recognized by their choices
+      const eeo = await fillByChoices(field);
+      if (eeo !== undefined) {
+        if (eeo) filled++;
+        continue;
+      }
+
+      const known = PROFILE.find(([pattern]) => pattern.test(field.label));
+      if (known) {
+        if (await fill(field, known[1](profile))) filled++;
+        continue;
+      }
+
+      let options = [];
+      if (field.type === "select") {
+        const realOptions = () => [...field.el.options].map(o => o.text.trim()).filter(o => o && !/^(?:select|choose|please)/i.test(o));
+        // Some sites load the choices when the list is opened
+        if (!realOptions().length) {
+          field.el.dispatchEvent(new Event("focus"));
+          field.el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+          await sleep(700);
+          field.el.blur();
+        }
+        options = realOptions();
+      } else if (field.type === "combobox" && field.el.tagName === "BUTTON") {
+        options = (await openListbox(field.el)).map(text).filter(Boolean);
+        closeListbox(field.el);
+        await sleep(150);
+      } else if (field.type === "radio" || field.type === "checkbox") {
+        options = field.inputs.map(i => optionText(i).replace(/\s*\*\s*$/, "")).filter(Boolean);
+      }
+
+      questions.push({
+        field,
+        id: field.id,
+        label: field.label,
+        type: field.type === "combobox" ? (options.length ? "select" : "text") : field.type,
+        options,
+        required: field.required
+      });
+    }
+
+    const answered = new Set();
+    if (questions.length) {
+      status(`Answering ${questions.length} question(s)…`);
+      const result = await send({
+        type: "pg-answers",
+        url: location.href,
+        title: document.title,
+        questions: questions.map(({ field, ...q }) => q)
+      });
+
+      if (result.error) {
+        status(`❌ ${result.error}`);
+      } else {
+        for (const answer of result.answers) {
+          const q = questions.find(q => q.id === answer.id);
+          if (q && answer.value && await fill(q.field, answer.value)) { filled++; answered.add(q.id); }
+        }
+      }
+      // Questions still empty: learn what the user types there
+      learnWhenSent(questions.filter(q => !answered.has(q.id)).map(q => ({
+        label: q.label, type: q.type, options: q.options,
+        // Read again: the site may have re-drawn the field
+        read: () => { const now = readFields().find(f => f.id === q.id && f.type === q.field.type); return now ? valueOf(now) : ""; }
+      })));
+    }
+
+    const missing = outlineMissing();
+
+    // Field structure (labels and types, never values) for the bot log
+    send({
+      type: "pg-log",
+      url: location.href,
+      fields: readFields().map(f => ({
+        label: f.label.slice(0, 80), type: f.type, required: f.required, empty: isEmpty(f)
+      }))
+    });
+    status(`${filled} field(s) filled.` +
+      (missing ? "\nFill the red fields, check the page, then submit." : "\nCheck the page, then submit.") +
+      "\nAfter submitting, press \"I submitted this\".");
+  }
+
+  function outlineMissing() {
+    const missing = [];
+    for (const field of readFields()) {
+      const empty = field.required && isEmpty(field);
+      if (field.box?.style) {
+        field.box.style.outline = empty ? "2px solid #dc2626" : "";
+        field.box.style.outlineOffset = empty ? "2px" : "";
+      }
+      if (empty) missing.push(`• ${field.label.slice(0, 80)}`);
+    }
+    panel.querySelector('[data-jh="missing"]').textContent =
+      missing.length ? `Still empty (${missing.length}):\n${missing.join("\n")}` : "";
+    return missing.length;
+  }
+
+  let busy = false;
+
+  async function run() {
+    if (busy) return;
+    busy = true;
+    try {
+      status("Filling this page…");
+      await fillPage();
+    } catch (error) {
+      status(`❌ ${error.message}`);
+    } finally {
+      busy = false;
+    }
+  }
+
+  panel.querySelector('[data-jh="fill"]').addEventListener("click", run);
+
+  window.__jobHunterPage = { run };
+  setInterval(() => { if (!busy) outlineMissing(); }, 2000);
+  run();
+})();

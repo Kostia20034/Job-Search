@@ -1,0 +1,60 @@
+
+import { fetchGreenhouse } from "./greenhouseFetcher.js";
+import { fetchAshby } from "./ashbyFetcher.js";
+import { fetchLever } from "./leverFetcher.js";
+import { fetchWorkday } from "./workdayFetcher.js";
+
+export async function fetchJobDescription(url: string): Promise<string> {
+    const parsedUrl = new URL(url);
+    const hostname = parsedUrl.hostname.toLowerCase();
+
+    if (parsedUrl.protocol !== "https:") {
+        throw new Error("Unsupported protocol");
+    }
+
+    let fetcher: ((url: URL) => Promise<string>) | null = null;
+
+    if ([
+        "boards.greenhouse.io",
+        "job-boards.greenhouse.io",
+        "job-boards.eu.greenhouse.io"
+    ].includes(hostname)) {
+
+        fetcher = fetchGreenhouse;
+
+    } else if (hostname === "jobs.ashbyhq.com") {
+
+        fetcher = fetchAshby;
+
+    } else if (
+        hostname === "jobs.lever.co" ||
+        hostname === "jobs.eu.lever.co"
+    ) {
+
+        fetcher = fetchLever;
+
+    } else if (
+        hostname.endsWith(".myworkdayjobs.com") ||
+        hostname.endsWith(".myworkdaysite.com")
+    ) {
+
+        fetcher = fetchWorkday;
+    }
+
+    if (!fetcher) {
+        throw new Error("No platform API available");
+    }
+
+    const description = await fetcher(parsedUrl);
+
+    if (!description.trim()) {
+        throw new Error("Empty job description");
+    }
+
+    return description;
+}
+
+
+
+
+
