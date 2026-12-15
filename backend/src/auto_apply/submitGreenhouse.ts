@@ -317,19 +317,24 @@ export async function waitForReviewDone(
       "position:fixed;top:108px;right:12px;z-index:2147483647;max-width:320px;" +
       "padding:10px 14px;font:500 13px sans-serif;color:#fff;" +
       "background:#dc2626;border-radius:8px;white-space:pre-line;" +
-      "box-shadow:0 2px 10px rgba(0,0,0,.3);display:none"
+      "box-shadow:0 2px 10px rgba(0,0,0,.3);display:none;cursor:pointer"
     );
+    list.title = "Click a line to go to that field";
 
     let missing: string[] = [];
     let warned = false;
 
-    // Outlines empty required fields in red and lists them. Plain
-    // text, file and native select fields only: custom dropdowns
-    // and checkbox groups do not show their value reliably.
+    // Outlines empty required fields in red and lists them; each line
+    // of the list (and its heading) jumps to the field (GitHub issue
+    // #2). Text, file and native select fields block "Save & submit";
+    // dropdowns and checkbox groups are shown too but do not block it
+    // (their value may not show reliably; the app checks every
+    // required field again before sending).
     // No named helper functions here: the TypeScript runner wraps
     // them in a helper that does not exist in the browser.
     setInterval(() => {
       const found: string[] = [];
+      const shown: { label: string; box: HTMLElement }[] = [];
 
       const fields = document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
         'input[type="file"], input[type="text"], input[type="email"], input[type="tel"], input[type="url"], input:not([type]), textarea, select'
@@ -342,6 +347,13 @@ export async function waitForReviewDone(
           : field) as HTMLElement | null;
 
         if (!box || box.getClientRects().length === 0 || field.getAttribute("role") === "combobox") {
+          continue;
+        }
+
+        // A dropdown's invisible "required" helper input: the dropdown
+        // itself is checked below. Counted as a field, it blocked "Save &
+        // submit" with red fields no one could see (GitHub issue #2).
+        if (!field.id && (/requiredInput/i.test(field.className) || field.closest('[class*="select"]'))) {
           continue;
         }
 
@@ -373,13 +385,60 @@ export async function waitForReviewDone(
 
         if (empty) {
           found.push(`${isFile ? "📎 " : ""}${labelText.replace(/\s*\*$/, "") || field.id || "Unnamed field"}`);
+          shown.push({ label: found[found.length - 1]!, box });
         }
+      }
+
+      // Dropdowns: the chosen value shows inside the control
+      for (const field of Array.from(document.querySelectorAll<HTMLInputElement>('input[role="combobox"]'))) {
+        const box = (field.closest(".select") || field.closest(".select__container") || field.parentElement?.parentElement) as HTMLElement | null;
+        if (!box || box.getClientRects().length === 0) continue;
+        const labelText = (document.querySelector(`label[for="${CSS.escape(field.id)}"]`)?.textContent ||
+          field.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+        const required = field.required || field.getAttribute("aria-required") === "true" || /\*\s*$/.test(labelText);
+        const control = field.closest(".select__control") || box;
+        const empty = required && !control.querySelector(".select__single-value, .select__multi-value");
+        box.style.outline = empty ? "3px solid #dc2626" : "";
+        box.style.outlineOffset = empty ? "2px" : "";
+        if (empty) shown.push({ label: `▾ ${labelText.replace(/\s*\*$/, "") || field.id}`, box });
+      }
+
+      // Checkbox groups: required and nothing ticked
+      for (const group of Array.from(document.querySelectorAll<HTMLElement>("fieldset"))) {
+        const boxes = Array.from(group.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+        if (!boxes.length || group.getClientRects().length === 0) continue;
+        const legend = (group.querySelector("legend")?.textContent || "").replace(/\s+/g, " ").trim();
+        const required = boxes.some(b => b.required || b.getAttribute("aria-required") === "true") || /\*\s*$/.test(legend);
+        const empty = required && !boxes.some(b => b.checked);
+        group.style.outline = empty ? "3px solid #dc2626" : "";
+        group.style.outlineOffset = empty ? "2px" : "";
+        if (empty) shown.push({ label: `☐ ${legend.replace(/\s*\*$/, "") || "Checkboxes"}`, box: group });
       }
 
       missing = found;
 
-      list.style.display = found.length ? "block" : "none";
-      list.textContent = `Still empty (${found.length}):\n` + found.join("\n");
+      // Drawn again only when the list changes (keeps clicks working)
+      const key = shown.map(s => s.label).join("\n");
+      list.style.display = shown.length ? "block" : "none";
+      if (list.dataset.key !== key) {
+        list.dataset.key = key;
+        list.textContent = "";
+        const lines = [{ label: `Still empty (${shown.length}): click to go there ↓`, box: shown[0]?.box }, ...shown];
+        for (const item of lines) {
+          const line = document.createElement("div");
+          line.textContent = item.label;
+          line.style.cssText = "text-decoration:underline;text-underline-offset:2px;padding:1px 0";
+          const target = item.box;
+          line.addEventListener("click", () => {
+            if (!target?.isConnected) return;
+            target.scrollIntoView({ behavior: "smooth", block: "center" });
+            const input = target.matches("input, textarea, select") ? target
+              : target.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select');
+            input?.focus({ preventScroll: true });
+          });
+          list.append(line);
+        }
+      }
 
       if (!found.length && warned) {
         warned = false;
