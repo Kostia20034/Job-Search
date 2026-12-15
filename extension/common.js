@@ -146,19 +146,55 @@
   }
 
   // Puts our panel on the page inside its own shadow root: the site's
-  // CSS (line heights, sizes, div rules) cannot squash or overlap it
+  // CSS (line heights, sizes, div rules) cannot squash or overlap it.
+  // It sits in a top corner (Submit buttons are usually at the bottom);
+  // ⇄ moves it to the other top corner (remembered for this site) and
+  // – folds it to its title.
   function mountPanel(panel) {
     document.getElementById("jh-host")?.remove();
     const host = document.createElement("div");
     host.id = "jh-host";
-    host.style.cssText = "all:initial;position:fixed;bottom:0;right:0;width:0;height:0;z-index:2147483647";
+    host.style.cssText = "all:initial;position:fixed;top:0;right:0;width:0;height:0;z-index:2147483647";
     const root = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent =
       "*{box-sizing:border-box;margin:0;letter-spacing:normal;text-transform:none;text-align:left;" +
       "font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.4;" +
       "height:auto;min-height:0;max-width:none;float:none}" +
-      "div{display:block}button{display:block;line-height:1.3;font-weight:600}";
+      "div{display:block}button{display:block;line-height:1.3;font-weight:600}" +
+      ".jh-bar{position:absolute;top:6px;right:6px;display:flex;gap:4px}" +
+      ".jh-bar button{width:24px;height:22px;padding:0;border:1px solid #ccc;border-radius:5px;background:#fff;color:#333;cursor:pointer;text-align:center}" +
+      ".jh-min>:not(:first-child):not(.jh-bar){display:none!important}";
+
+    const SIDE_KEY = "jh-panel-side";
+    const place = side => {
+      Object.assign(panel.style, { top: "16px", bottom: "auto", left: side === "left" ? "16px" : "auto", right: side === "left" ? "auto" : "16px" });
+    };
+    let side = "right";
+    try { side = localStorage.getItem(SIDE_KEY) === "left" ? "left" : "right"; } catch { /* storage blocked */ }
+    place(side);
+    panel.style.paddingRight = "70px";
+
+    const bar = document.createElement("div");
+    bar.className = "jh-bar";
+    const move = document.createElement("button");
+    move.textContent = "⇄";
+    move.title = "Move to the other corner";
+    move.addEventListener("click", () => {
+      side = side === "left" ? "right" : "left";
+      place(side);
+      try { localStorage.setItem(SIDE_KEY, side); } catch { /* storage blocked */ }
+    });
+    const fold = document.createElement("button");
+    fold.textContent = "–";
+    fold.title = "Fold / unfold";
+    fold.addEventListener("click", () => {
+      const folded = panel.classList.toggle("jh-min");
+      fold.textContent = folded ? "+" : "–";
+    });
+    bar.append(move, fold);
+    panel.appendChild(bar);
+
     root.append(style, panel);
     document.documentElement.appendChild(host);
     return host;
