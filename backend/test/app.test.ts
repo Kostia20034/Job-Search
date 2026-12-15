@@ -1,0 +1,66 @@
+// Settings, modes, the assistant and updates
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { validAction } from "../src/assistant/assistant.js";
+import { modeOf, withMode, DEFAULT_SETTINGS } from "../src/settings.js";
+
+// The assistant may only propose listed actions with sane values
+test("assistant actions", () => {
+  assert.deepEqual(validAction({ type: "open", screen: "settings" }), { type: "open", screen: "settings" });
+  assert.deepEqual(validAction({ type: "setting", name: "dailyTime", value: "07:30" }), { type: "setting", name: "dailyTime", value: "07:30" });
+  assert.deepEqual(validAction({ type: "setting", name: "dailyCount", value: "12" }), { type: "setting", name: "dailyCount", value: 12 });
+  assert.equal(validAction({ type: "setting", name: "dailyCount", value: 500 }), null);
+  assert.equal(validAction({ type: "setting", name: "dailyTime", value: "25:00" }), null);
+  assert.equal(validAction({ type: "setting", name: "workAuthorization", value: true }), null);
+  assert.equal(validAction({ type: "submit", id: 5 }), null);
+  assert.equal(validAction({ type: "run", what: "delete" }), null);
+  assert.equal(validAction({ type: "link", url: "https://evil.example.com/keys" }), null);
+  assert.equal(validAction({ type: "link", url: "http://console.groq.com/keys" }), null);
+  assert.ok(validAction({ type: "link", url: "https://console.groq.com/keys" }));
+});
+
+test("modes", () => {
+  assert.equal(modeOf(withMode(DEFAULT_SETTINGS, "autopilot")), "autopilot");
+  const manual = withMode(DEFAULT_SETTINGS, "manual");
+  assert.deepEqual([manual.dailyRun.pick, manual.autoSubmit.greenhouse, manual.autoSubmit.workday], ["you", false, false]);
+  // Other settings are kept
+  assert.equal(manual.dailyRun.time, DEFAULT_SETTINGS.dailyRun.time);
+  assert.equal(modeOf(manual), "manual");
+  // A switch changed by hand: custom (also the old Co-pilot switches)
+  assert.equal(modeOf({ ...manual, autoSubmit: { ...manual.autoSubmit, greenhouse: true } }), "custom");
+  assert.equal(modeOf({ ...manual, dailyRun: { ...manual.dailyRun, pick: "app" } }), "custom");
+  assert.deepEqual(validAction({ type: "setting", name: "mode", value: "manual" }), { type: "setting", name: "mode", value: "manual" });
+  assert.equal(validAction({ type: "setting", name: "mode", value: "yolo" }), null);
+});
+
+test("Autopilot never turns on Workday's Submit; Manual turns it off", async () => {
+  const { DEFAULT_SETTINGS, withMode, modeOf } = await import("../src/settings.js");
+  const off = withMode(DEFAULT_SETTINGS, "autopilot");
+  assert.equal(off.autoSubmit.workday, false);
+  assert.equal(modeOf(off), "autopilot");
+  // The user's own switch is kept, and it is still Autopilot
+  const on = withMode({ ...off, autoSubmit: { ...off.autoSubmit, workday: true } }, "autopilot");
+  assert.equal(on.autoSubmit.workday, true);
+  assert.equal(modeOf(on), "autopilot");
+  assert.equal(withMode(on, "manual").autoSubmit.workday, false);
+  assert.equal(modeOf({ ...withMode(on, "manual"), autoSubmit: { ...on.autoSubmit, greenhouse: false } }), "custom");
+});
+
+test("Update never overwrites personal files", async () => {
+  const { copyOver } = await import("../src/services/appUpdate.js");
+  const { mkdtemp, mkdir, writeFile, readFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const from = await mkdtemp(join(tmpdir(), "upd-from-"));
+  const to = await mkdtemp(join(tmpdir(), "upd-to-"));
+  for (const dir of ["backend/src", "backend/backups", "ui/node_modules"]) {
+    await mkdir(join(from, dir), { recursive: true });
+    await mkdir(join(to, dir), { recursive: true });
+  }
+  const mine = ["backend/.env", "backend/profile.json", "backend/answers.json", "backend/resume.txt", "backend/backups/db.sql", "ui/node_modules/x.js"];
+  for (const f of mine) { await writeFile(join(to, f), "MINE"); await writeFile(join(from, f), "NEW"); }
+  await writeFile(join(from, "backend/src/main.ts"), "NEW CODE");
+  await copyOver(from, to);
+  for (const f of mine) assert.equal(await readFile(join(to, f), "utf8"), "MINE", f);
+  assert.equal(await readFile(join(to, "backend/src/main.ts"), "utf8"), "NEW CODE");
+});

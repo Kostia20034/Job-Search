@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --import tsx --test test/rules.test.ts test/extension.test.mjs",
+    "test": "node --import tsx --test \"test/*.test.ts\" \"test/*.test.mjs\"",
     "issues": "tsx src/fieldIssuesReport.ts",
     "setup": "tsx src/setup.ts"
   },
