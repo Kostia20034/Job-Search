@@ -92,6 +92,8 @@ browser.
 - Passwords for Workday accounts are encrypted (AES-256-GCM).
 - The local server answers only 127.0.0.1 and needs the app key.
 - A Demo account (separate database and port) can never submit.
+- The online demo runs only in the visitor's browser, from sample data:
+  no server, no AI, nothing sent.
 
 ## Technologies
 
@@ -122,11 +124,29 @@ browser.
 | `job_choices`, `field_issues`, `workday_accounts`, `settings` | the user's choices on Today, fields the app missed, encrypted site accounts, settings (including job filters) |
 | `notifications`, `push_subscriptions` | short notices for the phone, and the phones that get them |
 
+## Online demo
+
+`npm run build:demo` in `ui/` builds the same React screens into
+`ui/dist-demo` with every API call answered in the browser from sample
+data (`ui/src/demo/`: a made-up student and real public postings), a
+step-by-step tutorial, and a scripted copy of the extension filling a
+sample form. It is published as static files on the GitHub Pages site
+([demo](https://kostia20034.github.io/demo/)). The real app's build leaves all of it out.
+
+## Updates
+
+Settings → Updates (`services/appUpdate.ts`): a downloaded copy fetches
+the newest `main` from GitHub, copies it over the app folder while
+skipping personal files (`.env`, `profile.json`, `answers.json`,
+`resume.txt`, backups, logs), then runs `npm install`, `npm run setup`
+and restarts. A git clone uses `git pull --ff-only`.
+
 ## Folders
 
 ```
 backend/     Node.js app: src/ (code), sql/ (tables), test/, demo/ (made-up person)
-ui/          React web UI (built into ui/dist, served by the bot)
+ui/          React web UI (built into ui/dist, served by the bot;
+             src/demo/ is the online demo, built into ui/dist-demo)
 extension/   Chrome extension
 site/        Home page and privacy policy (GitHub Pages)
 ```
