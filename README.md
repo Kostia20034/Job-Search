@@ -78,7 +78,7 @@ Optional, any time later in **More → Settings**:
 | The app doesn't open | Double-click the **CS Basher** icon again and wait 30 seconds. |
 | The extension says it can't reach the app | Open the app once (it connects the extension by itself). |
 | Anything else | Press **Ask** (bottom-right in the app): the assistant knows every step. |
-| Still broken | More → Settings → **Save a problem report**, then [open an issue](https://github.com/Kostia20034/Job-Search/issues/new?template=problem.yml) and attach the file. |
+| Still broken | More → Settings → "Something not working?": write down the problems, press **Save report**, then [open an issue](https://github.com/Kostia20034/Job-Search/issues/new?template=problem.yml) and attach the file. |
 
 ---
 

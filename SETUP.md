@@ -120,8 +120,8 @@ by itself. (A copy made with git is updated with git pull.)
 ## Something wrong?
 
 - Press **Ask** in the app.
-- More → Settings → **Save a problem report** (your name, email, phone and
-  keys are taken out), then open an issue on GitHub and attach it.
+- More → Settings → "Something not working?": write down each problem,
+  press **Save report**, then open an issue on GitHub and attach the file.
 - "Can't reach the app": double-click the desktop icon; it starts it.
 - The app's log: `backend\logs\bot.log`.
 - Gmail: the app is not verified by Google yet, so Google shows "hasn't
