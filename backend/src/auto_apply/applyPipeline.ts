@@ -230,12 +230,18 @@ async function main() {
       timeout: 30000
     });
 
-    const landed = new URL(page.url());
+    const onPlatform = () => {
+      const landed = new URL(page.url());
+      return landed.protocol === "https:" && platform.hosts.includes(landed.hostname);
+    };
 
-    if (
-      landed.protocol !== "https:" ||
-      !platform.hosts.includes(landed.hostname)
-    ) {
+    // Sent to the company's own site: the platform's own form instead
+    const fallback = onPlatform() ? null : platform.fallbackUrl?.(url);
+    if (fallback) {
+      await page.goto(fallback, { waitUntil: "domcontentloaded", timeout: 30000 });
+    }
+
+    if (!onPlatform()) {
       throw new Error("Unexpected application redirect");
     }
 

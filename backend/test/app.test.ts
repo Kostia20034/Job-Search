@@ -64,3 +64,12 @@ test("Update never overwrites personal files", async () => {
   for (const f of mine) assert.equal(await readFile(join(to, f), "utf8"), "MINE", f);
   assert.equal(await readFile(join(to, "backend/src/main.ts"), "utf8"), "NEW CODE");
 });
+
+// A Greenhouse job page that redirects to the company's own site is
+// prepared from Greenhouse's embedded form (GitHub issue #1: Relay)
+test("Greenhouse embedded form address", async () => {
+  const { greenhouseEmbedUrl } = await import("../src/auto_apply/platforms.js");
+  assert.equal(greenhouseEmbedUrl("https://job-boards.greenhouse.io/relaypro/jobs/7968124"), "https://job-boards.greenhouse.io/embed/job_app?for=relaypro&token=7968124");
+  assert.equal(greenhouseEmbedUrl("https://boards.eu.greenhouse.io/acme-co/jobs/42?gh_src=x"), "https://job-boards.eu.greenhouse.io/embed/job_app?for=acme-co&token=42");
+  assert.equal(greenhouseEmbedUrl("https://jobs.lever.co/acme/123"), null);
+});
