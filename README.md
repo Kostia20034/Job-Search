@@ -4,6 +4,8 @@
 
 <p align="center">Finds internship and new-grad software jobs every morning, fills in the applications for you, and sends only the ones you allow.<br>Runs on your own computer. Free.</p>
 
+<p align="center"><a href="https://kostia20034.github.io/demo/"><b>▶ Try the demo in your browser</b></a> · a 1-minute tutorial, nothing to install</p>
+
 ---
 
 ## Install in 3 steps
@@ -90,6 +92,8 @@ Optional, any time later in **More → Settings**:
 - **Your filters:** internships or new grad, fields, title words, places, degree, visa sponsorship.
 - **Learns** from the jobs you pick or skip and the answers you type.
 - **Demo account:** switch to a made-up person to show the app. Nothing is ever sent there.
+- **Updates in the app:** Settings → Updates gets the newest version; your personal files are kept.
+- **[Online demo](https://kostia20034.github.io/demo/):** the app's screens with a made-up student and a step-by-step tutorial, before you download anything.
 
 Your data stays on your computer. [Privacy policy](https://kostia20034.github.io/privacy.html) · Full guide: [SETUP.md](SETUP.md) · How it works: [ARCHITECTURE.md](ARCHITECTURE.md) · Why it works this way: [DECISIONS.md](DECISIONS.md)
 
