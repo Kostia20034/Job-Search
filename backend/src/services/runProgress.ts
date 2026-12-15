@@ -12,6 +12,26 @@ const DEFAULT_PREPARE_MS = 2 * 60_000;
 const recent: number[] = [];
 
 let routine: { step: RoutineStep; since: number } | null = null;
+// The scheduled morning routine waits a minute first; the user can
+// start it at once or cancel today's run
+let countdown: { startsAt: number; decide: (go: boolean) => void } | null = null;
+
+// True when the run should go ahead (time is up or "Start now")
+export function countdownBeforeRun(ms: number): Promise<boolean> {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => decide(true), ms);
+    const decide = (go: boolean) => { clearTimeout(timer); countdown = null; resolve(go); };
+    countdown = { startsAt: Date.now() + ms, decide };
+  });
+}
+
+// "Start now" (true) or "Cancel" (false); false when nothing waits
+export function decideCountdown(go: boolean): boolean {
+  if (!countdown) return false;
+  countdown.decide(go);
+  return true;
+}
+
 let batch: { since: number; done: number; active: Map<number, { company: string; since: number }> } | null = null;
 
 export function routineStep(step: RoutineStep | null): void {
@@ -59,8 +79,10 @@ export function remainingMs(runningFor: number[], waiting: number, parallel: num
 
 export type Progress = {
   running: boolean;
-  step: RoutineStep | "preparing" | null;
+  step: RoutineStep | "preparing" | "countdown" | null;
   since: string | null;
+  // The scheduled morning routine starts then unless cancelled
+  startsAt: string | null;
   preparing: null | { done: number; left: number; current: string[]; readyAt: string | null };
 };
 
@@ -79,7 +101,8 @@ export function progress(waiting: number, parallel: number, paused: boolean): Pr
       readyAt: left && !paused ? new Date(now + ms).toISOString() : null
     };
   })() : null;
-  const step = routine?.step ?? (batch ? "preparing" : null);
+  const step = countdown ? "countdown" : routine?.step ?? (batch ? "preparing" : null);
   const since = routine?.since ?? batch?.since ?? null;
-  return { running: step !== null, step, since: since ? new Date(since).toISOString() : null, preparing };
+  return { running: step !== null, step, since: since ? new Date(since).toISOString() : null,
+    startsAt: countdown ? new Date(countdown.startsAt).toISOString() : null, preparing };
 }

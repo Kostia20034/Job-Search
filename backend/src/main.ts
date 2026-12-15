@@ -2,7 +2,7 @@ import "dotenv/config";
 import { isPaused } from "./services/pause.js";
 import { applicationAction, setStartWorker, startSendQueue } from "./services/applicationActions.js";
 import { loadProfile } from "./auto_apply/profile.js";
-import { scheduleDaily } from "./scheduler.js";
+import { scheduleDaily, recordRun } from "./scheduler.js";
 import { startExtensionApi } from "./api/extensionApi.js";
 import { syncJobs } from "./services/jobSyncService.js";
 import { countJobsSeenSince } from "./database/jobRepository.js";
@@ -17,7 +17,7 @@ import { enqueueJobs, recoverInterrupted } from "./database/applicationRepositor
 import { runWorker } from "./auto_apply/applicationWorker.js";
 import { ensureJobFilters } from "./filters/jobFilters.js";
 import { ensureNotifications, notify } from "./services/notify.js";
-import { routineStep } from "./services/runProgress.js";
+import { routineStep, countdownBeforeRun, decideCountdown } from "./services/runProgress.js";
 import { scheduleIssueChecks } from "./services/githubIssues.js";
 import { pool } from "./database/connection.js";
 
@@ -111,6 +111,20 @@ async function routineSteps() {
     ].filter(Boolean).join(" "));
 }
 
+const LAST_RUN_FILE = "logs/last-daily-run.txt";
+let routineRunning = false;
+
+// One morning routine at a time, whoever started it
+async function dailyOnce() {
+  if (routineRunning) return;
+  routineRunning = true;
+  try {
+    await dailyRun();
+  } finally {
+    routineRunning = false;
+  }
+}
+
 async function main() {
   // The job filter function and default filters (Settings → Which jobs I look for)
   await ensureJobFilters();
@@ -120,7 +134,14 @@ async function main() {
 
   // Buttons in the web UI
   registerUiActions({
-    daily: dailyRun,
+    // By hand: counts as today's run (the scheduled one is skipped);
+    // pressed during the countdown it starts at once
+    daily: async () => {
+      if (decideCountdown(true)) return;
+      recordRun(LAST_RUN_FILE);
+      await dailyOnce();
+    },
+    countdown: (go: boolean) => decideCountdown(go),
     // Manual: a Greenhouse or Lever job chosen on Today is prepared now
     prepare: () => { void runWorker().catch(console.error); },
     replies: () => checkReplies(),
@@ -132,7 +153,12 @@ async function main() {
   scheduleDaily(async () => {
     const daily = await dailySettings();
     return { ...daily, enabled: daily.enabled && !(await isPaused()) };
-  }, "logs/last-daily-run.txt", dailyRun);
+  }, LAST_RUN_FILE, async () => {
+    // A minute's notice on Today: Start now or Cancel (today's run
+    // is then skipped)
+    if (await countdownBeforeRun(60_000)) await dailyOnce();
+    else console.log("Morning routine cancelled for today.");
+  });
 
   // Applications waiting out their 10 minutes are sent when due
   startSendQueue();

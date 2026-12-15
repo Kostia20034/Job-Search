@@ -111,3 +111,19 @@ test("Greenhouse embedded form address", async () => {
   assert.equal(greenhouseEmbedUrl("https://boards.eu.greenhouse.io/acme-co/jobs/42?gh_src=x"), "https://job-boards.eu.greenhouse.io/embed/job_app?for=acme-co&token=42");
   assert.equal(greenhouseEmbedUrl("https://jobs.lever.co/acme/123"), null);
 });
+
+// The scheduled morning routine waits a minute: Start now or Cancel
+test("morning routine countdown", async () => {
+  const { countdownBeforeRun, decideCountdown, progress } = await import("../src/services/runProgress.js");
+  assert.equal(decideCountdown(true), false);
+  const cancelled = countdownBeforeRun(60_000);
+  assert.equal(progress(0, 1, false).step, "countdown");
+  assert.ok(progress(0, 1, false).startsAt);
+  assert.equal(decideCountdown(false), true);
+  assert.equal(await cancelled, false);
+  assert.equal(progress(0, 1, false).running, false);
+  const started = countdownBeforeRun(60_000);
+  decideCountdown(true);
+  assert.equal(await started, true);
+  assert.equal(await countdownBeforeRun(10), true);
+});

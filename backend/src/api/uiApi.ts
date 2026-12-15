@@ -40,6 +40,7 @@ type Json = (res: http.ServerResponse, status: number, body: unknown) => void;
 const actions: {
   daily?: () => Promise<void>;
   prepare?: () => void;
+  countdown?: (go: boolean) => boolean;
   replies?: () => Promise<unknown>;
   restart?: () => Promise<{ ok: boolean; message: string }>;
   application?: (action: "review" | "submit" | "retry" | "not-sent" | "sent", id: number) => Promise<{ ok: boolean; message: string }>;
@@ -354,6 +355,11 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
         .finally(() => { dailyRunning = false; });
       json(res, 200, { started: true, message: "Started: finding jobs and preparing applications. Results show on Today and Applications." });
     }
+  } else if ((route === "POST /run/daily/now" || route === "POST /run/daily/cancel") && actions.countdown) {
+    const go = route.endsWith("/now");
+    json(res, 200, actions.countdown(go)
+      ? { ok: true, message: go ? "Starting the morning routine now." : "Cancelled: no morning routine today. You can still run it from Today or Settings." }
+      : { ok: false, message: "The morning routine isn't waiting to start." });
   } else if (route === "POST /run/restart" && actions.restart) {
     json(res, 200, await actions.restart());
   } else if (route === "POST /assistant") {

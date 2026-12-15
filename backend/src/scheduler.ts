@@ -50,6 +50,11 @@ export function scheduleDaily(
   void check();
 }
 
+// A run started by hand counts as today's: the scheduled one is skipped
+export function recordRun(stateFile: string): void {
+  saveRunDate(stateFile, localDate(new Date()));
+}
+
 // YYYY-MM-DD in local time
 function localDate(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");

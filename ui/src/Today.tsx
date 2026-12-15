@@ -53,8 +53,9 @@ function SendingSoon({ items, onCancel, onDue, held }: { items: Sending[]; onCan
 
 type Progress = {
   running: boolean;
-  step: "jobs" | "descriptions" | "picking" | "replies" | "preparing" | null;
+  step: "jobs" | "descriptions" | "picking" | "replies" | "preparing" | "countdown" | null;
   since: string | null;
+  startsAt: string | null;
   preparing: null | { done: number; left: number; current: string[]; readyAt: string | null };
 };
 
@@ -95,6 +96,27 @@ function RunProgress({ kick, onDone, paused }: { kick: number; onDone: () => voi
     return () => clearInterval(t);
   }, [p?.running]);
   if (!p?.running) return null;
+
+  // The scheduled run waits a minute: Start now or Cancel today's run
+  if (p.step === "countdown" && p.startsAt) {
+    const decide = async (what: "now" | "cancel") => {
+      await api(`/run/daily/${what}`, { method: "POST" }).catch(() => {});
+      setP(null);
+      if (what === "cancel") onDone();
+    };
+    return (
+      <section className="run-progress">
+        <div className="section-head">
+          <h2>☀️ Morning routine starts in {clock(new Date(p.startsAt).getTime() - now)}</h2>
+        </div>
+        <p className="muted small">I'll find new jobs and fill applications. Not today? Cancel it; you can still run it later.</p>
+        <div className="row">
+          <button className="primary" onClick={() => decide("now")}>Start now</button>
+          <button onClick={() => decide("cancel")}>Cancel today's run</button>
+        </div>
+      </section>
+    );
+  }
 
   const prep = p.preparing;
   const total = prep ? prep.done + prep.left : 0;
