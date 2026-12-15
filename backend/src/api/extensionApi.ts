@@ -26,6 +26,7 @@ import {
 } from "./workday.js";
 import { pageAnswers, markPageSubmitted, isOtherSite, pageApplicationId } from "./pageApplications.js";
 import { todayJobs } from "./todayJobs.js";
+import { greenhouseFillData, greenhouseApplicationId } from "./greenhouseExtension.js";
 import { handleUiApi, serveUi } from "./uiApi.js";
 import { recordFieldIssues, hostOf, type FieldIssue } from "../database/fieldIssues.js";
 import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
@@ -171,7 +172,7 @@ async function readBody(req: http.IncomingMessage): Promise<unknown> {
   return body ? JSON.parse(body) : {};
 }
 
-const PAUSE_BLOCKS = new Set(["/api/workday/answers", "/api/page/answers", "/api/workday/auto-submit", "/api/workday/next", "/api/workday/account", "/api/workday/profile"]);
+const PAUSE_BLOCKS = new Set(["/api/greenhouse/data", "/api/workday/answers", "/api/page/answers", "/api/workday/auto-submit", "/api/workday/next", "/api/workday/account", "/api/workday/profile"]);
 
 export function startExtensionApi(): void {
   const token = process.env.EXTENSION_TOKEN;
@@ -359,6 +360,21 @@ export function startExtensionApi(): void {
       // Workday: next jobs to apply to (creates their applications)
       if (req.method === "POST" && url.pathname === "/api/workday/next") {
         return json(res, 200, await nextWorkdayJobs(Number(url.searchParams.get("limit") ?? 5)));
+      }
+
+      // Greenhouse form in the user's browser: what the app prepared
+      if (req.method === "GET" && url.pathname === "/api/greenhouse/data") {
+        const data = await greenhouseFillData(String(url.searchParams.get("url") ?? ""));
+        return json(res, 200, data ?? { none: true });
+      }
+
+      // Greenhouse thanked the user after their Submit
+      if (req.method === "POST" && url.pathname === "/api/greenhouse/submitted") {
+        const body = await readBody(req) as { url?: string };
+        const formUrl = String(body.url ?? "");
+        const id = await greenhouseApplicationId(formUrl);
+        const ok = id !== null && await markSubmitted(id, formUrl, "extension");
+        return json(res, ok ? 200 : 404, { ok, id });
       }
 
       if (req.method === "GET" && url.pathname === "/api/resume") {

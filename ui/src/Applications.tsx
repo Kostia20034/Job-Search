@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Application } from "./api";
+import { api, openJob, hasExtension, type Application } from "./api";
 
 // Plain words for each status
 const STATUS: Record<string, [string, string]> = {
@@ -17,7 +17,8 @@ const FILTERS = ["all", "needs you", "sent", "replies"] as const;
 
 // Buttons, in plain words
 const ACTION: Record<string, [string, string]> = {
-  review: ["Review", "Opens a browser window on your computer so you can check and fix it."],
+  fill: ["Open & fill", "Opens the job in your own browser; the extension fills in what I prepared. You check it and press Submit."],
+  review: ["Review", "Opens a separate window with the form filled so you can check and fix it."],
   submit: ["Send", "Sends it now. Answers are checked first."],
   retry: ["Try again", "Prepares it again from the start."],
   "not-sent": ["It wasn't sent", "No confirmation email came: lets you send it again."],
@@ -105,6 +106,12 @@ export default function Applications() {
   };
 
   const act = async (a: Application, action: string) => {
+    // In the user's own browser: the extension fills it there
+    if (action === "fill") {
+      if (!hasExtension()) return setMessage("⚠️ Open & fill needs the CS Basher extension in Chrome on this PC.");
+      openJob({ url: a.url, platform: "site" });
+      return setMessage(`✅ ${a.company} opened in a new tab: the extension fills it. Check the red-outlined fields, then press Submit application.`);
+    }
     if (action === "submit" && !confirm(`Send the application to ${a.company}?`)) return;
     if (action === "sent" && !confirm(`Mark ${a.company} as sent? Only if you already submitted it.`)) return;
     const result = await api<{ ok: boolean; message: string }>(`/applications/${a.id}/${action}`, { method: "POST" })
@@ -197,8 +204,9 @@ function ChangeAnswerTip() {
       <summary>✏️ Want to change an answer before it's sent?</summary>
       <ol>
         <li><b>Answers</b> shows everything I filled and where each answer came from (your profile, a learned answer, an AI draft).</li>
-        <li><b>Greenhouse:</b> press <b>Review</b>. A window opens on your PC with the form already filled. Change anything, then press
-          <b> 💾 Save only</b> (keeps your changes, sends nothing) or <b>🚀 Save &amp; submit</b>. Nothing is sent until you do, or until Send / Autopilot sends it.</li>
+        <li><b>Greenhouse:</b> press <b>Open &amp; fill</b>. The job opens in your own browser (also on the company's own site) and the extension fills what I prepared.
+          Change anything there, then press Submit application; I record it as sent. Or press <b>Review</b> for a separate window with
+          <b> 💾 Save only</b> / <b>🚀 Save &amp; submit</b>. Nothing is sent until you do, or until Send / Autopilot sends it.</li>
         <li><b>Lever, Workday and company sites:</b> the form opens in your own browser, filled by the extension. Change anything there before you press the site's Submit.</li>
         <li>Sending by itself in 10 minutes (Autopilot or Apply)? Press <b>Cancel</b> under "Sending soon" on Today first, then Review.</li>
       </ol>

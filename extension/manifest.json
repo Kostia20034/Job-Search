@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "CS Basher Autofill",
-  "version": "1.3.0",
-  "description": "Fills job applications (Lever, Workday, any company site) in your own browser.",
+  "version": "1.4.0",
+  "description": "Fills job applications (Greenhouse, Lever, Workday, any company site) in your own browser.",
   "permissions": [
     "storage",
     "tabs",
@@ -17,7 +17,11 @@
     "https://jobs.lever.co/*",
     "https://jobs.eu.lever.co/*",
     "https://*.myworkdayjobs.com/*",
-    "https://jobs.ashbyhq.com/*"
+    "https://jobs.ashbyhq.com/*",
+    "https://job-boards.greenhouse.io/*",
+    "https://boards.greenhouse.io/*",
+    "https://job-boards.eu.greenhouse.io/*",
+    "https://boards.eu.greenhouse.io/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -40,6 +44,33 @@
         "demo-guard.js"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://job-boards.greenhouse.io/*",
+        "https://boards.greenhouse.io/*",
+        "https://job-boards.eu.greenhouse.io/*",
+        "https://boards.eu.greenhouse.io/*"
+      ],
+      "js": [
+        "demo-guard.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://job-boards.greenhouse.io/*",
+        "https://boards.greenhouse.io/*",
+        "https://job-boards.eu.greenhouse.io/*",
+        "https://boards.eu.greenhouse.io/*"
+      ],
+      "js": [
+        "common.js",
+        "greenhouse-fill.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
     },
     {
       "matches": [

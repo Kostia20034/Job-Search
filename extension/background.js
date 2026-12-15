@@ -238,6 +238,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }).then(r => r.json())
   }[message.type];
 
+  // Greenhouse form (greenhouse-fill.js, also inside a company page's
+  // frame): what the app prepared, and the thanks after Submit
+  const greenhouseFrame = (() => { try { return /^(?:job-)?boards(?:\.eu)?\.greenhouse\.io$/.test(new URL(sender.url).hostname); } catch { return false; } })();
+  if (greenhouseFrame && sender.tab && message.type === "gh-data") {
+    api(`/api/greenhouse/data?url=${encodeURIComponent(sender.url)}`)
+      .then(r => r.json())
+      .then(sendResponse)
+      .catch(error => sendResponse({ error: error.message }));
+    return true;
+  }
+  if (greenhouseFrame && sender.tab && message.type === "gh-submitted") {
+    api("/api/greenhouse/submitted", { method: "POST", body: JSON.stringify({ url: sender.url }) })
+      .then(r => r.json())
+      .then(result => {
+        if (result.ok) setStatus(`🎉 Recorded as submitted (#${result.id}).`);
+        sendResponse(result);
+      })
+      .catch(error => sendResponse({ error: error.message }));
+    return true;
+  }
+
   // Any filler: answers the user typed where the extension left a
   // question empty (learned by the app for next time)
   if (message.type === "learn" && sender.tab) {

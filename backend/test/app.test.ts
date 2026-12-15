@@ -135,3 +135,14 @@ test("Greenhouse code for one company", async () => {
   assert.equal(greenhouseCodeFor("Built Technologies").extract(email as any), "Ab12Cd34");
   assert.equal(greenhouseCodeFor("Amperesand").extract(email as any), null);
 });
+
+// The extension's Greenhouse form is found from its own address, also
+// as a frame on the company's site
+test("Greenhouse form addresses", async () => {
+  const { greenhouseJob } = await import("../src/api/greenhouseExtension.js");
+  assert.deepEqual(greenhouseJob("https://job-boards.greenhouse.io/embed/job_app?for=relaypro&token=7968124"), { board: "relaypro", job: "7968124" });
+  assert.deepEqual(greenhouseJob("https://job-boards.greenhouse.io/PMG/jobs/8587038002/confirmation"), { board: "pmg", job: "8587038002" });
+  assert.deepEqual(greenhouseJob("https://boards.eu.greenhouse.io/acme/jobs/42?gh_src=x"), { board: "acme", job: "42" });
+  assert.equal(greenhouseJob("https://relaypro.com/careers/?gh_jid=7968124"), null);
+  assert.equal(greenhouseJob("https://evil.example/embed/job_app?for=a&token=1"), null);
+});

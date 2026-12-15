@@ -275,3 +275,89 @@ for (const account of ["demo", "me"]) {
     }
   });
 }
+
+// Greenhouse in the user's browser (greenhouse-fill.js): a company page
+// showing Greenhouse's form in a frame (GitHub issue #1, Relay). The
+// form imitates Greenhouse's: react-select dropdowns, checkbox groups,
+// a resume input; the page's code takes over the form after a moment.
+const greenhouseFill = await readFile(new URL("../../extension/greenhouse-fill.js", import.meta.url), "utf8");
+const GH_FORM = `<p>We look forward to your application. Thank you for applying!</p>
+<form id="application-form">
+<label for="first_name">First Name*</label><input id="first_name" aria-required="true">
+<label for="email">Email*</label><input id="email" aria-required="true">
+<label for="resume">Resume*</label><input id="resume" type="file" aria-required="true">
+<div class="select"><label for="gender">Gender</label><div class="select__control"><div class="select__value"></div><input id="gender" role="combobox" aria-expanded="false"></div></div>
+<fieldset><legend>Salary expectations? Select all that apply.*</legend>
+<input type="checkbox" id="question_7[]_1" name="question_7[]" required><label for="question_7[]_1">$40,000 - $49,999</label>
+<input type="checkbox" id="question_7[]_2" name="question_7[]" required><label for="question_7[]_2">$70,000 - $79,999</label></fieldset>
+<div class="field-wrapper"><label for="question_8">Can you work in Dallas?*</label><input id="question_8" aria-required="true"></div>
+<button type="button" id="submit">Submit application</button>
+</form>
+<script>
+ // "react-select": opens on mousedown or typing, an option click shows it as the value
+ const input = document.getElementById("gender");
+ const control = input.closest(".select__control");
+ let live = false;
+ const open = () => {
+   if (!live || document.getElementById("menu")) return;
+   const menu = document.createElement("div"); menu.id = "menu"; menu.setAttribute("role", "listbox");
+   input.setAttribute("aria-controls", "menu"); input.setAttribute("aria-expanded", "true");
+   for (const name of ["Female", "Male", "Decline to self-identify"]) {
+     const o = document.createElement("div"); o.setAttribute("role", "option"); o.textContent = name;
+     o.addEventListener("click", () => { control.querySelector(".select__value").innerHTML = '<div class="select__single-value">' + name + "</div>"; menu.remove(); });
+     menu.append(o);
+   }
+   control.after(menu);
+ };
+ control.addEventListener("mousedown", open);
+ input.addEventListener("input", open);
+ // The page's code takes the form over a moment after it is drawn
+ setTimeout(() => { live = true; document.getElementById("first_name").__reactFiber = {}; }, 300);
+ document.getElementById("submit").addEventListener("click", () => { document.getElementById("application-form").remove(); document.body.insertAdjacentHTML("beforeend", "<h1>Thank you for applying.</h1>"); });
+ window.reported = [];
+ window.chrome = { runtime: { sendMessage: (m, cb) => { window.reported.push(m.type); setTimeout(() => cb?.(
+   m.type === "gh-data" ? { id: 5, company: "Relay", coverLetter: null, fields: [
+     { id: "first_name", type: "text", value: "J" }, { id: "email", type: "text", value: "j@x.com" },
+     { id: "gender", type: "combobox", value: "Male" },
+     { id: "question_7", type: "checkbox", label: "Salary", value: "$70,000 - $79,999" }] } :
+   m.type === "pg-resume" ? { base64: btoa("%PDF-1.4"), name: "resume.pdf" } : { ok: true }), 10); } } };
+</script>`;
+
+test("Greenhouse form inside a company page is filled from what the app prepared", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route("https://relaypro.example/**", r => r.fulfill({ contentType: "text/html",
+      body: `<h1>Careers</h1><iframe id="grnhse_iframe" src="https://job-boards.greenhouse.io/embed/job_app?for=relaypro&token=7968124" width="900" height="900"></iframe>` }));
+    await page.route("https://job-boards.greenhouse.io/**", r => r.fulfill({ contentType: "text/html", body: GH_FORM }));
+    await page.goto("https://relaypro.example/careers/?gh_jid=7968124");
+    const frame = page.frames().find(f => f.url().includes("greenhouse.io"));
+    await frame.waitForSelector("#first_name");
+    await frame.addScriptTag({ content: common });
+    await frame.addScriptTag({ content: greenhouseFill });
+    await frame.waitForFunction(() => /CS Basher filled/.test(document.body.innerText), null, { timeout: 20000 });
+
+    const state = await frame.evaluate(() => ({
+      first: document.getElementById("first_name").value,
+      email: document.getElementById("email").value,
+      resume: document.getElementById("resume").files[0]?.name,
+      gender: document.querySelector(".select__single-value")?.textContent,
+      salary: [...document.querySelectorAll('input[name="question_7[]"]')].filter(i => i.checked).map(i => i.labels[0].textContent),
+      dallasOutlined: document.getElementById("question_8").closest(".field-wrapper").style.outline.includes("solid"),
+      banner: document.body.innerText.match(/CS Basher filled[^\n]*/)[0],
+      // A description saying "Thank you for applying" is not a submission
+      reportedBeforeSubmit: window.reported.includes("gh-submitted")
+    }));
+    assert.deepEqual(state, {
+      first: "J", email: "j@x.com", resume: "resume.pdf", gender: "Male", salary: ["$70,000 - $79,999"],
+      dallasOutlined: true, banner: "CS Basher filled 5 fields for Relay. 1 required field(s) outlined in red need you, then click Submit application.",
+      reportedBeforeSubmit: false
+    });
+
+    // The user's Submit: Greenhouse thanks them, the app is told
+    await frame.click("#submit");
+    await frame.waitForFunction(() => window.reported.includes("gh-submitted"), null, { timeout: 5000 });
+  } finally {
+    await browser.close();
+  }
+});

@@ -175,7 +175,9 @@ async function applications() {
     coverLetter: r.has_letter === true,
     // Buttons this application offers right now
     actions: [
-      ...(platformOf(r.application_url) === "greenhouse" && ["ready_for_review", "manual_review", "approved"].includes(r.status) ? ["review"] : []),
+      // Greenhouse: fill it in the user's own browser (the extension;
+      // also on a company page that shows the form in a frame), or Review
+      ...(platformOf(r.application_url) === "greenhouse" && ["ready_for_review", "manual_review", "approved"].includes(r.status) ? ["fill", "review"] : []),
       ...(platformOf(r.application_url) === "greenhouse" && ["ready_for_review", "approved"].includes(r.status) ? ["submit"] : []),
       ...(r.status === "failed" && !r.clicked ? ["retry"] : []),
       ...(r.status === "failed" && r.clicked ? ["not-sent"] : []),

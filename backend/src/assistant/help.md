@@ -40,8 +40,11 @@ first. "Lowest match score I apply to" skips jobs below that score.
   mistake.
 - Changing an answer before it is sent (Applications, "Want to change an
   answer before it's sent?"): Answers shows every answer and its source.
-  Greenhouse: Review opens the filled form in a window; change anything,
-  then "Save only" (nothing sent) or "Save & submit". Lever, Workday and
+  Greenhouse: "Open & fill" opens the job in your own Chrome (also on the
+  company's own site) and the extension fills what the app prepared;
+  change anything and press Submit application there (the app records
+  it). Or Review opens the filled form in a separate window; change
+  anything, then "Save only" (nothing sent) or "Save & submit". Lever, Workday and
   company sites: change it in your browser before the site's Submit. If
   it is under "Sending soon" on Today, press Cancel first. Changes are
   remembered for the same question, except employer-specific, pay,
