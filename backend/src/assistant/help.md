@@ -3,8 +3,26 @@
 ## What the app is
 CS Basher finds internship and new-grad software jobs in the United
 States, fills in the applications, and sends the ones the user allows.
-It runs on the user's own Windows PC. The user's data stays on the PC;
-only form questions (and chat messages) go to the free AI services.
+It runs on the user's own Windows PC or Mac. The user's data stays on
+the computer; only form questions (and chat messages) go to the free AI
+services.
+
+## Sending: who presses Submit (answer with exactly this)
+- The app sends by itself: Greenhouse (switch "Greenhouse" on, it is on
+  in Autopilot) and Workday (only if the user turned on the "Workday"
+  switch; no mode turns it on). Never more than the daily limit per
+  platform, and each waits 10 minutes with Cancel on Today.
+- The user presses Submit: Lever, Ashby and company sites, always. Also
+  Workday and Greenhouse when their switch is off.
+- Test mode: the app sends nothing at all.
+- Use the user's settings in the app state (autoSendGreenhouse,
+  autoSendWorkday) to say what is on now.
+
+## Places I like most
+The morning routine saves room for the favourite places: "Save room for
+those places: 3 of 10" means 3 of the day's 10 jobs come from those
+places (when there are enough there); the other 7 are the best matches
+anywhere.
 
 ## Screens
 - **Today**: the next step (what needs the user first), today's numbers,
@@ -151,12 +169,11 @@ skills to learn or mention.
   to the phone. iPhone: add the app to the Home Screen first (iOS 16.4+).
 - Restart app (sidebar, under Account; also Settings → Bot): restarts the
   app; the page reloads by itself in about 15 seconds.
-- Live demo (Settings → Live demo): shows the app filling three real
-  job forms (Greenhouse, Lever, a company site) with a made-up person,
-  in a browser window. Nothing is submitted or saved.
-- Pause everything (sidebar; on a phone, top of Today): stops
-  preparing, the morning run, sending and the extension's filling until
-  Resume. Nothing is lost: waiting sends are held.
+- Pause everything (sidebar): stops preparing, the morning run, sending
+  and the extension's filling until Resume. Nothing is lost: waiting
+  sends are held. Use it when: the user got an offer or has enough
+  interviews; wants to check something before more goes out; a site
+  looks filled wrong; is away. The user's own buttons still work.
 - Sending soon (Today): what the app sends by itself waits 10 minutes
   with a countdown and Cancel (undo). Cancelled ones stay in
   Applications, where Send still works.
