@@ -35,7 +35,8 @@ the extension never hides what it is or gets past a human check.
 The AI never invents experience, education or personal facts, never
 guesses work authorization, and never accepts legal agreements unless the
 user opted in (then by fixed code, not AI). Uncertain questions are left
-for the user.
+for the user. On company sites, where the user reads every field, the AI drafts
+more (see "Company sites: more AI drafts, shown in yellow").
 
 **Why:** a wrong answer on an application is worse than an empty one.
 
@@ -193,11 +194,16 @@ just for its city. One score, with plain reasons, is easy to follow.
 ## Updates and problem reports stay simple
 
 Settings → Updates installs the newest version and keeps personal files.
-"Something not working?" only collects what the user writes and saves
-it as a file they can send; nothing is sent automatically.
+"Something not working?" only collects what the user writes. "Report on
+GitHub" opens a new issue already filled in with it, and the user presses
+Create; "Save as a file" downloads the same text. Nothing is sent
+automatically. The owner's copy asks GitHub for open issues every hour
+and shows new ones as a notification and on Today (number, title, link
+and date only).
 
 **Why:** friends aren't expected to use git, and a problem report should
-never carry personal data the user didn't type.
+never carry personal data the user didn't type. The owner shouldn't have
+to watch GitHub to learn about a problem.
 
 ## Simple to install
 
@@ -205,3 +211,58 @@ One double-click installer for Windows, one Terminal line for Mac; keys
 are entered and tested in the app.
 
 **Why:** any student looking for a job should be able to set it up in minutes, without installing developer tools by hand.
+
+## Company sites: more AI drafts, shown in yellow
+
+On company sites ("Fill this page") the AI drafts more than elsewhere:
+written answers, skill self-ratings based only on the resume, a real
+resume project, the closest "how did you hear" choice. Every field it
+drafted is outlined in yellow until the user changes it. Work permission,
+citizenship, sponsorship, legal terms and facts not in the profile or
+resume still stay for the user. Greenhouse and Lever keep the careful
+rules.
+
+**Why:** about a third of company-site fields were left empty. The user
+reviews every field there before pressing the site's Submit, so a
+grounded draft saves typing, and the yellow outline shows exactly what to
+read. Auto-sent applications must stay careful.
+
+## The extension fills Greenhouse too
+
+"Open & fill" opens a prepared Greenhouse job in the user's own Chrome
+(also when the company shows Greenhouse's form on its own site) and the
+extension fills what the app prepared; the user presses Submit. The app
+still prepares from Greenhouse's own copy of the form when the job page
+redirects to the company's site.
+
+**Why:** fixing a few fields is quickest in the real page, right away,
+and some companies (Relay) hide the form behind their own site.
+
+## One morning routine a day, with a minute to cancel
+
+A routine started by hand counts as today's run, and only one runs at a
+time. The scheduled run first shows a one-minute countdown on Today with
+Start now and Cancel today's run. While it runs, Today shows each step,
+how many applications are ready and about when all will be.
+
+**Why:** pressing the button early and then the schedule both ran, and
+queued a second batch. The user should see what the app is doing and be
+able to stop a run before it starts.
+
+## Sends run side by side
+
+Pressing Send on several Greenhouse applications sends up to three at
+once, each in its own window. Each takes only a security code from an
+email naming its company.
+
+**Why:** sending one by one was slow; matching codes by company keeps two
+sends from swapping codes.
+
+## "I submitted this" remembers the tab
+
+The extension remembers the job it opened or filled in each tab (until
+the tab closes), so "I submitted this" works after Submit moved the page
+to a thanks page or another address.
+
+**Why:** many sites change the page right after Submit, and the user
+could not record the application any more.

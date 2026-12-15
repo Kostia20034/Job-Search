@@ -25,8 +25,9 @@ backend/logs/
 .claude_*
 backend/.claude_*
 
-# Working notes, kept on this PC only
+# Working notes, kept on this PC only (AGENTS.md: the same notes for Codex)
 CLAUDE.md
+AGENTS.md
 TASKS.md
 
 # Written by the Update button: the installed version
