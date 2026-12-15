@@ -1,7 +1,7 @@
 import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, copyFile, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -9,6 +9,7 @@ import dotenv from "dotenv";
 import pg from "pg";
 
 import { pgDump } from "./services/dbBackup.js";
+import { sqlFiles } from "./database/sqlFiles.js";
 
 // One-time setup of a new copy, safe to run again (npm run setup in
 // backend/; --no-install skips the browser and UI build,
@@ -92,15 +93,13 @@ async function prepareDatabase(): Promise<pg.Client> {
   return client;
 }
 
-// 4. Tables: schema first, submissions before email_replies
+// 4. Tables, in the order sqlFiles gives
 async function createTables(client: pg.Client) {
-  const first = ["schema.sql", "submissions.sql"];
-  const rest = (await readdir("sql")).filter(f => f.endsWith(".sql") && !first.includes(f)).sort();
-
-  for (const file of [...first, ...rest]) {
+  const files = await sqlFiles();
+  for (const file of files) {
     await client.query(await readFile(path.join("sql", file), "utf8"));
   }
-  ok(`Tables ready (${first.length + rest.length} files)`);
+  ok(`Tables ready (${files.length} files)`);
 }
 
 // 5. profile.json from the example, only when missing
