@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for reporting! Please don't paste your profile, answers, keys or emails here.
-        In the app: More → Settings → "Something not working?": add your problems, press **Save report**, and attach the file below.
+        In the app: More → Settings → "Something not working?": add your problems and press **Report on GitHub**: this form opens filled in.
   - type: dropdown
     id: system
     attributes:
@@ -40,4 +40,4 @@ body:
     id: report
     attributes:
       label: Problem report
-      description: Drag the file from More → Settings → "Save report" here.
+      description: Filled in by the app ("Report on GitHub"), or drag the file from "Save as a file" here.

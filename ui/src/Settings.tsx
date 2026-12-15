@@ -220,11 +220,18 @@ export default function SettingsScreen() {
   );
 }
 
-// "Report a problem": the user writes down each problem; "Save report"
-// downloads just those (plus the app version and system) to attach to a
-// GitHub issue. Kept in this browser until saved.
+// "Report a problem": the user writes down each problem; "Report on
+// GitHub" opens a new issue already filled with them (plus the app
+// version and system); "Save report" downloads the same text. Kept in
+// this browser until sent or saved.
 type Problem = { where: string; what: string; link: string; at: string };
 const PLACES = ["Installing", "Today / job list", "Greenhouse", "Lever", "Workday", "Ashby", "A company's own site", "Gmail", "Phone", "Something else"];
+
+// This list's places → the issue form's options
+const ISSUE_PLACE: Record<string, string> = {
+  "Installing": "Installing", "Today / job list": "Today / job list", "Greenhouse": "Greenhouse", "Lever": "Lever",
+  "Workday": "Workday", "Ashby": "Ashby", "A company's own site": "A company's own site (Fill this page)", "Gmail": "Gmail", "Phone": "Phone"
+};
 
 function ReportProblem() {
   const [list, setList] = useState<Problem[]>(() => JSON.parse(localStorage.getItem("problems") ?? "[]"));
@@ -238,13 +245,33 @@ function ReportProblem() {
     keep([...list, { where, what: what.trim(), link: link.trim(), at: new Date().toLocaleString() }]);
     setWhat(""); setLink(""); setMessage("");
   };
-  const save = async () => {
+  const reportText = async () => {
     const version = await api<{ current: string | null }>("/update").then(r => r.current?.slice(0, 7) ?? "unknown").catch(() => "unknown");
-    const text = [
+    return [
       `CS Basher problem report (version ${version}, ${navigator.platform})`,
       "",
       ...list.map((p, i) => [`${i + 1}. ${p.where} (${p.at})`, `   ${p.what.replace(/\n/g, "\n   ")}`, p.link ? `   Job: ${p.link}` : ""].filter(Boolean).join("\n"))
     ].join("\n");
+  };
+  // A new GitHub issue with the form's fields filled in (the user
+  // still reads it and presses "Create" on GitHub)
+  const sendToGitHub = async () => {
+    const first = list[0]!;
+    const params = new URLSearchParams({
+      template: "problem.yml",
+      title: `${first.where}: ${first.what.split("\n")[0]!.slice(0, 70)}${list.length > 1 ? ` (+${list.length - 1} more)` : ""}`,
+      system: /Mac/i.test(navigator.platform) ? "Mac (Apple chip)" : "Windows 11",
+      where: ISSUE_PLACE[first.where] ?? "Other",
+      what: list.map(p => list.length > 1 ? `${p.where}: ${p.what}` : p.what).join("\n\n"),
+      link: list.find(p => p.link)?.link ?? "",
+      report: (await reportText()).slice(0, 4000)
+    });
+    window.open(`https://github.com/Kostia20034/Job-Search/issues/new?${params}`, "_blank", "noopener");
+    keep([]);
+    setMessage("GitHub opened with your report filled in. Check it and press Create.");
+  };
+  const save = async () => {
+    const text = await reportText();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
     a.download = `cs-basher-problems-${new Date().toISOString().slice(0, 10)}.txt`;
@@ -257,7 +284,7 @@ function ReportProblem() {
   return (
     <section className="card">
       <h2>Something not working?</h2>
-      <p className="muted">Write down each problem. Then save the report and attach it to a new issue on GitHub.</p>
+      <p className="muted">Write down each problem as it happens, then press Report on GitHub: it opens with everything filled in, you press Create. (A free GitHub account is needed.)</p>
       <div className="report-form">
         <select value={where} onChange={e => setWhere(e.target.value)}>{PLACES.map(p => <option key={p}>{p}</option>)}</select>
         <textarea rows={3} value={what} onChange={e => setWhat(e.target.value)} placeholder="What happened? What did you expect?" />
@@ -270,8 +297,8 @@ function ReportProblem() {
         </ol>
       )}
       <div className="row">
-        <button className="primary" onClick={save} disabled={!list.length}>📄 Save report ({list.length})</button>
-        <a href="https://github.com/Kostia20034/Job-Search/issues/new?template=problem.yml" target="_blank" rel="noopener">Open a new issue ↗</a>
+        <button className="primary" onClick={sendToGitHub} disabled={!list.length}>🐞 Report on GitHub ({list.length})</button>
+        <button onClick={save} disabled={!list.length}>📄 Save as a file</button>
       </div>
       {message && <p className="muted small">{message}</p>}
     </section>

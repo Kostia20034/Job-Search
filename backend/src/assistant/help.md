@@ -56,8 +56,10 @@ first. "Lowest match score I apply to" skips jobs below that score.
   places), sending by itself (Greenhouse, Workday, daily limit),
   Updates (Update now: newest version from GitHub; profile, answers,
   keys, resume and applications are kept), "Something not working?" (the
-  user writes down each problem; Save report downloads them as a text
-  file with the app version, to attach to a GitHub issue), and "What this
+  user writes down each problem; "Report on GitHub" opens a new GitHub
+  issue already filled in with them and the app version, the user
+  presses Create (a free GitHub account is needed); "Save as a file"
+  downloads the same text), and "What this
   app does and doesn't do" (what the AI sees, nothing sent without OK,
   sites may not allow automated applications).
 
