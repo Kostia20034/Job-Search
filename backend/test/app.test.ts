@@ -65,6 +65,44 @@ test("Update never overwrites personal files", async () => {
   assert.equal(await readFile(join(to, "backend/src/main.ts"), "utf8"), "NEW CODE");
 });
 
+// Today's "ready in about N min": running ones finish first, waiting
+// ones take the first free slot
+test("time until applications are ready", async () => {
+  const { remainingMs, progress, batchStarted, applicationStarted, applicationFinished, batchFinished, routineStep } = await import("../src/services/runProgress.js");
+  const min = 60_000;
+  assert.equal(remainingMs([], 3, 1, 2 * min), 6 * min);
+  assert.equal(remainingMs([30_000], 2, 1, 2 * min), 5.5 * min);
+  assert.equal(remainingMs([], 4, 2, 2 * min), 4 * min);
+  // Running longer than usual: still a few seconds, never negative
+  assert.equal(remainingMs([5 * min], 0, 1, 2 * min), 10_000);
+
+  assert.equal(progress(0, 1, false).running, false);
+  routineStep("jobs");
+  assert.equal(progress(0, 1, false).step, "jobs");
+  routineStep(null);
+  batchStarted();
+  applicationStarted(1, "Acme");
+  let p = progress(2, 1, false);
+  assert.equal(p.step, "preparing");
+  assert.deepEqual([p.preparing?.done, p.preparing?.left, p.preparing?.current], [0, 3, ["Acme"]]);
+  assert.ok(p.preparing?.readyAt);
+  assert.equal(progress(2, 1, true).preparing?.readyAt, null);
+  applicationFinished(1);
+  p = progress(0, 1, false);
+  assert.deepEqual([p.preparing?.done, p.preparing?.left, p.preparing?.readyAt], [1, 0, null]);
+  batchFinished();
+  assert.equal(progress(0, 1, false).running, false);
+});
+
+// The phone note when a batch is ready: counts only
+test("applications ready note", async () => {
+  const { readyText } = await import("../src/auto_apply/applicationWorker.js");
+  const s = (...statuses: string[]) => statuses.map(status => ({ status }));
+  assert.equal(readyText(s("ready_for_review", "ready_for_review", "manual_review")), "2 ready to send. 1 needs you.");
+  assert.equal(readyText(s("ready_for_review", "ready_for_review"), 2), "2 will be sent in 10 minutes (Cancel on Today).");
+  assert.equal(readyText(s("failed", "job_closed")), "1 didn't work (Try again in Applications). 1 closed or not for you.");
+});
+
 // A Greenhouse job page that redirects to the company's own site is
 // prepared from Greenhouse's embedded form (GitHub issue #1: Relay)
 test("Greenhouse embedded form address", async () => {

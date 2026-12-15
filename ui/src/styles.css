@@ -340,3 +340,12 @@ a.button.primary { background: var(--accent, #e4572e); border-color: transparent
 .xd-done { position: absolute; inset: 0; background: rgba(255,255,255,.96); display: grid; place-content: center; text-align: center; padding: 24px; gap: 6px; max-width: none; }
 .xd-done p { max-width: 520px; margin: 0 auto 8px; color: #222; }
 .xd-done h3 { color: #111; margin: 0 0 6px; }
+
+/* Today: what the bot is doing now and when it will be ready */
+.run-progress { border-left: 3px solid var(--accent); background: var(--soft); padding: 12px 16px; border-radius: 0 10px 10px 0; }
+.run-progress h2 { display: flex; align-items: center; gap: 8px; }
+.run-progress p { margin: 6px 0 0; }
+.run-progress .bar { height: 8px; border-radius: 4px; background: var(--bar); overflow: hidden; margin-top: 10px; }
+.run-progress .bar > div { height: 100%; background: var(--accent); transition: width .6s ease; }
+.spinner { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; display: inline-block; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -10,7 +10,7 @@ export const isPhoneView = () => !IS_DEMO &&
   (!["127.0.0.1", "localhost"].includes(location.hostname) || new URLSearchParams(location.search).has("phone"));
 
 type Note = { id: number; kind: string; title: string; body: string; createdAt: string };
-const ICON: Record<string, string> = { morning: "☀️", reply: "📬", sent: "📤", code: "🔑" };
+const ICON: Record<string, string> = { morning: "☀️", ready: "✅", reply: "📬", sent: "📤", code: "🔑" };
 
 const keyBytes = (base64: string) => {
   const raw = atob((base64 + "=".repeat((4 - base64.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
@@ -63,7 +63,7 @@ function PushSwitch() {
   return (
     <section className="card phone-push">
       {state === "on" && <div className="row"><span>🔔 Notifications are on for this phone</span><button className="ghost" onClick={turnOff}>Turn off</button></div>}
-      {state === "off" && <><p>Get a notification when a company replies, the morning summary is ready, or the app sent something.</p><button className="primary" disabled={busy} onClick={turnOn}>🔔 Turn on notifications</button></>}
+      {state === "off" && <><p>Get a notification when a company replies, the morning summary is ready, your applications are prepared, or the app sent something.</p><button className="primary" disabled={busy} onClick={turnOn}>🔔 Turn on notifications</button></>}
       {state === "install" && <p>To get notifications on an iPhone, add this app to your Home Screen first: tap <b>Share</b> → <b>Add to Home Screen</b>, then open it from there (iOS 16.4 or newer).</p>}
       {state === "blocked" && <p>Notifications are blocked for this site. Allow them in your phone's settings for this app, then come back.</p>}
       {state === "unsupported" && <p className="muted">This browser can't show notifications from the app. On Android use Chrome; on iPhone add the app to the Home Screen.</p>}

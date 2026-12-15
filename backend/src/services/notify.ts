@@ -9,7 +9,7 @@ import { isDemoAccount } from "../config/account.js";
 // pushed to every phone that turned notifications on. Texts are short
 // and plain: company, job title, counts; never answers, codes or emails.
 
-export type NotificationKind = "morning" | "reply" | "sent" | "code";
+export type NotificationKind = "morning" | "ready" | "reply" | "sent" | "code";
 
 const SQL_FILE = fileURLToPath(new URL("../../sql/notifications.sql", import.meta.url));
 

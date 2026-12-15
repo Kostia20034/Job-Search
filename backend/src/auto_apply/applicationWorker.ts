@@ -3,6 +3,8 @@ import { claimNextApplication, updateApplicationStatus } from "../database/appli
 import { pool } from "../database/connection.js";
 import { runApplication } from "./runApplication.js";
 import { autoSubmitReady } from "../services/applicationActions.js";
+import { notify } from "../services/notify.js";
+import { applicationFinished, applicationStarted, batchFinished, batchStarted } from "../services/runProgress.js";
 
 let running = false;
 let requested = false;
@@ -53,9 +55,12 @@ export async function runWorker() {
   running = true;
   const limit = maxParallel();
   const results = new Map<string, Result>();
+  let autoSending = 0;
+  batchStarted();
   async function processOne(app: { id: number; company_name: string; application_url: string }) {
     const url = app.application_url;
     console.log(`Preparing #${app.id} ${app.company_name}`);
+    applicationStarted(Number(app.id), app.company_name);
     try {
       await runApplication(url, "--batch");
       // A clean exit must actually save a terminal processing status.
@@ -63,6 +68,8 @@ export async function runWorker() {
       if (!saved.rows[0] || saved.rows[0].status === "processing") throw new Error("Application exited without saving its result");
     } catch (error) {
       await updateApplicationStatus(url, "failed", String(error).slice(0, 8000));
+    } finally {
+      applicationFinished(Number(app.id));
     }
     const result = await pool.query("SELECT status, form_data FROM applications WHERE application_url = $1", [url]);
     const row = result.rows[0];
@@ -85,8 +92,30 @@ export async function runWorker() {
         let auto: number[] = [];
         try { auto = await autoSubmitReady(ids); }
         catch (error) { console.log("Auto-submit failed to start:", error instanceof Error ? error.message : error); }
+        autoSending += auto.length;
         if (auto.length) console.log(`${auto.length} Greenhouse application(s) will be sent in 10 minutes (Cancel on Today).`);
       }
     } while (requested);
-  } finally { running = false; }
+  } finally {
+    running = false;
+    batchFinished();
+  }
+  // One notification when the whole batch is ready (never one per job)
+  if (results.size) await notify("ready", "Your applications are ready", readyText([...results.values()], autoSending));
+}
+
+// "3 ready to send, 1 needs you." Counts only, never answers
+export function readyText(results: { status: string }[], autoSending = 0): string {
+  const count = (...statuses: string[]) => results.filter(r => statuses.includes(r.status)).length;
+  const ready = count("ready_for_review", "approved", "submitted");
+  const needYou = count("manual_review");
+  const failed = count("failed");
+  const closed = count("job_closed");
+  return [
+    autoSending ? `${autoSending} will be sent in 10 minutes (Cancel on Today).` : "",
+    ready > autoSending ? `${ready - autoSending} ready to send.` : "",
+    needYou ? `${needYou} need${needYou === 1 ? "s" : ""} you.` : "",
+    failed ? `${failed} didn't work (Try again in Applications).` : "",
+    closed ? `${closed} closed or not for you.` : ""
+  ].filter(Boolean).join(" ") || "Nothing new to do.";
 }

@@ -26,6 +26,8 @@ import { setManualReply, MANUAL_OUTCOMES, type ManualOutcome } from "../database
 import { getProfile, updateProfile, replaceResume, getAnswers, forgetAnswer } from "./profileApi.js";
 import { loadJobFilters, saveJobFilters } from "../filters/jobFilters.js";
 import { ELIGIBLE_JOB_SQL } from "../filters/eligibility.js";
+import { progress } from "../services/runProgress.js";
+import { maxParallel } from "../auto_apply/applicationWorker.js";
 import { listNotifications, pushPublicKey, addPushSubscription, removePushSubscription } from "../services/notify.js";
 
 // API for the web UI (ui/, served from this same local server). Every
@@ -256,6 +258,12 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   const coded = url.pathname.match(/^\/api\/ui\/codes\/(\d+)$/);
 
   if (route === "GET /today") json(res, 200, await today());
+  // What the bot is doing now and about when it will be ready (Today
+  // asks every few seconds while something runs)
+  else if (route === "GET /progress") {
+    const waiting = (await pool.query(`SELECT count(*)::int AS n FROM applications WHERE status = 'queued'`)).rows[0].n;
+    json(res, 200, progress(waiting, maxParallel(), await isPaused()));
+  }
   else if (route === "GET /account") json(res, 200, { account: currentAccount() });
   else if (route === "POST /account") json(res, 200, await switchAccount((await body(req)).to === "demo" ? "demo" : "me"));
   else if (route === "GET /gmail") json(res, 200, await gmailStatus());

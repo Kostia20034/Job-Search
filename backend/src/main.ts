@@ -17,6 +17,7 @@ import { enqueueJobs, recoverInterrupted } from "./database/applicationRepositor
 import { runWorker } from "./auto_apply/applicationWorker.js";
 import { ensureJobFilters } from "./filters/jobFilters.js";
 import { ensureNotifications, notify } from "./services/notify.js";
+import { routineStep } from "./services/runProgress.js";
 
 // The app's background process: the local server (web UI and Chrome
 // extension), the morning routine, the send queue and daily backups.
@@ -28,9 +29,21 @@ const dailySettings = async () => (await loadProfile()).applicationInfo.dailyRun
 // ones), check Gmail for replies, and leave one short summary (Today in
 // the app, and the phone)
 async function dailyRun() {
+  try {
+    await routineSteps();
+  } finally {
+    routineStep(null);
+  }
+  // Prepares what was queued; Today shows how many are left and when
+  // they will be ready, and the phone gets one note when they are
+  void runWorker().catch(console.error);
+}
+
+async function routineSteps() {
   // A failed sync still applies to jobs already in the database
   const syncStart = new Date();
   let jobsFound: number | null = null;
+  routineStep("jobs");
   try {
     await syncJobs();
     jobsFound = await countJobsSeenSince(syncStart);
@@ -40,8 +53,10 @@ async function dailyRun() {
 
   // Descriptions of the jobs about to be shown or applied to (match
   // scores, cover letters); never stops the run
+  routineStep("descriptions");
   await fetchCandidateDescriptions().catch(error => console.error("Job descriptions failed:", error));
 
+  routineStep("picking");
   const daily = await dailySettings();
   // Manual mode: the user picks on Today; nothing is queued here
   const youPick = daily.pick === "you";
@@ -53,6 +68,7 @@ async function dailyRun() {
   // Company replies (Gmail, when connected)
   let replyList: { company: string; outcome: string }[] | null = null;
   if (gmailConnected()) {
+    routineStep("replies");
     try {
       const { changed } = await checkReplies();
       replyList = changed.map(c => ({ company: c.company, outcome: c.outcome }));
@@ -83,8 +99,6 @@ async function dailyRun() {
       extensionJobs ? `${extensionJobs} job(s) wait for you on the PC (Workday and company sites).` : "",
       replyList?.length ? `${replyList.length} new company repl${replyList.length === 1 ? "y" : "ies"}.` : ""
     ].filter(Boolean).join(" "));
-
-  void runWorker().catch(console.error);
 }
 
 async function main() {

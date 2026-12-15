@@ -85,6 +85,12 @@ yesterday is included even beyond the number, up to 30), prepares
 Greenhouse and Lever applications, and lists Workday and company-site
 jobs on Today. "Run morning routine now" starts it at any time. The PC
 must be on (the app starts by itself when Windows starts).
+While it runs, Today shows what it is doing (finding jobs, reading
+descriptions, picking, checking email, filling applications), how many
+applications are ready, which company is being filled, and about when
+all will be ready (an estimate from how long the last ones took). When
+the batch is done the phone gets one note ("Your applications are
+ready": how many are ready, will be sent, need you or didn't work).
 
 ## Match score
 Plain rules, no AI: kind of role (backend highest), entry level, the
@@ -164,7 +170,7 @@ skills to learn or mention.
   picked in the morning. Nothing is deleted; changes apply at once.
 - Phone: opened through phone access, the app shows only Notifications
   and Stats (applying needs the PC); the full app opens only on the PC. "Turn on notifications" sends the
-  morning summary, company replies, what the app sent, and code requests
+  morning summary, "applications are ready", company replies, what the app sent, and code requests
   to the phone. iPhone: add the app to the Home Screen first (iOS 16.4+).
 - Restart app (sidebar, under Account; also Settings → Bot): restarts the
   app; the page reloads by itself in about 15 seconds.
