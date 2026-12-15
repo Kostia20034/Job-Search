@@ -11,6 +11,22 @@
   <img src="docs/extension.png" width="49%" alt="The Chrome extension fills a company's form and outlines the one required field it left for you">
 </p>
 
+## Tech highlights
+
+| | |
+|---|---|
+| **Backend** | TypeScript on Node.js, about 13.5k lines in 96 modules: job sync, ranking, a shared answer pipeline, send queue, scheduler, local HTTP API |
+| **Database** | PostgreSQL: JSONB for each application's questions, answers, sources and checks; a trigger keeps a permanent history of what was sent; `FOR UPDATE SKIP LOCKED` so parallel workers never take the same job |
+| **Browser automation** | Playwright, one child process and one browser per application; one adapter per platform (Greenhouse, Lever) behind the same fill, verify and submit steps |
+| **Chrome extension** | Manifest V3, plain JavaScript: fills Workday, Lever, Ashby and any company career site in the user's own browser, and learns the answers the user types |
+| **AI** | Groq and Gemini free models tried in order with fallback; questions batched into one prompt, every answer checked against the real options and the user's facts; rate limits shared across processes with Postgres advisory locks |
+| **Web UI** | React and Vite, light and dark themes, swipe cards; the same build runs the [online demo](https://kostia20034.github.io/demo/) with sample data |
+| **Integrations** | Gmail API (OAuth, read-only) for codes and company replies; Web Push to the phone over the user's own Tailscale network |
+| **Security** | Server listens on 127.0.0.1 only behind a token; site passwords encrypted with AES-256-GCM; job pages treated as untrusted input |
+| **Tests** | Node's test runner: answer rules and eligibility, plus the extension's form filler run in real Chromium on test pages |
+
+How it fits together: [ARCHITECTURE.md](ARCHITECTURE.md) · Why it's built this way: [DECISIONS.md](DECISIONS.md)
+
 ---
 
 ## Install in 3 steps
@@ -103,3 +119,5 @@ Optional, any time later in **More → Settings**:
 Your data stays on your computer. [Privacy policy](https://kostia20034.github.io/privacy.html) · Full guide: [SETUP.md](SETUP.md) · How it works: [ARCHITECTURE.md](ARCHITECTURE.md) · Why it works this way: [DECISIONS.md](DECISIONS.md)
 
 **Needs:** Windows 10/11 or a Mac (macOS 12+), and Google Chrome. Doesn't run on phones, but your phone can get its notifications and stats while your computer is on (Settings → Use it on your phone).
+
+License: [MIT](LICENSE)
