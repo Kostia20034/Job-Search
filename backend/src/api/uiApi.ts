@@ -89,7 +89,7 @@ async function today() {
     pool.query(`
       SELECT * FROM (
         SELECT DISTINCT ON (COALESCE(s.id::text, lower(COALESCE(r.company_hint, r.sender_domain))), r.outcome)
-               COALESCE(s.company_name, r.company_hint, r.sender_domain) AS company, s.title, r.outcome, r.received_at
+               COALESCE(s.company_name, r.company_hint, r.sender_domain) AS company, s.title, r.outcome, r.received_at, r.deadline
         FROM email_replies r LEFT JOIN submissions s ON s.id = r.submission_id
         WHERE r.outcome IN ('rejected', 'next_step', 'interview', 'assessment', 'offer')
         ORDER BY COALESCE(s.id::text, lower(COALESCE(r.company_hint, r.sender_domain))), r.outcome, r.received_at DESC

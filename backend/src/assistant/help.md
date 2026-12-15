@@ -211,4 +211,7 @@ skills to learn or mention.
   (hours a week while in school, "I can start full-time after
   graduating"). Empty or off: the question stays for the user.
 - A company replied: replies are read from Gmail (only if Gmail was set
-  up by the owner) and shown on Today.
+  up by the owner) and shown on Today. For a test (HackerRank, CodeSignal,
+  take-home), the deadline is read from the email when it says one
+  ("within 7 days", "by March 5") and shown next to it (red when under
+  two days); the morning note lists tests due in the next 2 days.

@@ -18,6 +18,7 @@ import { runWorker } from "./auto_apply/applicationWorker.js";
 import { ensureJobFilters } from "./filters/jobFilters.js";
 import { ensureNotifications, notify } from "./services/notify.js";
 import { routineStep } from "./services/runProgress.js";
+import { pool } from "./database/connection.js";
 
 // The app's background process: the local server (web UI and Chrome
 // extension), the morning routine, the send queue and daily backups.
@@ -79,6 +80,13 @@ async function routineSteps() {
 
   const { newJobs: extensionJobs } = await todayCounts();
 
+  // Tests whose deadline (from the company's email) is in the next 2 days
+  const testsDue: string[] = (await pool.query(`
+    SELECT DISTINCT COALESCE(s.company_name, r.company_hint, r.sender_domain) AS company
+    FROM email_replies r LEFT JOIN submissions s ON s.id = r.submission_id
+    WHERE r.outcome = 'assessment' AND r.deadline BETWEEN NOW() AND NOW() + INTERVAL '2 days'
+  `).catch(() => ({ rows: [] }))).rows.map(r => r.company);
+
   // Shown on the web UI's Today screen
   await saveDailySummary({
     at: new Date().toISOString(),
@@ -97,7 +105,8 @@ async function routineSteps() {
       jobsFound === null ? "I couldn't check for new jobs." : `${jobsFound} new job postings.`,
       rows.length ? `Applying to ${rows.length} job(s) for you.` : youPick ? "Pick today's jobs on your PC." : "",
       extensionJobs ? `${extensionJobs} job(s) wait for you on the PC (Workday and company sites).` : "",
-      replyList?.length ? `${replyList.length} new company repl${replyList.length === 1 ? "y" : "ies"}.` : ""
+      replyList?.length ? `${replyList.length} new company repl${replyList.length === 1 ? "y" : "ies"}.` : "",
+      testsDue.length ? `Test due soon: ${testsDue.join(", ")}.` : ""
     ].filter(Boolean).join(" "));
 }
 

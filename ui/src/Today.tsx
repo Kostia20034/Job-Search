@@ -5,7 +5,7 @@ import { api, openJob, hasExtension, fillLever, MODES, type Job, type JobDetails
 type TodayData = {
   summary: null | { at: string; jobsFound: number | null; applying: number; newApplying: number; greenhouse: number; lever: number; extensionJobs: number };
   counts: { preparing: number; ready: number; need_you: number; submitted_today: number; submitted: number };
-  replies: { company: string; title: string | null; outcome: string; received_at: string }[];
+  replies: { company: string; title: string | null; outcome: string; received_at: string; deadline?: string | null }[];
   jobs: Job[];
   later: Job[];
   mode: Mode | "custom";
@@ -119,6 +119,16 @@ function RunProgress({ kick, onDone, paused }: { kick: number; onDone: () => voi
     </section>
   );
 }
+
+// A test's deadline: "due Fri, Mar 5 (in 3 days)", "past due"
+const dueText = (deadline: string | null | undefined) => {
+  if (!deadline) return "";
+  const d = new Date(deadline);
+  const days = Math.ceil((d.getTime() - Date.now()) / 86_400_000);
+  if (days < 0) return `was due ${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  const when = days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+  return `due ${d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} (${when})`;
+};
 
 const day = (d: string | null | undefined) => d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
 
@@ -378,7 +388,7 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
 
       {interview && (
         <section className="notice">
-          <b>{interview.company}</b> {REPLY[interview.outcome]}. Check your email.
+          <b>{interview.company}</b> {REPLY[interview.outcome]}{interview.outcome === "assessment" && interview.deadline ? `, ${dueText(interview.deadline)}` : ""}. Check your email.
         </section>
       )}
 
@@ -509,6 +519,7 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
                   <span className={`dot ${r.outcome === "rejected" ? "red" : "green"}`} />
                   <b>{r.company}</b> {REPLY[r.outcome] ?? r.outcome}
                   {r.title && <span className="muted small">· {r.title}</span>}
+                  {r.outcome === "assessment" && r.deadline && <span className={`small due${new Date(r.deadline).getTime() - Date.now() < 2 * 86_400_000 ? " soon" : ""}`}>· {dueText(r.deadline)}</span>}
                   <span className="muted small date">{new Date(r.received_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
                 </li>
               ))}

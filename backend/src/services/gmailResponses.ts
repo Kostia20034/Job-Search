@@ -4,14 +4,14 @@ import { notify } from "./notify.js";
 
 // Admin-only, read-only: finds company replies to submitted
 // applications in the admin's Gmail and classifies them. Only the
-// label and date are kept; email content, subjects and links are
-// never stored or logged.
+// label and date are kept (and for a test, its deadline); email
+// content, subjects and links are never stored or logged.
 
 export type Outcome = "confirmation" | "next_step" | "assessment" | "interview" | "rejected" | "offer" | "unknown";
 
 // Bump when RULES or the search change: the next check reads every
 // email again (from the first submission) and corrects stored labels
-const RULES_VERSION = 2;
+const RULES_VERSION = 3;
 
 export type Reply = {
   messageId: string;
@@ -26,6 +26,8 @@ export type Reply = {
   // was not seen) that this email is about
   pendingApplicationId: number | null;
   outcome: Outcome;
+  // Tests only: the last day to take it, when the email says
+  deadline: Date | null;
 };
 
 type Submission = { id: number; company_name: string; title: string; submitted_at: Date; via: string | null };
@@ -70,6 +72,58 @@ const normalize = (name: string) => name
   .replace(/\b(?:inc|llc|ltd|corp|corporation|co|company|technologies|technology|labs|group|holdings)\b\.?/g, " ")
   .replace(/[^a-z0-9]+/g, " ")
   .trim();
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10, fourteen: 14 };
+// Words that put a date or a time span next to the test's end
+const DUE = String.raw`\b(?:due|deadline|expires?|expiration|by|before|no later than|until|within|in the next|complete (?:it |this |the \w+ )?(?:in|within))`;
+
+// A test's deadline from its email, by fixed phrases: "within 7 days",
+// "expires in 72 hours", "complete by March 5", "deadline: 3/5/2027",
+// "before Friday, Mar 5, 2027". The end of that day, local time; null
+// when none is found or it is not 0-60 days after the email.
+export function assessmentDeadline(text: string, receivedAt: Date): Date | null {
+  const t = text.replace(/\s+/g, " ").slice(0, 8000);
+  const inRange = (d: Date) => d.getTime() >= receivedAt.getTime() - 86_400_000 && d.getTime() <= receivedAt.getTime() + 60 * 86_400_000;
+  const endOfDay = (d: Date) => { d.setHours(23, 59, 0, 0); return d; };
+
+  // "within 7 days", "expires in 72 hours", "in the next two weeks"
+  const count = `(\\d{1,3}|${Object.keys(NUMBER_WORDS).join("|")})\\s*(?:\\(\\d+\\)\\s*)?(business days?|days?|hours?|weeks?)`;
+  const span = new RegExp(String.raw`\byou (?:will )?have ${count} to\b`, "i").exec(t) ?? new RegExp(String.raw`${DUE}\s*(?:of receiving this|of this email)?\s*(?:in\s+)?${count}`, "i").exec(t);
+  if (span) {
+    const n = Number(span[1]) || NUMBER_WORDS[span[1]!.toLowerCase()]!;
+    const unit = span[2]!.toLowerCase();
+    const days = unit.startsWith("hour") ? n / 24 : unit.startsWith("week") ? n * 7 : unit.startsWith("business") ? Math.ceil(n * 7 / 5) : n;
+    const d = new Date(receivedAt.getTime() + days * 86_400_000);
+    if (inRange(d)) return unit.startsWith("hour") ? d : endOfDay(d);
+  }
+
+  const month = String.raw`(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?`;
+  const weekday = String.raw`(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?`;
+  const year = String.raw`(?:,?\s+(20\d\d))?`;
+  const lead = String.raw`${DUE}:?\s*(?:on\s+|the\s+)?(?:11:59\s*[ap]m\s*(?:[a-z]{2,4}\s*)?(?:on\s+)?)?${weekday}`;
+  const found: { m: number; d: number; y: number | null }[] = [];
+  // "March 5", "Mar. 5th, 2027"
+  let m = new RegExp(String.raw`${lead}${month}\s+(\d{1,2})(?:st|nd|rd|th)?${year}`, "i").exec(t);
+  if (m) found.push({ m: MONTHS.indexOf(m[1]!.slice(0, 3).toLowerCase()), d: Number(m[2]), y: m[3] ? Number(m[3]) : null });
+  // "5 March 2027"
+  m = new RegExp(String.raw`${lead}(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?${month}${year}`, "i").exec(t);
+  if (m) found.push({ m: MONTHS.indexOf(m[2]!.slice(0, 3).toLowerCase()), d: Number(m[1]), y: m[3] ? Number(m[3]) : null });
+  // "3/5/2027", "3/5" (U.S. month first), "2027-03-05"
+  m = new RegExp(String.raw`${lead}(\d{1,2})/(\d{1,2})(?:/(20\d\d|\d\d))?\b`, "i").exec(t);
+  if (m) found.push({ m: Number(m[1]) - 1, d: Number(m[2]), y: m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : null });
+  m = new RegExp(String.raw`${lead}(20\d\d)-(\d{2})-(\d{2})`, "i").exec(t);
+  if (m) found.push({ m: Number(m[2]) - 1, d: Number(m[3]), y: Number(m[1]) });
+
+  for (const f of found) {
+    if (f.m < 0 || f.m > 11 || f.d < 1 || f.d > 31) continue;
+    let d = endOfDay(new Date(f.y ?? receivedAt.getFullYear(), f.m, f.d));
+    // No year: a date before the email is next year's
+    if (f.y === null && d.getTime() < receivedAt.getTime() - 86_400_000) d = endOfDay(new Date(receivedAt.getFullYear() + 1, f.m, f.d));
+    if (d.getDate() === f.d && inRange(d)) return d;
+  }
+  return null;
+}
 
 function header(part: Part, name: string): string {
   return part.headers?.find(h => h.name.toLowerCase() === name)?.value ?? "";
@@ -176,6 +230,7 @@ export async function findReplies(since?: Date, limit = 400, skip = new Set<stri
     // Only when nothing sent to this company matches
     const pendingApp = submission ? null : matchSubmission(pending, email);
 
+    const outcome = classify(`${subject} ${text.slice(0, 5000)}`);
     replies.push({
       messageId: id,
       receivedAt,
@@ -190,7 +245,8 @@ export async function findReplies(since?: Date, limit = 400, skip = new Set<stri
         submittedAt: submission.submitted_at
       },
       pendingApplicationId: pendingApp ? Number(pendingApp.id) : null,
-      outcome: classify(`${subject} ${text.slice(0, 5000)}`)
+      outcome,
+      deadline: outcome === "assessment" ? assessmentDeadline(`${subject} ${text}`, receivedAt) : null
     });
   }
 
@@ -207,7 +263,7 @@ export type CheckResult = {
   // Replies that changed a submission's outcome, and rejections,
   // interviews, assessments and offers for jobs not in the history
   // (inHistory false: applied outside the app)
-  changed: { company: string; title: string; outcome: Outcome; receivedAt: Date; inHistory: boolean; markedSent?: boolean }[];
+  changed: { company: string; title: string; outcome: Outcome; receivedAt: Date; inHistory: boolean; markedSent?: boolean; deadline?: Date | null }[];
 };
 
 // Records an extension application as sent because the company's
@@ -234,6 +290,8 @@ async function markSentFromEmail(applicationId: number, receivedAt: Date): Promi
 // Reads emails not checked before, saves one row per email in
 // email_replies and updates submissions.outcome
 export async function checkReplies(): Promise<CheckResult> {
+  // Added after the table: an install updated without setup gets it here
+  await pool.query(`ALTER TABLE email_replies ADD COLUMN IF NOT EXISTS deadline TIMESTAMPTZ`);
   const last = (await pool.query(
     `SELECT max(received_at) AS last FROM email_replies`
   )).rows[0]?.last as Date | null;
@@ -268,14 +326,15 @@ export async function checkReplies(): Promise<CheckResult> {
     const known = stored.get(reply.messageId) === reply.outcome;
 
     await pool.query(`
-      INSERT INTO email_replies (message_id, submission_id, outcome, sender_domain, company_hint, received_at)
-      VALUES ($1, $2, $3, $4, $5, $6)
+      INSERT INTO email_replies (message_id, submission_id, outcome, sender_domain, company_hint, received_at, deadline)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
       ON CONFLICT (message_id) DO UPDATE SET
         outcome = EXCLUDED.outcome,
+        deadline = EXCLUDED.deadline,
         submission_id = COALESCE(EXCLUDED.submission_id, email_replies.submission_id),
         company_hint = EXCLUDED.company_hint
     `, [reply.messageId, reply.submission?.id ?? null, reply.outcome, reply.senderDomain.slice(0, 200),
-      reply.submission ? null : reply.senderCompany || null, reply.receivedAt]);
+      reply.submission ? null : reply.senderCompany || null, reply.receivedAt, reply.deadline]);
 
     if (!(reply.outcome in RANK)) continue;
 
@@ -286,7 +345,8 @@ export async function checkReplies(): Promise<CheckResult> {
         title: "not in your history (applied outside the app?)",
         outcome: reply.outcome,
         receivedAt: reply.receivedAt,
-        inHistory: false
+        inHistory: false,
+        deadline: reply.deadline
       });
       continue;
     }
@@ -306,7 +366,8 @@ export async function checkReplies(): Promise<CheckResult> {
         title: reply.submission.title,
         outcome: reply.outcome,
         receivedAt: reply.receivedAt,
-        inHistory: true
+        inHistory: true,
+        deadline: reply.deadline
       });
     }
   }
@@ -326,7 +387,10 @@ export async function checkReplies(): Promise<CheckResult> {
   };
   const fresh = changed.filter(c => Date.now() - c.receivedAt.getTime() < 3 * 86_400_000);
   if (fresh.length > 4) await notify("reply", `${fresh.length} company replies`, "Open the app to see them.");
-  else for (const c of fresh) await notify("reply", `${c.company} ${WORD[c.outcome] ?? "replied"}`, c.inHistory ? c.title : "");
+  else for (const c of fresh) {
+    const due = c.deadline ? `Due ${c.deadline.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}.` : "";
+    await notify("reply", `${c.company} ${WORD[c.outcome] ?? "replied"}`, [c.inHistory ? c.title : "", due].filter(Boolean).join(" · "));
+  }
 
   return { checked: replies.length, changed };
 }

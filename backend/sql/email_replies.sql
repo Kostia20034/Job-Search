@@ -19,3 +19,7 @@ ON email_replies (received_at DESC);
 -- Company named in the sender, only for replies not matched to a
 -- submission (jobs applied to outside the app)
 ALTER TABLE email_replies ADD COLUMN IF NOT EXISTS company_hint TEXT;
+
+-- Tests only: the last day to take it, when the email says ("within 7
+-- days", "by March 5"). Only the date is kept, never the email
+ALTER TABLE email_replies ADD COLUMN IF NOT EXISTS deadline TIMESTAMPTZ;

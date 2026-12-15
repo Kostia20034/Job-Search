@@ -350,6 +350,10 @@ a.button.primary { background: var(--accent, #e4572e); border-color: transparent
 .spinner { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; display: inline-block; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* A test's deadline in Replies; red when under two days */
+.due { color: var(--muted); }
+.due.soon { color: var(--red); font-weight: 600; }
+
 /* Applications: how to change an answer */
 .tip { border-left: 3px solid var(--blue); background: var(--soft); padding: 10px 16px; border-radius: 0 10px 10px 0; margin: 10px 0; }
 .tip summary { cursor: pointer; font-weight: 600; }

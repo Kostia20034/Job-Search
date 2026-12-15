@@ -58,3 +58,22 @@ test("Gmail is never on in the Demo account", () => {
     }
   }
 });
+
+// A test's deadline from its email, by fixed phrases (only the date is kept)
+test("assessment deadlines", async () => {
+  const { assessmentDeadline } = await import("../src/services/gmailResponses.js");
+  const got = new Date(2026, 11, 10, 9, 0); // Thu Dec 10, 2026
+  const day = (text: string) => { const d = assessmentDeadline(text, got); return d && `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  assert.equal(day("Please complete the HackerRank assessment within 7 days."), "2026-12-17");
+  assert.equal(day("The link expires in 72 hours."), "2026-12-13");
+  assert.equal(day("You have five days to complete the challenge."), "2026-12-15");
+  assert.equal(day("Please complete it by Monday, December 14."), "2026-12-14");
+  assert.equal(day("Deadline: 12/20/2026"), "2026-12-20");
+  assert.equal(day("Submit before 5 January 2027 at noon."), "2027-1-5");
+  // No year and earlier in the year: next year
+  assert.equal(day("Complete by Jan 4."), "2027-1-4");
+  // Not a deadline, or too far off
+  assert.equal(day("We received your application on December 1."), null);
+  assert.equal(day("Thanks! Take the test when you're ready."), null);
+  assert.equal(day("Complete by June 30, 2027."), null);
+});
