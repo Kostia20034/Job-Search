@@ -98,13 +98,6 @@ The extension follows the window you opened last: open your own window
 again before filling your real applications. After updating, reload the
 extension once in chrome://extensions.
 
-### Showing the app to someone (live demo)
-
-Settings → **Live demo**: a browser window opens and fills three real
-job forms (Greenhouse, Lever and a company site) with a made-up person,
-"Alex Rivera". Nothing is ever submitted and nothing is saved. Close
-the window when you're done.
-
 ## Updating
 
 Get the new version of the folder (or `git pull`), then double-click

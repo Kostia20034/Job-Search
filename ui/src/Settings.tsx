@@ -53,6 +53,7 @@ function BotControls() {
         <button onClick={() => press("/run/restart", "Restart the bot? It's back in about 15 seconds.")}>🔄 Restart bot</button>
       </div>
       {message && <div className="message">{message}</div>}
+      <p className="muted small"><b>⏸ Pause everything</b> (left side) stops me from preparing, sending and filling until you press Resume. Use it when you got an offer or have enough interviews, when you want to check something before more goes out, when a site looks filled wrong, or when you're away. Your own buttons still work.</p>
     </section>
   );
 }
@@ -121,65 +122,6 @@ function PhoneAccess() {
   );
 }
 
-type DemoJob = {
-  platform: "greenhouse" | "lever" | "site"; company: string; title: string; url: string;
-  state: "waiting" | "opening" | "filling" | "done" | "failed"; filled: number; total: number;
-  answers: { label: string; value: string; source: string }[]; note: string;
-};
-type DemoState = { running: boolean; stage: string; error?: string; jobs: DemoJob[]; startedAt: string | null };
-const DEMO_PLATFORM = { greenhouse: "Greenhouse", lever: "Lever", site: "Company site (Ashby)" };
-const DEMO_STATE = { waiting: "⏳ waiting", opening: "🌐 opening", filling: "✍️ filling", done: "✅ filled, not sent", failed: "⚠️ skipped" };
-
-// Live demo: the real filling, on three real job forms, with a made-up
-// person; nothing is submitted or saved
-function LiveDemo() {
-  const [demo, setDemo] = useState<DemoState | null>(null);
-  const [message, setMessage] = useState("");
-  const [open, setOpen] = useState<number | null>(null);
-  const load = () => api<DemoState>("/live-demo").then(setDemo).catch(() => {});
-  useEffect(() => { void load(); }, []);
-  useEffect(() => {
-    if (!demo?.running) return;
-    const t = setInterval(load, 2000);
-    return () => clearInterval(t);
-  }, [demo?.running]);
-  const start = async () => {
-    const r = await api<{ ok: boolean; message: string }>("/live-demo", { method: "POST" }).catch(() => ({ ok: false, message: "Couldn't start." }));
-    setMessage(r.message);
-    void load();
-  };
-  return (
-    <section className="card">
-      <h2>Live demo</h2>
-      <p className="muted">For showing the app: a browser window opens and I fill three real job forms (Greenhouse, Lever and a company site) with a made-up person, Alex Rivera. <b>Nothing is submitted and nothing is saved</b>; Submit is blocked on those pages. Your own profile is never used.</p>
-      <div className="row">
-        <button className="primary" disabled={demo?.running} onClick={start}>{demo?.running ? "Running…" : "▶ Start live demo"}</button>
-        {message && <span className="muted small">{message}</span>}
-      </div>
-      {demo?.error && <p className="problem small">{demo.error}</p>}
-      {demo && demo.jobs.length > 0 && (
-        <ul className="lines demo-jobs">
-          {demo.jobs.map((j, i) => (
-            <li key={i}>
-              <div className="grow">
-                <b>{DEMO_PLATFORM[j.platform]}</b>{j.company && <> · {j.company} <span className="muted small">· {j.title}</span></>}
-                <div className="small">{DEMO_STATE[j.state]}{j.total > 0 && ` · ${j.filled} of ${j.total} required fields`}{j.note && <span className="muted"> · {j.note}</span>}</div>
-                {open === i && j.answers.length > 0 && (
-                  <table className="sent-table">
-                    <tbody>{j.answers.map((a, k) => <tr key={k}><td>{a.label}</td><td className="answer">{a.value}</td><td><span className="source">{a.source}</span></td></tr>)}</tbody>
-                  </table>
-                )}
-              </div>
-              {j.answers.length > 0 && <button className="ghost" onClick={() => setOpen(open === i ? null : i)}>{open === i ? "Hide" : `Answers (${j.answers.length})`}</button>}
-            </li>
-          ))}
-        </ul>
-      )}
-      {demo && !demo.running && demo.jobs.some(j => j.state === "done") && <p className="muted small">Close the demo browser window when you're done.</p>}
-    </section>
-  );
-}
-
 export default function SettingsScreen() {
   const [s, setS] = useState<Settings | null>(null);
   const [saved, setSaved] = useState("");
@@ -244,28 +186,32 @@ export default function SettingsScreen() {
         <label>Places I like most (comma separated)
           <input value={s.dailyRun.preferredLocations.join(", ")} onChange={e => daily({ preferredLocations: e.target.value.split(",").map(x => x.trim()) })} />
         </label>
+        <label>Save room for those places: <b>{Math.round(s.dailyRun.preferredShare * s.dailyRun.applications)} of {s.dailyRun.applications} daily jobs</b>
+          <input type="range" min={0} max={100} step={10} value={Math.round(s.dailyRun.preferredShare * 100)} onChange={e => daily({ preferredShare: Number(e.target.value) / 100 })} />
+          <span className="muted small">That many jobs each day come from your places (when there are enough there). The rest are the best matches anywhere.</span>
+        </label>
         <label className="toggle"><input type="checkbox" checked={s.dailyRun.pick === "you"} onChange={e => daily({ pick: e.target.checked ? "you" : "app" })} /> I pick the jobs myself on Today (the morning routine only finds them)</label>
         <label>Lowest match score I apply to (0 = any): <b>{s.dailyRun.minScore}</b>
           <input type="range" min={0} max={90} step={5} value={s.dailyRun.minScore} onChange={e => daily({ minScore: Number(e.target.value) })} />
-        </label>
-        <label>How many of the daily jobs should be in those places: <b>{Math.round(s.dailyRun.preferredShare * 100)}%</b>
-          <input type="range" min={0} max={100} step={10} value={Math.round(s.dailyRun.preferredShare * 100)} onChange={e => daily({ preferredShare: Number(e.target.value) / 100 })} />
         </label>
       </section>
 
       <section className="card">
         <h2>Sending by myself</h2>
-        <label className="toggle"><input type="checkbox" checked={s.autoSubmit.testMode} onChange={e => auto({ testMode: e.target.checked })} /> 🧪 Test mode: fill forms but never send anything by myself (also Apply in Manual and Workday Submit)</label>
-        <label className="toggle"><input type="checkbox" checked={s.autoSubmit.greenhouse} onChange={e => auto({ greenhouse: e.target.checked })} /> Send Greenhouse applications when everything is filled</label>
-        <label className="toggle"><input type="checkbox" checked={s.autoSubmit.workday} onChange={e => auto({ workday: e.target.checked })} /> Press Submit on Workday for me (in your browser, under your name) when nothing is red. Off: you press Submit yourself</label>
-        <label>Most applications sent by myself per day (each platform)
+        <ul className="send-summary">
+          <li>📤 <b>I send:</b> {s.autoSubmit.testMode ? "nothing (test mode is on)" : [s.autoSubmit.greenhouse && "Greenhouse", s.autoSubmit.workday && "Workday"].filter(Boolean).join(" and ") || "nothing by myself"}</li>
+          <li>👆 <b>You press Submit:</b> {["Lever", "company sites", !s.autoSubmit.workday && "Workday", !s.autoSubmit.greenhouse && "Greenhouse"].filter(Boolean).join(", ")}</li>
+        </ul>
+        <label className="toggle"><input type="checkbox" checked={s.autoSubmit.greenhouse} onChange={e => auto({ greenhouse: e.target.checked })} /> Greenhouse: send it when every field is filled</label>
+        <label className="toggle"><input type="checkbox" checked={s.autoSubmit.workday} onChange={e => auto({ workday: e.target.checked })} /> Workday: press Submit for me when nothing is red</label>
+        <label className="toggle"><input type="checkbox" checked={s.autoSubmit.testMode} onChange={e => auto({ testMode: e.target.checked })} /> 🧪 Test mode: fill forms, send nothing</label>
+        <label>Most I send per day (each platform)
           <input type="number" min={0} max={30} value={s.autoSubmit.dailyCap} onChange={e => auto({ dailyCap: Number(e.target.value) })} />
         </label>
       </section>
 
       <GmailCard />
 
-      <LiveDemo />
       <ReportProblem />
       <AboutApp />
 

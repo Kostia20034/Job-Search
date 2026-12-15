@@ -277,7 +277,6 @@ code { font-size: 13px; background: var(--soft); padding: 1px 6px; border-radius
 .chart .axis-strong { fill: var(--text); font-size: 12px; }
 .skills-chart { margin-top: 12px; }
 .skills-chart .tooltip { transform: translate(-50%, calc(-100% - 2px)); }
-.demo-jobs li { align-items: flex-start; }
 .account-switch { display: grid; gap: 4px; margin-top: 8px; }
 .account-switch .chips { margin: 0; }
 .demo-banner { margin: 0 0 16px; padding: 8px 14px; border-radius: 10px; background: #c9761a; color: #fff; font-weight: 600; font-size: 14px; }
@@ -304,3 +303,4 @@ code { font-size: 13px; background: var(--soft); padding: 1px 6px; border-radius
 .about-app ul { padding-left: 20px; margin: 0; display: grid; gap: 3px; }
 .report-form { display: grid; gap: 8px; margin: 8px 0; }
 .report-form button { justify-self: start; }
+.send-summary { list-style: none; padding: 10px 12px; margin: 4px 0 10px; background: var(--soft); border-radius: 10px; display: grid; gap: 4px; }

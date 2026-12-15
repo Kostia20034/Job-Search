@@ -18,7 +18,6 @@ import { cancelSend, sendsWaiting } from "../database/sendQueue.js";
 import { isPaused, setPaused } from "../services/pause.js";
 import { sentDetails } from "./sentDetails.js";
 import { skillTrends } from "./skillTrends.js";
-import { startLiveDemo, liveDemoState } from "../services/liveDemoRunner.js";
 import { currentAccount, switchAccount } from "../services/demoAccountRunner.js";
 import { isDemoAccount } from "../config/account.js";
 import { gmailStatus, startGmailConnect, disconnectGmail } from "../services/gmailConnect.js";
@@ -257,8 +256,6 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   const coded = url.pathname.match(/^\/api\/ui\/codes\/(\d+)$/);
 
   if (route === "GET /today") json(res, 200, await today());
-  else if (route === "POST /live-demo") json(res, 200, startLiveDemo());
-  else if (route === "GET /live-demo") json(res, 200, liveDemoState());
   else if (route === "GET /account") json(res, 200, { account: currentAccount() });
   else if (route === "POST /account") json(res, 200, await switchAccount((await body(req)).to === "demo" ? "demo" : "me"));
   else if (route === "GET /gmail") json(res, 200, await gmailStatus());

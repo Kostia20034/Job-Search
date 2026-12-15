@@ -5,7 +5,7 @@ import { pool } from "../database/connection.js";
 // Settings → "Which jobs I look for". Kept in settings row 'job_filters'
 // and applied in the database by job_wanted() (sql/job_filters.sql) as
 // part of ELIGIBLE_JOB_SQL, so Today, the morning routine, the
-// extension's job list and the Live demo all use the same filters.
+// extension's job list all use the same filters.
 // Hiding a job never deletes it: changing a filter applies at once.
 
 export const JOB_TYPES = ["internships", "newGrad"] as const;
