@@ -40,6 +40,29 @@ async function resumeFile() {
   return { base64: btoa(binary), name: response.headers.get("x-file-name") || "resume.pdf" };
 }
 
+// The job each tab was last opened or filled for: "I submitted this"
+// still finds it after Submit moved the tab to a thanks page or a new
+// address. { url, id?, company? } per tab, until the tab closes.
+async function rememberTab(tabId, job) {
+  if (!tabId || !job?.url) return;
+  const { tabJobs = {} } = await chrome.storage.session.get("tabJobs");
+  tabJobs[tabId] = { url: job.url, id: job.id ?? null, company: job.company ?? null };
+  await chrome.storage.session.set({ tabJobs });
+}
+
+async function tabJob(tabId) {
+  const { tabJobs = {} } = await chrome.storage.session.get("tabJobs");
+  return tabJobs[tabId] ?? null;
+}
+
+async function forgetTab(tabId) {
+  const { tabJobs = {} } = await chrome.storage.session.get("tabJobs");
+  if (!(tabId in tabJobs)) return;
+  delete tabJobs[tabId];
+  await chrome.storage.session.set({ tabJobs });
+}
+chrome.tabs.onRemoved.addListener(tabId => { void forgetTab(tabId); });
+
 async function setStatus(text) {
   await chrome.storage.session.set({ status: text });
   chrome.runtime.sendMessage({ type: "status", text }).catch(() => {});
@@ -52,6 +75,7 @@ async function fillApplication(id, resume) {
   if (data.error) throw new Error(data.error);
 
   const tab = await chrome.tabs.create({ url: data.url, active: false });
+  await rememberTab(tab.id, { url: data.url, id, company: data.company });
 
   // Remember which application each Lever posting belongs to, so the
   // thanks page can be reported back after the user submits
@@ -117,11 +141,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   // Popup: "I submitted this" for the job in the current tab
+  // (the job filled in that tab, when the page has changed since)
   if (message.type === "tab-submitted") {
-    api("/api/tab/submitted", { method: "POST", body: JSON.stringify({ url: String(message.url ?? "") }) })
-      .then(r => r.json())
-      .then(sendResponse)
-      .catch(error => sendResponse({ error: error.message }));
+    (async () => {
+      const job = Number.isInteger(message.tabId) ? await tabJob(message.tabId) : null;
+      const result = await (await api("/api/tab/submitted", { method: "POST", body: JSON.stringify({
+        url: String(message.url ?? ""), applicationId: job?.id ?? null, jobUrl: job?.url ?? null
+      }) })).json();
+      if (/^[✅✔]/.test(result.result || "")) await forgetTab(message.tabId);
+      return result;
+    })().then(sendResponse).catch(error => sendResponse({ error: error.message }));
+    return true;
+  }
+
+  // Popup: the job last filled in a tab
+  if (message.type === "tab-job") {
+    tabJob(message.tabId).then(job => sendResponse({ job })).catch(() => sendResponse({ job: null }));
     return true;
   }
 
@@ -140,7 +175,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "open-site") {
     if (!/^https:\/\//.test(String(message.url))) return false;
     chrome.tabs.create({ url: message.url, active: true })
-      .then(tab => {
+      .then(async tab => {
+        await rememberTab(tab.id, { url: message.url });
         if (new URL(message.url).hostname === "jobs.ashbyhq.com") fillWhenLoaded(tab.id);
         sendResponse({ ok: true });
       })
@@ -172,10 +208,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       method: "POST",
       body: JSON.stringify({ url: message.url, step: message.step, fields: message.fields })
     }).then(() => ({ ok: true })),
-    "wd-answers": () => api("/api/workday/answers", {
+    "wd-answers": () => rememberTab(sender.tab.id, { url: message.url }).then(() => api("/api/workday/answers", {
       method: "POST",
       body: JSON.stringify({ url: message.url, title: message.title, questions: message.questions })
-    }).then(r => r.json()),
+    })).then(r => r.json()),
     // Admin only: open the verification link Workday emailed after
     // Create Account in a background tab, then close it
     "wd-verify": async () => {
@@ -224,10 +260,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const page = {
     "pg-profile": () => api("/api/workday/profile").then(r => r.json()),
     "pg-resume": () => resumeFile(),
-    "pg-answers": () => api("/api/page/answers", {
+    "pg-answers": () => rememberTab(sender.tab.id, { url: message.url }).then(() => api("/api/page/answers", {
       method: "POST",
       body: JSON.stringify({ url: message.url, title: message.title, questions: message.questions })
-    }).then(r => r.json()),
+    })).then(r => r.json()),
     "pg-log": () => api("/api/page/log", {
       method: "POST",
       body: JSON.stringify({ url: message.url, fields: message.fields })
@@ -244,6 +280,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (greenhouseFrame && sender.tab && message.type === "gh-data") {
     api(`/api/greenhouse/data?url=${encodeURIComponent(sender.url)}`)
       .then(r => r.json())
+      .then(async data => {
+        if (data?.id) await rememberTab(sender.tab.id, { url: sender.url, id: data.id, company: data.company });
+        return data;
+      })
       .then(sendResponse)
       .catch(error => sendResponse({ error: error.message }));
     return true;
@@ -288,6 +328,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { workdayTabs = [] } = await chrome.storage.session.get("workdayTabs");
       for (const job of jobs) {
         const tab = await chrome.tabs.create({ url: job.url, active: false });
+        await rememberTab(tab.id, { url: job.url });
         workdayTabs.push(tab.id);
       }
       await chrome.storage.session.set({ workdayTabs: workdayTabs.slice(-50) });

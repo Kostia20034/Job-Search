@@ -182,7 +182,7 @@ async function applications() {
       ...(r.status === "failed" && !r.clicked ? ["retry"] : []),
       ...(r.status === "failed" && r.clicked ? ["not-sent"] : []),
       // Sent with the extension, but the thanks page was not seen
-      ...(platformOf(r.application_url) !== "greenhouse" && ["manual_review", "ready_for_review", "approved"].includes(r.status) ? ["sent"] : [])
+      ...(["manual_review", "ready_for_review", "approved"].includes(r.status) ? ["sent"] : [])
     ]
   }));
 }

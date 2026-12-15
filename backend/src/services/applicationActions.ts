@@ -391,8 +391,9 @@ export async function applicationAction(
       : { ok: false, message: "Not available for this application." };
   }
 
+  // The user sent it in their own browser (Greenhouse too, after "Open
+  // & fill"), but the thanks page was not seen
   if (action === "sent") {
-    if (botSubmits(row)) return { ok: false, message: "The app sends this one: use Review or Send." };
     const sent = await markSentByUser(id);
     return sent.rowCount
       ? { ok: true, message: "Recorded as sent." }

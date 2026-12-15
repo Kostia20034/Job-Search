@@ -2,6 +2,9 @@
 // record it as sent) and quick starts. Lists of jobs live in the app.
 const $ = id => document.getElementById(id);
 let tab = null;
+// The job the extension last opened or filled in this tab (the page
+// may have changed to a thanks page since)
+let filledHere = null;
 let leverApp = null;
 let readyIds = [];
 let newWorkday = [];
@@ -27,7 +30,11 @@ function describePage() {
   }[k];
   $("page").textContent = text;
   $("fillPage").disabled = k === "workday" || k === "greenhouse" || k === "none" || (k === "lever" && !leverApp);
-  $("submitted").disabled = k === "none" || k === "greenhouse";
+  $("submitted").disabled = !filledHere && (k === "none" || k === "greenhouse");
+  if (filledHere) {
+    const where = filledHere.company || new URL(filledHere.url).hostname.replace(/^www\./, "");
+    $("page").textContent = `${text}\nFilled in this tab: ${where}. Sent it? Press "I submitted this", even after the page changed.`;
+  }
 }
 
 $("fillPage").addEventListener("click", async () => {
@@ -46,7 +53,7 @@ $("fillPage").addEventListener("click", async () => {
 
 $("submitted").addEventListener("click", () => {
   $("submitted").disabled = true;
-  chrome.runtime.sendMessage({ type: "tab-submitted", url: tab.url }, response => {
+  chrome.runtime.sendMessage({ type: "tab-submitted", url: tab.url, tabId: tab.id }, response => {
     say(response?.result || response?.error || "The app did not answer. Is the bot running?");
     if (!response?.result?.startsWith("✅") && !response?.result?.startsWith("✔")) $("submitted").disabled = false;
   });
@@ -111,5 +118,9 @@ const showNothing = () => { $("nothing").hidden = !$("openNewWorkday").hidden ||
   const { status } = await chrome.storage.session.get("status");
   if (status) say(status);
   describePage();
+  chrome.runtime.sendMessage({ type: "tab-job", tabId: tab?.id }, response => {
+    filledHere = response?.job ?? null;
+    describePage();
+  });
   load();
 })();

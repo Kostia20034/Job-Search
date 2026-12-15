@@ -177,9 +177,20 @@ export async function deleteManual(url: string): Promise<ManualResult> {
 
 // The extension's "I submitted this" for the job in the current tab:
 // its open application (Workday by requisition, others by link), else
-// recorded like /applied
-export async function markTabSubmitted(url: string): Promise<ManualResult> {
-  const id = await openApplicationFor(url);
+// recorded like /applied. `remembered` is the job the extension last
+// opened or filled in that tab: after Submit the tab often shows a
+// thanks page at another address, which must not become a new job.
+export async function markTabSubmitted(
+  url: string,
+  remembered: { applicationId?: number | null; jobUrl?: string | null } = {}
+): Promise<ManualResult> {
+  if (remembered.applicationId) {
+    const row = (await pool.query(`SELECT status, company_name FROM applications WHERE id = $1`, [remembered.applicationId])).rows[0];
+    if (row?.status === "submitted") return { url, result: `✔ ${row.company_name}: already marked as sent` };
+  }
+  const id = remembered.applicationId ||
+    (remembered.jobUrl ? await openApplicationFor(remembered.jobUrl) : null) ||
+    await openApplicationFor(url);
 
   if (id !== null) {
     const result = await pool.query(`
@@ -196,6 +207,8 @@ export async function markTabSubmitted(url: string): Promise<ManualResult> {
     if (company) return { url, result: `✅ ${company}: marked as sent` };
   }
 
-  if (isWorkdayUrl(url)) return { url, result: "❔ No open Workday application for this job." };
-  return recordApplied(url);
+  // The job's own link, not the thanks page it moved to
+  const link = remembered.jobUrl ?? url;
+  if (isWorkdayUrl(link)) return { url, result: "❔ No open Workday application for this job." };
+  return recordApplied(link);
 }

@@ -306,8 +306,11 @@ export function startExtensionApi(): void {
 
       // Popup "I submitted this": the job in the current tab, any site
       if (req.method === "POST" && url.pathname === "/api/tab/submitted") {
-        const body = await readBody(req) as { url?: string };
-        return json(res, 200, await markTabSubmitted(String(body.url ?? "")));
+        const body = await readBody(req) as { url?: string; applicationId?: unknown; jobUrl?: unknown };
+        return json(res, 200, await markTabSubmitted(String(body.url ?? ""), {
+          applicationId: Number.isInteger(body.applicationId) ? Number(body.applicationId) : null,
+          jobUrl: typeof body.jobUrl === "string" && /^https:\/\//.test(body.jobUrl) ? body.jobUrl : null
+        }));
       }
 
       // Any company site: the user submitted it ("I submitted this")
