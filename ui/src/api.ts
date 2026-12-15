@@ -4,6 +4,11 @@
 let token = localStorage.getItem("token") ?? "";
 let extensionReady = false;
 
+// The demo website (npm run build:demo): every call is answered in the
+// browser from sample data (src/demo/), and Apply shows the extension's
+// filling on a sample form. The real app never has this flag.
+export const IS_DEMO = import.meta.env.VITE_DEMO === "1";
+
 const fromExtension = (type: string, extra: Record<string, unknown> = {}) => new Promise<any>(resolve => {
   const id = Math.random().toString(36).slice(2);
   const listener = (event: MessageEvent) => {
@@ -20,6 +25,7 @@ const fromExtension = (type: string, extra: Record<string, unknown> = {}) => new
 // Token from the extension when it is installed, else the saved one
 // (or, on the phone, from the link made in Settings: #key=..., read once and removed)
 export async function connect(): Promise<boolean> {
+  if (IS_DEMO) { extensionReady = true; return true; }
   const fromLink = new URLSearchParams(location.hash.slice(1)).get("key");
   if (fromLink) {
     setToken(fromLink);
@@ -43,6 +49,7 @@ export function setToken(value: string) {
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (IS_DEMO) return (await import("./demo/mockApi")).mockApi<T>(path, options);
   const response = await fetch(`/api/ui${path}`, {
     ...options,
     headers: { "x-job-hunter-token": token, "content-type": "application/json" }
@@ -55,6 +62,10 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 // Workday jobs open through the extension (it then fills every step);
 // other sites open in a new tab, then "Fill this page"
 export function openJob(job: { url: string; platform: string }) {
+  if (IS_DEMO) {
+    window.dispatchEvent(new CustomEvent("demo-open-job", { detail: job }));
+    return;
+  }
   if (extensionReady) {
     window.postMessage({
       source: "job-hunter-ui",

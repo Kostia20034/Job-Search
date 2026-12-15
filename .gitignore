@@ -31,3 +31,6 @@ TASKS.md
 
 # Written by the Update button: the installed version
 backend/.installed-version
+
+# The demo website build (published to the GitHub Pages site)
+ui/dist-demo/
