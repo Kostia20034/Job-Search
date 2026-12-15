@@ -135,6 +135,7 @@ export default function Applications() {
         <input className="search" placeholder="Search company or title" value={search} onChange={e => setSearch(e.target.value)} />
       </div>
       {message && <div className="message">{message}</div>}
+      {list?.some(x => ["ready_for_review", "manual_review", "approved"].includes(x.status)) && <ChangeAnswerTip />}
       {letter && (
         <div className="letter">
           <div className="row"><b>Cover letter for {letter.company}</b><span className="muted small">AI draft, checked against your resume. Sent only with your OK.</span>
@@ -186,6 +187,23 @@ export default function Applications() {
       {details !== null && <SentPanel id={details} onClose={() => setDetails(null)} />}
       <AppliedElsewhere onDone={load} />
     </div>
+  );
+}
+
+// How to see and change an answer before a prepared application is sent
+function ChangeAnswerTip() {
+  return (
+    <details className="tip">
+      <summary>✏️ Want to change an answer before it's sent?</summary>
+      <ol>
+        <li><b>Answers</b> shows everything I filled and where each answer came from (your profile, a learned answer, an AI draft).</li>
+        <li><b>Greenhouse:</b> press <b>Review</b>. A window opens on your PC with the form already filled. Change anything, then press
+          <b> 💾 Save only</b> (keeps your changes, sends nothing) or <b>🚀 Save &amp; submit</b>. Nothing is sent until you do, or until Send / Autopilot sends it.</li>
+        <li><b>Lever, Workday and company sites:</b> the form opens in your own browser, filled by the extension. Change anything there before you press the site's Submit.</li>
+        <li>Sending by itself in 10 minutes (Autopilot or Apply)? Press <b>Cancel</b> under "Sending soon" on Today first, then Review.</li>
+      </ol>
+      <p className="muted small">Your changes are remembered for the same question next time, except answers about one employer, pay, location, legal consent and work permission.</p>
+    </details>
   );
 }
 

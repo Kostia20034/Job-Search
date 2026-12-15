@@ -349,3 +349,9 @@ a.button.primary { background: var(--accent, #e4572e); border-color: transparent
 .run-progress .bar > div { height: 100%; background: var(--accent); transition: width .6s ease; }
 .spinner { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; display: inline-block; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Applications: how to change an answer */
+.tip { border-left: 3px solid var(--blue); background: var(--soft); padding: 10px 16px; border-radius: 0 10px 10px 0; margin: 10px 0; }
+.tip summary { cursor: pointer; font-weight: 600; }
+.tip ol { margin: 8px 0 4px; padding-left: 20px; }
+.tip li { margin: 4px 0; }

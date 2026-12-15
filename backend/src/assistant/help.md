@@ -38,6 +38,14 @@ first. "Lowest match score I apply to" skips jobs below that score.
   bottom, "Applied to jobs without the app? Add them": paste job links to
   save them as sent (the app never picks them), or remove ones added by
   mistake.
+- Changing an answer before it is sent (Applications, "Want to change an
+  answer before it's sent?"): Answers shows every answer and its source.
+  Greenhouse: Review opens the filled form in a window; change anything,
+  then "Save only" (nothing sent) or "Save & submit". Lever, Workday and
+  company sites: change it in your browser before the site's Submit. If
+  it is under "Sending soon" on Today, press Cancel first. Changes are
+  remembered for the same question, except employer-specific, pay,
+  location, legal consent and work-permission answers.
 - **More → Profile**: name, contact, address, school, latest job,
   preferences, work permission answers, voluntary questions, the resume
   (upload a new PDF), and answers the app learned from the user.
