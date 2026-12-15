@@ -53,7 +53,7 @@ export const choices = [
 ];
 
 const sensitive =
-  /pronoun|disability|accommodation|privacy|consent|data protection|non.competition|non.solicitation|citizenship|ethnicity|race|veteran|gender|social security|passport|date of birth|birth date|legal name|address|phone|email|certif|attest|agree|acknowledg|criminal|background check|export.control|clearance|code of conduct|terms|polic(?:y|ies)|declaration/i;
+  /pronoun|disability|accommodation|privacy|consent|data protection|non.competition|non.solicitation|citizen|ethnicity|race|veteran|gender|social security|passport|date of birth|birth date|legal name|address|phone|email|certif|attest|agree|acknowledg|criminal|background check|export.control|clearance|code of conduct|terms|polic(?:y|ies)|declaration/i;
 
 // Options that would record consent or a legal commitment
 const consentOption =
