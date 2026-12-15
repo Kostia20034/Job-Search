@@ -79,6 +79,8 @@
 
   // "3.Questions", "Step 2: My Information", "5. Submit Application":
   // a step of the form, not a question
+  // An icon's fallback text ("SVGs not supported by this browser.")
+  const ICON_TEXT = /not supported by (?:this|your) browser/i;
   const STEP_HEADING = /^(?:step\s*)?\d+\s*[.):]\s*[^?]{1,35}$/i;
 
   // Question text near a group of radios/checkboxes or an unlabelled field
@@ -108,7 +110,7 @@
         if (isOurs(s) || !visible(s)) continue;
         if (s.matches("input, textarea, select") || s.querySelector('input:not([type="hidden"]), textarea, select, [role="radio"], button[aria-pressed]')) break;
         const t = text(s);
-        if (t && t.length < 400 && !isChoice(s) && !STEP_HEADING.test(t) && !GENERIC_HINT.test(t)) return t;
+        if (t && t.length < 400 && !isChoice(s) && !STEP_HEADING.test(t) && !GENERIC_HINT.test(t) && !ICON_TEXT.test(t)) return t;
       }
     }
     return "";
@@ -118,7 +120,7 @@
     let node = el.parentElement;
     for (let i = 0; i < 4 && node; i++, node = node.parentElement) {
       const before = [...node.querySelectorAll("legend, label, [class*='label' i], [class*='question' i], h3, h4, p, span")]
-        .filter(h => text(h) && !isChoice(h) && !h.querySelector("input, textarea, select") && text(h).length < 400 && !STEP_HEADING.test(text(h)) &&
+        .filter(h => text(h) && !isChoice(h) && !h.querySelector("input, textarea, select") && text(h).length < 400 && !STEP_HEADING.test(text(h)) && !ICON_TEXT.test(text(h)) &&
           !h.contains(el) && (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
       const outer = before.filter(h => !before.some(o => o !== h && o.contains(h)));
       if (outer.length) return text(outer[outer.length - 1]);
@@ -190,7 +192,8 @@
       }
 
       if (type === "file") {
-        const label = controlLabel(el) || nearbyText(el);
+        const found = controlLabel(el) || nearbyText(el);
+        const label = ICON_TEXT.test(found) ? "Resume" : found;
         // "Autofill from resume" boxes re-draw the whole form: we fill it ourselves
         if (/autofill|auto-fill|parse|import/i.test(label) || el.closest("[class*='autofill' i]")) continue;
         fields.push({ el, id: el.id || el.name || `file-${fields.length}`, label, type: "file",
@@ -236,7 +239,8 @@
     // A styled dropdown shows a search box in front of the hidden list
     // it fills: one question, answered through the list
     return fields.filter(f => !((f.type === "text" || f.type === "combobox") && fields.some(s =>
-      s.type === "select" && s.label === f.label && s.el.parentElement?.parentElement?.parentElement?.contains(f.el))));
+      s.type === "select" && s.label === f.label && s.el.parentElement?.parentElement?.parentElement?.contains(f.el))))
+      .filter(f => !merged.has(`${f.type}:${f.id}`));
   }
 
   // What the field holds now, as text ("" when empty)
@@ -402,9 +406,32 @@
     return choose(field, answer, preferFor(answer));
   }
 
+  // City, state, postcode, country: boxes some sites (Workable) merge
+  // into the address field and then empty
+  const LOCATION = /^city|town|^state|province|postal|zip|post ?code|^country/i;
+
+  // The field the site moved this value into, if it did
+  async function mergedInto(field, value) {
+    await sleep(400);
+    const now = readFields();
+    const me = now.find(f => f.type === field.type && f.id === field.id);
+    if (!me || !isEmpty(me) || String(value).length < 2) return null;
+    return now.find(o => o !== me && o.el && (o.type === "text" || o.type === "textarea") && valueOf(o).includes(String(value))) ?? null;
+  }
+
+  function restore(el, value) {
+    setValue(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
   let profile = null;
   let resume = null;
   let skipWarning = false;
+  // Helper boxes the site merges into another field and then empties
+  // (Workable's city / postcode / country go into "Address"): not
+  // counted, outlined or filled again ("type:id")
+  const merged = new Set();
   // Fields an AI draft filled ("type:id"): outlined in yellow until the
   // user changes them
   const drafts = new Set();
@@ -431,6 +458,7 @@
 
     let filled = 0;
     const questions = [];
+    const keyOf = f => `${f.type}:${f.id}`;
 
     // Files first: an upload may re-draw the form, so the other
     // fields are read again afterwards
@@ -447,6 +475,9 @@
     }
 
     const fields = readFields().filter(f => f.type !== "file");
+    // Values the site put there itself, before any filling
+    const before = new Map(fields.filter(f => f.el && (f.type === "text" || f.type === "textarea"))
+      .map(f => [keyOf(f), valueOf(f)]));
 
     for (const field of fields.filter(isEmpty)) {
 
@@ -466,7 +497,18 @@
 
       const known = PROFILE.find(([pattern]) => pattern.test(field.label));
       if (known) {
-        if (await fill(field, known[1](profile))) filled++;
+        const value = known[1](profile);
+        if (!await fill(field, value)) continue;
+        const into = LOCATION.test(field.label) ? await mergedInto(field, value) : null;
+        if (!into) { filled++; continue; }
+        // The site moved it into another field: not a field of its own.
+        // That field held the site's own guess before (Workable puts a
+        // location from the internet connection there): put it back.
+        merged.add(keyOf(field));
+        if (before.get(keyOf(into))) {
+          restore(into.el, before.get(keyOf(into)));
+          markDraft(into);
+        }
         continue;
       }
 
@@ -541,7 +583,7 @@
     });
     const drafted = readFields().filter(f => drafts.has(draftKey(f))).length;
     status(`${filled} field(s) filled.` +
-      (drafted ? `\n🟨 ${drafted} AI draft(s) in yellow: read them, change anything.` : "") +
+      (drafted ? `\n🟨 ${drafted} in yellow: AI drafts or the site's own guess. Read them, change anything.` : "") +
       (missing ? "\nFill the red fields, check the page, then submit." : "\nCheck the page, then submit.") +
       "\nAfter submitting, press \"I submitted this\".");
   }

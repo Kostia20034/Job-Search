@@ -48,6 +48,7 @@ test("profile answers", () => {
   // No option names LinkedIn: it is the job board option (Wolverine)
   assert.equal(fallback("How did you hear about this job?", ["Job board or job site", "Our careers website", "Contacted by one of our recruiters", "Social media or online content", "Other"]), "Job board or job site");
   assert.equal(fallback("How did you hear about us?", ["LinkedIn - Job Posting", "LinkedIn - Company Post", "Job board"]), "LinkedIn - Job Posting");
+  assert.equal(fallback("Where did you originally hear about this role?", [], "text"), "LinkedIn");
 });
 
 // Website / portfolio links and Lever "Title | hint" labels

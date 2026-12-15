@@ -697,7 +697,7 @@ export function resolveDefaultAnswer(
 
   if (
     info.heardAbout &&
-    /how did you (?:first )?(?:hear|learn|find out|come across)|how you (?:first )?(?:heard|learned|found out|came across)|where did you (?:first )?(?:hear|see|find|learn)|how did you find (?:this|the|our|us)|source of (?:this )?(?:application|job|posting)/i.test(label)
+    /how did you (?:first |originally )?(?:hear|learn|find out|come across)|how you (?:first |originally )?(?:heard|learned|found out|came across)|where did you (?:first |originally )?(?:hear|see|find|learn)|how did you find (?:this|the|our|us)|source of (?:this )?(?:application|job|posting)/i.test(label)
   ) {
     return heardAboutAnswer(question, info.heardAbout);
   }

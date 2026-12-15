@@ -415,7 +415,7 @@ test("Fill this page reads the real question and marks AI drafts", async () => {
     assert.equal(state.license, "y");
     assert.equal(state.start, "now");
     assert.equal(state.postcode, "60601");
-    assert.match(state.status, /2 AI draft\(s\) in yellow/);
+    assert.match(state.status, /2 in yellow: AI drafts/);
 
     // Yellow on the two AI drafts, not on the answer from the profile
     const yellow = "rgb(234, 179, 8) solid 2px";
@@ -429,3 +429,44 @@ test("Fill this page reads the real question and marks AI drafts", async () => {
     await browser.close();
   }
 });
+
+// Workable: city / postcode / country are merged into "Address" and
+// emptied. Into an empty address that is the full address; into the
+// site's own guess (a location from the connection) it is undone.
+for (const guess of ["", "Waukegan, United States of America"]) {
+  test(`Fill this page with merged address boxes (${guess ? "site's guess" : "empty"})`, async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      const profile = { ...PROFILE, address: { street: "1 Main St", city: "Chicago", zipCode: "60601", country: "United States" } };
+      const body = `<form><label for="fn">First Name *</label><input id="fn"><label for="ln">Last Name *</label><input id="ln">
+<label for="address">Address *</label><input id="address" name="address" required value="${guess}">
+<input id="city" name="city" placeholder=""><label for="city">city</label>
+<label for="postcode">postcode</label><input id="postcode" name="postcode"><label for="country">country</label><input id="country" name="country">
+</form>
+<script>
+  for (const id of ["city", "postcode", "country"]) document.getElementById(id).addEventListener("input", e => setTimeout(() => {
+    const a = document.getElementById("address"); a.value = [a.value, e.target.value].filter(Boolean).join(", "); e.target.value = ""; }, 100));
+  window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(
+    m.type === "pg-profile" ? ${JSON.stringify(profile)} : m.type === "pg-answers" ? { answers: [], unanswered: [] } : { ok: true }), 10) } };
+</script>`;
+      await page.route("https://apply.acme.com/**", r => r.fulfill({ contentType: "text/html", body }));
+      await page.goto("https://apply.acme.com/j/1/apply");
+      await page.addScriptTag({ content: common });
+      await page.addScriptTag({ content: pageFill });
+      const done = `/filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || "")`;
+      await page.waitForFunction(done, null, { timeout: 15000 });
+      const expected = guess || "1 Main St, Chicago, 60601, United States";
+      assert.equal(await page.inputValue("#address"), expected);
+      assert.equal(await page.evaluate(`document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').textContent`), "");
+      assert.equal(await page.evaluate(`document.getElementById("address").style.outline`), guess ? "rgb(234, 179, 8) solid 2px" : "");
+
+      // Fill again adds nothing
+      await page.evaluate(`document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="fill"]').click()`);
+      await page.waitForTimeout(2500);
+      assert.equal(await page.inputValue("#address"), expected);
+    } finally {
+      await browser.close();
+    }
+  });
+}
