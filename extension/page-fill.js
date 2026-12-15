@@ -499,10 +499,9 @@
         field.box.style.outline = empty ? "2px solid #dc2626" : "";
         field.box.style.outlineOffset = empty ? "2px" : "";
       }
-      if (empty) missing.push(`• ${field.label.slice(0, 80)}`);
+      if (empty) missing.push({ label: field.label.slice(0, 80), box: field.box || field.el });
     }
-    panel.querySelector('[data-jh="missing"]').textContent =
-      missing.length ? `Still empty (${missing.length}):\n${missing.join("\n")}` : "";
+    window.__jobHunterCommon.showMissing(panel.querySelector('[data-jh="missing"]'), missing);
     return missing.length;
   }
 

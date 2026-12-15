@@ -767,10 +767,9 @@
       const empty = field.required && isEmpty(field);
       field.container.style.outline = empty ? "2px solid #dc2626" : "";
       field.container.style.outlineOffset = empty ? "3px" : "";
-      if (empty) missing.push(`• ${field.label}`);
+      if (empty) missing.push({ label: field.label, box: field.container });
     }
-    panel.querySelector('[data-jh="missing"]').textContent =
-      missing.length ? `Still empty (${missing.length}):\n${missing.join("\n")}` : "";
+    window.__jobHunterCommon.showMissing(panel.querySelector('[data-jh="missing"]'), missing);
     return missing.length;
   }
 

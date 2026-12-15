@@ -59,7 +59,7 @@ test("Fill this page on a company form", async () => {
         currentEmployer: v("ce"), previouslyWorked: v("pw"), authorized: v("auth"), eduStart: v("es"), eduEnd: v("ee"),
         company: v("co"), title: v("pt"), workStart: v("ws"), workEnd: v("we"),
         disability: document.querySelector('input[name="dis"]:checked')?.value, consent: document.getElementById("consent").checked,
-        asked: sent.map(q => q.label), missing: document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="missing"]').textContent
+        asked: sent.map(q => q.label), missing: [...document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').children].map(d => d.textContent).join("\n")
       };
     });
 
@@ -69,8 +69,12 @@ test("Fill this page on a company form", async () => {
       company: "Initech", title: "Software Intern", workStart: "2025-06", workEnd: "08/2025",
       disability: "n", consent: false,
       asked: ["Have you previously worked for Acme?", "Are you legally authorized to work in the US?", "I agree to the privacy policy"],
-      missing: "Still empty (1):\n• I agree to the privacy policy"
+      missing: "Still empty (1): go to the first ↓\n• I agree to the privacy policy"
     });
+
+    // A click on a "Still empty" line goes to that field
+    await page.evaluate(() => document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').children[1].click());
+    await page.waitForFunction(() => document.activeElement?.id === "consent", null, { timeout: 3000 });
   } finally {
     await browser.close();
   }
@@ -350,9 +354,13 @@ test("Greenhouse form inside a company page is filled from what the app prepared
     }));
     assert.deepEqual(state, {
       first: "J", email: "j@x.com", resume: "resume.pdf", gender: "Male", salary: ["$70,000 - $79,999"],
-      dallasOutlined: true, banner: "CS Basher filled 5 fields for Relay. 1 required field(s) outlined in red need you, then click Submit application.",
+      dallasOutlined: true, banner: "CS Basher filled 5 fields for Relay. 1 required field(s) outlined in red need you (click here to go to the next one), then click Submit application.",
       reportedBeforeSubmit: false
     });
+
+    // A click on the bar goes to the red field still empty
+    await frame.evaluate(() => [...document.querySelectorAll("div")].find(d => /^CS Basher filled/.test(d.textContent)).click());
+    await frame.waitForFunction(() => document.activeElement?.id === "question_8", null, { timeout: 3000 });
 
     // The user's Submit: Greenhouse thanks them, the app is told
     await frame.click("#submit");

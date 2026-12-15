@@ -38,6 +38,10 @@ first. "Lowest match score I apply to" skips jobs below that score.
   bottom, "Applied to jobs without the app? Add them": paste job links to
   save them as sent (the app never picks them), or remove ones added by
   mistake.
+- Red fields after the extension fills a page: click a line under "Still
+  empty" in the extension's panel to jump to that field (the first line
+  goes to the first one); on Greenhouse and Lever click the top bar to go
+  to the next red field.
 - Changing an answer before it is sent (Applications, "Want to change an
   answer before it's sent?"): Answers shows every answer and its source.
   Greenhouse: "Open & fill" opens the job in your own Chrome (also on the

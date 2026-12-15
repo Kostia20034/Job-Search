@@ -234,9 +234,43 @@
     document.addEventListener("submit", flushLearn, true);
   }
 
+  // Brings a field into view, puts the cursor in it and flashes it
+  function goTo(box) {
+    if (!box?.isConnected) return;
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
+    const input = box.matches?.("input, textarea, select, button") ? box
+      : box.querySelector?.('input:not([type="hidden"]), textarea, select, button, [role="combobox"]');
+    setTimeout(() => input?.focus?.({ preventScroll: true }), 400);
+    const before = box.style.boxShadow;
+    box.style.boxShadow = "0 0 0 6px rgba(220, 38, 38, .35)";
+    setTimeout(() => { box.style.boxShadow = before; }, 1200);
+  }
+
+  // The panel's "Still empty" list: each line jumps to its field, the
+  // heading to the first one. Drawn again only when the list changes
+  // (the page fillers check every few seconds).
+  function showMissing(target, items) {
+    const key = items.map(i => i.label).join("\n");
+    if (target.dataset.key === key) return;
+    target.dataset.key = key;
+    target.textContent = "";
+    target.style.whiteSpace = "normal";
+    if (!items.length) return;
+    const line = (label, box, bold) => {
+      const div = document.createElement("div");
+      div.textContent = label;
+      div.title = "Go to this field";
+      div.style.cssText = `cursor:pointer;text-decoration:underline;text-underline-offset:2px;padding:1px 0;${bold ? "font-weight:600" : ""}`;
+      div.addEventListener("click", () => goTo(box));
+      return div;
+    };
+    target.append(line(`Still empty (${items.length}): go to the first ↓`, items[0].box, true));
+    for (const item of items) target.append(line(`• ${item.label}`, item.box, false));
+  }
+
   window.__jobHunterCommon = {
     send, sleep, visible, text, setValue, fillText, openListbox, closeListbox,
     pick, pickBest, clickChoice, labelOf, humanCheck, uploadFile, notEligible, mountPanel,
-    learnWhenSent, flushLearn
+    learnWhenSent, flushLearn, goTo, showMissing
   };
 })();

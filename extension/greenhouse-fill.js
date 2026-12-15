@@ -10,7 +10,7 @@
 (async () => {
   if (window.__jhGreenhouse) return;
   window.__jhGreenhouse = true;
-  const { send, sleep, visible, text, fillText, pickBest, uploadFile, learnWhenSent } = window.__jobHunterCommon;
+  const { send, sleep, visible, text, fillText, pickBest, uploadFile, learnWhenSent, goTo } = window.__jobHunterCommon;
 
   const THANKS = /thank you for (?:applying|your application)|application (?:has been )?(?:submitted|received)|we(?:'ve| have) received your application/i;
   // The confirmation page, or the thanks text once the form is gone
@@ -151,13 +151,14 @@
     : !el.value.trim();
   let missing = 0;
   const seen = new Set();
+  const redBoxes = [];
   for (const el of document.querySelectorAll('input[aria-required="true"], textarea[aria-required="true"], input[required], textarea[required]')) {
     if (!el.id || seen.has(el.id) || el.type === "hidden" || el.type === "checkbox" || el.type === "radio") continue;
     seen.add(el.id);
     if (!isEmpty(el)) continue;
     missing++;
     const box = el.closest(".field-wrapper, .select__container, .file-upload, fieldset") || el.parentElement;
-    if (box) { box.style.outline = "3px solid #dc2626"; box.style.outlineOffset = "4px"; }
+    if (box) { box.style.outline = "3px solid #dc2626"; box.style.outlineOffset = "4px"; redBoxes.push({ box, el }); }
     const label = labelFor(el);
     if (label && el.type !== "file") {
       learnWhenSent([{
@@ -171,11 +172,19 @@
 
   const bar = document.createElement("div");
   bar.textContent = missing
-    ? `CS Basher filled ${filled} fields for ${data.company}. ${missing} required field(s) outlined in red need you, then click Submit application.`
+    ? `CS Basher filled ${filled} fields for ${data.company}. ${missing} required field(s) outlined in red need you (click here to go to the next one), then click Submit application.`
     : `CS Basher filled ${filled} fields for ${data.company}. Check the answers and click Submit application.`;
   bar.setAttribute("style", "position:sticky;top:0;z-index:2147483647;padding:10px 16px;font:600 14px system-ui,sans-serif;color:#fff;" +
     `background:${missing ? "#b45309" : "#16a34a"};text-align:center`);
   document.body.prepend(bar);
+  // Click: the next red field that is still empty
+  if (missing) {
+    bar.style.cursor = "pointer";
+    bar.addEventListener("click", () => {
+      const next = redBoxes.find(r => r.box.isConnected && isEmpty(r.el));
+      if (next) goTo(next.box);
+    });
+  }
   if (failed.length) console.log("CS Basher could not fill:", failed);
 
   // The thanks after the user's Submit (Greenhouse may show it without

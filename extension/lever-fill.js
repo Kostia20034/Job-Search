@@ -158,9 +158,10 @@
     decline?.click();
   }
 
-  function showBanner(text, warn) {
+  function showBanner(text, warn, onClick) {
     const bar = document.createElement("div");
     bar.textContent = text;
+    if (onClick) { bar.style.cursor = "pointer"; bar.addEventListener("click", onClick); }
     bar.setAttribute("style",
       "position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:10px 16px;" +
       `font:600 14px sans-serif;color:#fff;background:${warn ? "#b45309" : "#16a34a"};text-align:center`);
@@ -235,6 +236,7 @@
     // Required fields still empty: outline them for the user
     let missing = 0;
     const seen = new Set();
+    const redBoxes = [];
     for (const el of document.querySelectorAll("form input, form textarea, form select")) {
       const name = el.getAttribute("name");
       if (!name || seen.has(name) || el.type === "hidden") continue;
@@ -264,6 +266,7 @@
           }
         }]);
         missing++;
+        redBoxes.push({ box, name });
         box.style.outline = "3px solid #dc2626";
         box.style.outlineOffset = "4px";
       }
@@ -272,9 +275,16 @@
     document.title = `${missing ? "✏️" : "✅"} ${document.title}`;
     showBanner(
       missing
-        ? `CS Basher filled ${filled} fields. ${missing} required field(s) outlined in red need you, then click Submit application.`
+        ? `CS Basher filled ${filled} fields. ${missing} required field(s) outlined in red need you (click here to go to the next one), then click Submit application.`
         : `CS Basher filled ${filled} fields. Check the answers and click Submit application.`,
-      missing > 0
+      missing > 0,
+      // The next red field still empty
+      missing ? () => {
+        const empty = ({ box, name }) => !Array.from(document.querySelectorAll(`form [name="${CSS.escape(name)}"]`)).some(g =>
+          g.type === "radio" || g.type === "checkbox" ? g.checked : g.type === "file" ? g.files?.length || /success/i.test(box.textContent || "") : !!g.value.trim());
+        const next = redBoxes.find(empty);
+        if (next) window.__jobHunterCommon.goTo(next.box);
+      } : null
     );
 
     return { filled, missing, failed };
