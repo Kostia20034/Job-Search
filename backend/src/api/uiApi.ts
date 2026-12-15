@@ -27,6 +27,7 @@ import { getProfile, updateProfile, replaceResume, getAnswers, forgetAnswer } fr
 import { loadJobFilters, saveJobFilters } from "../filters/jobFilters.js";
 import { ELIGIBLE_JOB_SQL } from "../filters/eligibility.js";
 import { progress } from "../services/runProgress.js";
+import { openIssues } from "../services/githubIssues.js";
 import { maxParallel } from "../auto_apply/applicationWorker.js";
 import { listNotifications, pushPublicKey, addPushSubscription, removePushSubscription } from "../services/notify.js";
 
@@ -102,7 +103,7 @@ async function today() {
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
   const back = later.filter(j => new Date(j.savedAt) < startOfDay);
   return { summary, counts, replies, jobs: [...back, ...jobs], later, mode: settings.mode, sending: await sendsWaiting(), paused: await isPaused(),
-    testMode: settings.autoSubmit.testMode === true, demo: isDemoAccount() };
+    testMode: settings.autoSubmit.testMode === true, demo: isDemoAccount(), issues: await openIssues() };
 }
 
 // A job the user does not want: never queued or shown again (and

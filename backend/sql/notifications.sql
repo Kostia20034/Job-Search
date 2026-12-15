@@ -4,7 +4,7 @@
 
 CREATE TABLE IF NOT EXISTS notifications (
     id SERIAL PRIMARY KEY,
-    -- morning | ready | reply | sent | code
+    -- morning | ready | reply | sent | code | issue
     kind TEXT NOT NULL,
     title TEXT NOT NULL,
     body TEXT NOT NULL DEFAULT '',

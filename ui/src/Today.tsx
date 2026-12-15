@@ -12,6 +12,8 @@ type TodayData = {
   testMode?: boolean;
   demo?: boolean;
   sending: Sending[];
+  // Owner only: open problem reports on GitHub
+  issues?: { number: number; title: string; url: string; createdAt: string }[];
 };
 
 type Sending = { id: number; company: string; title: string; sendAt: string };
@@ -384,6 +386,20 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
 
       {data.testMode && !data.demo && (
         <section className="notice">🧪 Test mode is on: I fill forms but send nothing by myself. Turn it off in Settings.</section>
+      )}
+
+      {!!data.issues?.length && (
+        <section className="notice issues">
+          🐞 <b>{data.issues.length} open problem report{data.issues.length > 1 ? "s" : ""}</b> on GitHub
+          <ul className="lines">
+            {data.issues.slice(0, 5).map(i => (
+              <li key={i.number}>
+                <a href={i.url} target="_blank" rel="noopener noreferrer">#{i.number} {i.title}</a>
+                <span className="muted small date">{day(i.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {interview && (

@@ -18,6 +18,7 @@ import { runWorker } from "./auto_apply/applicationWorker.js";
 import { ensureJobFilters } from "./filters/jobFilters.js";
 import { ensureNotifications, notify } from "./services/notify.js";
 import { routineStep } from "./services/runProgress.js";
+import { scheduleIssueChecks } from "./services/githubIssues.js";
 import { pool } from "./database/connection.js";
 
 // The app's background process: the local server (web UI and Chrome
@@ -141,6 +142,10 @@ async function main() {
     console.error(`Database backup failed: ${message}`);
     void notify("morning", "Today's database backup failed", "See backend/logs/bot.log on your PC.");
   });
+
+  // Owner only (GITHUB_ISSUES_REPO in .env): new problem reports on
+  // GitHub become a notification and a line on Today, checked hourly
+  scheduleIssueChecks();
 
   // Local server: the web UI and the Chrome extension (127.0.0.1 only)
   startExtensionApi();
