@@ -82,6 +82,16 @@ Applications run in separate processes, claimed from PostgreSQL with
 one bad page from stopping the rest, and the database guarantees no
 application is taken twice.
 
+**Why only one at a time by default (`MAX_PARALLEL=1`):** the free AI
+quotas are the limit. All workers share one AI rate limiter, so on free
+models extra workers only wait in line. With paid AI, setting
+`MAX_PARALLEL` to 3-5 (about 300-500 MB of RAM each) and raising the
+daily send cap prepares and sends several times more Greenhouse
+applications, with no code change. Two limits stay on purpose: job
+sites that answer 403/429 are skipped for the run, and Workday, Lever
+and company sites wait for the user's Submit, because those sites block
+bots and the app doesn't get around them.
+
 ## PostgreSQL with JSONB
 
 Jobs and applications are tables; each application's questions, options,
