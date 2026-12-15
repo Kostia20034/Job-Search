@@ -96,10 +96,8 @@ export type Profile = {
       enabled: boolean;
       time: string;
       applications: number;
-      // Share of queued jobs reserved for these locations (default
-      // 0.3 for Chicago and Remote); the rest is any location
+      // Favourite places: jobs there get a higher match score
       preferredLocations?: string[];
-      preferredShare?: number;
       // Set in the web UI (src/settings.ts): who picks jobs, lowest match score
       pick?: "app" | "you";
       minScore?: number;

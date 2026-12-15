@@ -19,10 +19,9 @@ services.
   autoSendWorkday) to say what is on now.
 
 ## Places I like most
-The morning routine saves room for the favourite places: "Save room for
-those places: 3 of 10" means 3 of the day's 10 jobs come from those
-places (when there are enough there); the other 7 are the best matches
-anywhere.
+Jobs in the favourite places (Settings → Morning routine, e.g. Chicago,
+Remote) get a higher match score (up to 15 points), so they come up
+first. "Lowest match score I apply to" skips jobs below that score.
 
 ## Screens
 - **Today**: the next step (what needs the user first), today's numbers,

@@ -47,7 +47,7 @@ async function dailyRun() {
   const youPick = daily.pick === "you";
   const { rows, newJobs } = youPick
     ? { rows: [] as any[], newJobs: 0 }
-    : await enqueueJobs(daily.applications, { locations: daily.preferredLocations, share: daily.preferredShare, minScore: daily.minScore });
+    : await enqueueJobs(daily.applications, { minScore: daily.minScore });
   const greenhouse = rows.filter(r => /greenhouse\.io/i.test(r.application_url)).length;
 
   // Company replies (Gmail, when connected)

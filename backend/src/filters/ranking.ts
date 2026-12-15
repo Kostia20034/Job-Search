@@ -61,27 +61,17 @@ export function dropTwins<T extends JobRow>(rows: T[]): T[] {
   });
 }
 
-// The daily run's pick from scored jobs (best first within each
-// group): every new job at or above minScore (at most 30, even beyond
-// the limit), then older ones by score, with `share` of the limit
-// kept for preferred places. Returns jobs in the order to prepare.
-export function pickJobs<T extends { is_new: boolean; locations: string[] | null; score: number }>(
+// The daily run's pick from scored jobs: every new job at or above
+// minScore (at most 30, even beyond the limit), then older ones by
+// score. Favourite places count through the match score. Returns jobs
+// in the order to prepare.
+export function pickJobs<T extends { is_new: boolean; score: number }>(
   jobs: T[],
   limit: number,
-  options: { places: string[]; share: number; minScore: number }
+  options: { minScore: number }
 ): T[] {
   const good = jobs.filter(j => j.score >= options.minScore).sort((a, b) => b.score - a.score);
-  const preferred = (j: T) => (j.locations ?? []).some(l =>
-    options.places.some(p => p && l.toLowerCase().includes(p.toLowerCase())));
-
   const fresh = good.filter(j => j.is_new).slice(0, 30);
   const total = Math.min(Math.max(limit, fresh.length), 30);
-  const older = good.filter(j => !j.is_new);
-
-  const reserved = Math.round(limit * Math.min(1, Math.max(0, options.share)));
-  const reservedLeft = Math.max(0, reserved - fresh.filter(preferred).length);
-  const placed = older.filter(preferred).slice(0, reservedLeft);
-  const rest = older.filter(j => !placed.includes(j));
-
-  return [...fresh, ...placed, ...rest].slice(0, total);
+  return [...fresh, ...good.filter(j => !j.is_new)].slice(0, total);
 }

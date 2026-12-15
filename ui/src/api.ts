@@ -82,7 +82,7 @@ export type Application = {
 };
 export type Mode = "autopilot" | "manual";
 export type Settings = {
-  dailyRun: { enabled: boolean; time: string; applications: number; preferredLocations: string[]; preferredShare: number;
+  dailyRun: { enabled: boolean; time: string; applications: number; preferredLocations: string[];
     pick: "app" | "you"; minScore: number };
   autoSubmit: { greenhouse: boolean; workday: boolean; dailyCap: number; testMode: boolean };
   // Read only; a change is sent as setMode

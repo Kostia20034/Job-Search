@@ -183,12 +183,8 @@ export default function SettingsScreen() {
         <label>Jobs to apply to each day (new jobs always come first)
           <input type="number" min={0} max={30} value={s.dailyRun.applications} onChange={e => daily({ applications: Number(e.target.value) })} />
         </label>
-        <label>Places I like most (comma separated)
+        <label>Places I like most (comma separated; jobs there get a higher match score)
           <input value={s.dailyRun.preferredLocations.join(", ")} onChange={e => daily({ preferredLocations: e.target.value.split(",").map(x => x.trim()) })} />
-        </label>
-        <label>Save room for those places: <b>{Math.round(s.dailyRun.preferredShare * s.dailyRun.applications)} of {s.dailyRun.applications} daily jobs</b>
-          <input type="range" min={0} max={100} step={10} value={Math.round(s.dailyRun.preferredShare * 100)} onChange={e => daily({ preferredShare: Number(e.target.value) / 100 })} />
-          <span className="muted small">That many jobs each day come from your places (when there are enough there). The rest are the best matches anywhere.</span>
         </label>
         <label className="toggle"><input type="checkbox" checked={s.dailyRun.pick === "you"} onChange={e => daily({ pick: e.target.checked ? "you" : "app" })} /> I pick the jobs myself on Today (the morning routine only finds them)</label>
         <label>Lowest match score I apply to (0 = any): <b>{s.dailyRun.minScore}</b>

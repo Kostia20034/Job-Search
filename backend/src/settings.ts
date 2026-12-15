@@ -11,7 +11,6 @@ export type AppSettings = {
     time: string;
     applications: number;
     preferredLocations: string[];
-    preferredShare: number;
     // "app": the daily run picks and prepares jobs; "you": it only
     // finds them, and the user chooses on Today (Apply prepares one)
     pick: "app" | "you";
@@ -29,7 +28,7 @@ export type AppSettings = {
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  dailyRun: { enabled: true, time: "08:00", applications: 10, preferredLocations: ["Chicago", "Remote"], preferredShare: 0.3, pick: "app", minScore: 50 },
+  dailyRun: { enabled: true, time: "08:00", applications: 10, preferredLocations: ["Chicago", "Remote"], pick: "app", minScore: 50 },
   autoSubmit: { greenhouse: true, workday: false, dailyCap: 10, testMode: false }
 };
 
@@ -93,7 +92,6 @@ export function validSettings(input: any, base: AppSettings): AppSettings {
       preferredLocations: Array.isArray(d.preferredLocations)
         ? d.preferredLocations.map(String).map((l: string) => l.trim().slice(0, 40)).filter(Boolean).slice(0, 10)
         : base.dailyRun.preferredLocations,
-      preferredShare: clamp(d.preferredShare, 0, 1, base.dailyRun.preferredShare),
       pick: d.pick === "app" || d.pick === "you" ? d.pick : base.dailyRun.pick,
       minScore: Math.round(clamp(d.minScore, 0, 90, base.dailyRun.minScore))
     },

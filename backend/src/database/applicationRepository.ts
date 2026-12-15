@@ -10,17 +10,15 @@ export const APP_PLATFORM_SQL = `(
 )`;
 
 // Every new job (posted today or yesterday) first, even beyond the
-// limit (at most 30); then up to the limit by score, with a share
-// (default 3 of 10) reserved for preferred locations (default Chicago
-// or remote). The score is the match score moved by what the app
+// limit (at most 30); then up to the limit by score (favourite places
+// raise the match score). The score is the match score moved by what the app
 // learned from the user's choices; jobs below minScore are not
 // picked (src/filters/ranking.ts). Only eligible jobs
 // (src/filters/eligibility.ts).
 export async function enqueueJobs(
   limit = 5,
-  preferred: { locations?: string[] | undefined; share?: number | undefined; minScore?: number | undefined } = {}
+  preferred: { minScore?: number | undefined } = {}
 ): Promise<{ rows: any[]; newJobs: number }> {
-  const places = preferred.locations?.length ? preferred.locations : ["Chicago", "Remote"];
 
   const candidates = await pool.query(`
     SELECT j.id, j.company_name, j.title, j.application_url, j.locations, ${NEW_JOB_SQL} AS is_new,
@@ -35,7 +33,7 @@ export async function enqueueJobs(
 
   const context = await rankContext();
   const scored = dropTwins(candidates.rows).map(r => ({ ...r, score: rankJob(r, context).score }));
-  const picked = pickJobs(scored, limit, { places, share: preferred.share ?? 0.3, minScore: preferred.minScore ?? 0 });
+  const picked = pickJobs(scored, limit, { minScore: preferred.minScore ?? 0 });
 
   // Inserted in pick order: preparation takes the oldest first
   const result = await pool.query(`

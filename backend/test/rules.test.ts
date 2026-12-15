@@ -216,17 +216,15 @@ test("learning from choices", () => {
   assert.equal(learnFrom([skip("QA Intern", "A"), skip("QA", "B"), skip("QA", "C")], ["word:qa"]).length, 0);
 });
 
-// The daily run's pick: new first, minimum score, place share
+// The daily run's pick: new first, then by score, minimum score
 test("daily job pick", () => {
-  const job = (id: number, score: number, isNew = false, place = "Austin, TX") => ({ id, score, is_new: isNew, locations: [place] });
-  const jobs = [
-    job(1, 40, true), job(2, 90, true), job(3, 70), job(4, 95), job(5, 60, false, "Chicago, IL"), job(6, 30, false, "Remote")
-  ];
+  const job = (id: number, score: number, isNew = false) => ({ id, score, is_new: isNew });
+  const jobs = [job(1, 40, true), job(2, 90, true), job(3, 70), job(4, 95), job(5, 60), job(6, 30)];
   const ids = (list: { id: number }[]) => list.map(j => j.id);
-  // limit 3, one kept for Chicago/Remote, score at least 50
-  assert.deepEqual(ids(pickJobs(jobs, 3, { places: ["Chicago", "Remote"], share: 0.3, minScore: 50 })), [2, 5, 4]);
+  // limit 3, score at least 50: the new one, then the best older ones
+  assert.deepEqual(ids(pickJobs(jobs, 3, { minScore: 50 })), [2, 4, 3]);
   // Without a minimum, new jobs always come first, even beyond the limit
-  assert.deepEqual(ids(pickJobs(jobs, 1, { places: [], share: 0, minScore: 0 })), [2, 1]);
+  assert.deepEqual(ids(pickJobs(jobs, 1, { minScore: 0 })), [2, 1]);
 });
 
 test("modes", () => {
