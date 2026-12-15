@@ -6,6 +6,7 @@ import type { Profile } from "../src/auto_apply/profile.js";
 import { checkLetter } from "../src/coverLetter/coverLetter.js";
 import { learnable } from "../src/api/learnAnswers.js";
 import { fieldName } from "../src/api/sentDetails.js";
+import { valid, isSensitive } from "../src/auto_apply/resolveAnswers.js";
 
 // Profile answers for wordings seen on real forms (Smartsheet,
 // Alarm.com). A fixed profile, not profile.json.
@@ -106,4 +107,40 @@ test("cover letter checks", () => {
   assert.equal(checkLetter(body("I am happy to relocate to Austin."), facts, "Acme"), "location or start promise");
   assert.equal(checkLetter(body(""), facts, "Globex"), "company");
   assert.equal(checkLetter(body("[Your Name]"), facts, "Acme"), "placeholder");
+});
+
+// An AI draft is used only when it is one of the form's own options
+test("AI answers must match the form's real options", () => {
+  const q = (type: string, options: string[] = []) => ({ id: "q", label: "Question", type, options, required: true });
+  const select = q("select", ["Yes", "No"]);
+  assert.equal(valid(select, "Yes"), true);
+  assert.equal(valid(select, "yes"), false, "close is not enough");
+  assert.equal(valid(select, "Maybe"), false, "an invented option");
+  assert.equal(valid(select, ""), false);
+  assert.equal(valid(select, 3), false, "not text");
+
+  const boxes = q("checkbox", ["Python", "Java", "Go"]);
+  assert.equal(valid(boxes, JSON.stringify(["Python", "Go"])), true);
+  assert.equal(valid(boxes, JSON.stringify(["Python", "Rust"])), false, "one invented choice spoils it");
+  assert.equal(valid(boxes, JSON.stringify([])), false);
+
+  assert.equal(valid(q("text"), "I like building APIs."), true, "free text has no options");
+  assert.equal(valid(q("file"), "resume.pdf"), false, "files are never AI answers");
+});
+
+// Legal, consent and personal-identity questions are left for the user
+test("sensitive questions are never answered automatically", () => {
+  const q = (label: string, options: string[] = []) => ({ id: "q", label, type: "select", options, required: true });
+  for (const label of [
+    "I acknowledge the privacy notice",
+    "Do you consent to a background check?",
+    "Are you a U.S. citizen?",
+    "Please select your race",
+    "Veteran status",
+    "Will you sign a non-competition agreement?",
+    "Can you obtain a security clearance?"
+  ]) assert.equal(isSensitive(q(label)), true, label);
+  assert.equal(isSensitive(q("Please confirm", ["I agree", "I do not agree"])), true, "a consent option");
+  assert.equal(isSensitive(q("How many years of Python experience do you have?", ["0-1", "2-3"])), false);
+  assert.equal(isSensitive(q("Are you comfortable working in a team?", ["Yes", "No"])), false);
 });
