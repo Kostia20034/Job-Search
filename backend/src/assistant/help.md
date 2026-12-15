@@ -91,7 +91,11 @@ first. "Lowest match score I apply to" skips jobs below that score.
   setting is on). CAPTCHAs are always for the user.
 - **Other company sites**: press Apply, then in the extension press
   "Fill this page", check, press the site's Submit, then the extension's
-  "I submitted this". It still works after Submit moved the tab to a
+  "I submitted this". On company sites the AI drafts more (written
+  answers, skill self-ratings from the resume, the closest "how did you
+  hear" choice) because you check everything there; its drafts are
+  outlined in yellow until you change them. Work permission, citizenship,
+  sponsorship and legal agreements still stay for you (red if required). It still works after Submit moved the tab to a
   thanks page or another address: the extension remembers the job it
   filled in that tab (until the tab is closed). Or press "I sent it" in
   Applications (also for Greenhouse jobs sent after "Open & fill").

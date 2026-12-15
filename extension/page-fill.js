@@ -63,9 +63,23 @@
       .map(id => text(document.getElementById(id))).filter(Boolean).join(" ");
     // Ashby and others point the label at the field's name, not its id
     const byName = !byFor && el.name && document.querySelector(`label[for="${CSS.escape(el.name)}"]`);
-    return text(byFor) || text(byName) || labelledBy || el.getAttribute("aria-label") ||
-      text(el.closest("label")) || el.getAttribute("placeholder") || nearbyText(el);
+    const named = text(byFor) || text(byName) || labelledBy || el.getAttribute("aria-label") || text(el.closest("label"));
+    if (named) return named;
+    // A hint like "Please enter" or "YYYY-MM" is not the question: the
+    // text above the field is (with a format hint kept after it)
+    const hint = (el.getAttribute("placeholder") || "").trim();
+    if (hint && !GENERIC_HINT.test(hint)) return hint;
+    const near = nearbyText(el);
+    if (near && hint && FORMAT_HINT.test(hint)) return `${near} (${hint})`;
+    return near || hint;
   }
+
+  const FORMAT_HINT = /^[ymd]{1,4}(?:[\/\-. ][ymd]{1,4}){0,2}$/i;
+  const GENERIC_HINT = new RegExp(`^(?:please )?(?:enter|select|choose|type|input|fill in)\\b.{0,25}$|${FORMAT_HINT.source}`, "i");
+
+  // "3.Questions", "Step 2: My Information", "5. Submit Application":
+  // a step of the form, not a question
+  const STEP_HEADING = /^(?:step\s*)?\d+\s*[.):]\s*[^?]{1,35}$/i;
 
   // Question text near a group of radios/checkboxes or an unlabelled field
   // Text that is a choice itself ("Yes", "No") is not the question.
@@ -81,10 +95,30 @@
   // The closest question text above the field (text further up the
   // page, like a resume box's "or drag and drop here", is not it)
   function nearbyText(el) {
+    return siblingText(el) || headingText(el);
+  }
+
+  // The nearest block of text right before the field (or one of its
+  // containers), stopping at another field: the usual "question in a
+  // plain div above the answer" layout
+  function siblingText(el) {
+    let node = el;
+    for (let i = 0; i < 5 && node && node !== document.body; i++, node = node.parentElement) {
+      for (let s = node.previousElementSibling; s; s = s.previousElementSibling) {
+        if (isOurs(s) || !visible(s)) continue;
+        if (s.matches("input, textarea, select") || s.querySelector('input:not([type="hidden"]), textarea, select, [role="radio"], button[aria-pressed]')) break;
+        const t = text(s);
+        if (t && t.length < 400 && !isChoice(s) && !STEP_HEADING.test(t) && !GENERIC_HINT.test(t)) return t;
+      }
+    }
+    return "";
+  }
+
+  function headingText(el) {
     let node = el.parentElement;
     for (let i = 0; i < 4 && node; i++, node = node.parentElement) {
       const before = [...node.querySelectorAll("legend, label, [class*='label' i], [class*='question' i], h3, h4, p, span")]
-        .filter(h => text(h) && !isChoice(h) && !h.querySelector("input, textarea, select") && text(h).length < 400 &&
+        .filter(h => text(h) && !isChoice(h) && !h.querySelector("input, textarea, select") && text(h).length < 400 && !STEP_HEADING.test(text(h)) &&
           !h.contains(el) && (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
       const outer = before.filter(h => !before.some(o => o !== h && o.contains(h)));
       if (outer.length) return text(outer[outer.length - 1]);
@@ -199,7 +233,10 @@
         box: inputs[0].closest("fieldset, [role='radiogroup'], [role='group']") || inputs[0].parentElement });
     }
 
-    return fields;
+    // A styled dropdown shows a search box in front of the hidden list
+    // it fills: one question, answered through the list
+    return fields.filter(f => !((f.type === "text" || f.type === "combobox") && fields.some(s =>
+      s.type === "select" && s.label === f.label && s.el.parentElement?.parentElement?.parentElement?.contains(f.el))));
   }
 
   // What the field holds now, as text ("" when empty)
@@ -283,7 +320,7 @@
     [/address line 1|street|^address$/i, p => p.address.street],
     [/^city|town/i, p => p.address.city],
     [/^state|province/i, p => p.address.state],
-    [/postal|zip/i, p => p.address.zipCode],
+    [/postal|zip|post ?code/i, p => p.address.zipCode],
     [/^country/i, p => p.address.country],
     [/linkedin/i, p => p.linkedin],
     [/github/i, p => p.github],
@@ -368,6 +405,18 @@
   let profile = null;
   let resume = null;
   let skipWarning = false;
+  // Fields an AI draft filled ("type:id"): outlined in yellow until the
+  // user changes them
+  const drafts = new Set();
+  const draftKey = field => `${field.type}:${field.id}`;
+  function markDraft(field) {
+    const key = draftKey(field);
+    drafts.add(key);
+    const box = field.box || field.el;
+    const clear = () => drafts.delete(key);
+    box?.addEventListener("input", clear, { once: true });
+    box?.addEventListener("change", clear, { once: true });
+  }
 
   async function fillPage() {
     profile = profile || await send({ type: "pg-profile" });
@@ -465,7 +514,11 @@
       } else {
         for (const answer of result.answers) {
           const q = questions.find(q => q.id === answer.id);
-          if (q && answer.value && await fill(q.field, answer.value)) { filled++; answered.add(q.id); }
+          if (q && answer.value && await fill(q.field, answer.value)) {
+            filled++;
+            answered.add(q.id);
+            if (answer.source === "AI") markDraft(q.field);
+          }
         }
       }
       // Questions still empty: learn what the user types there
@@ -486,7 +539,9 @@
         label: f.label.slice(0, 80), type: f.type, required: f.required, empty: isEmpty(f)
       }))
     });
+    const drafted = readFields().filter(f => drafts.has(draftKey(f))).length;
     status(`${filled} field(s) filled.` +
+      (drafted ? `\n🟨 ${drafted} AI draft(s) in yellow: read them, change anything.` : "") +
       (missing ? "\nFill the red fields, check the page, then submit." : "\nCheck the page, then submit.") +
       "\nAfter submitting, press \"I submitted this\".");
   }
@@ -495,9 +550,10 @@
     const missing = [];
     for (const field of readFields()) {
       const empty = field.required && isEmpty(field);
+      const draft = !isEmpty(field) && drafts.has(draftKey(field));
       if (field.box?.style) {
-        field.box.style.outline = empty ? "2px solid #dc2626" : "";
-        field.box.style.outlineOffset = empty ? "2px" : "";
+        field.box.style.outline = empty ? "2px solid #dc2626" : draft ? "2px solid #eab308" : "";
+        field.box.style.outlineOffset = empty || draft ? "2px" : "";
       }
       if (empty) missing.push({ label: field.label.slice(0, 80), box: field.box || field.el });
     }

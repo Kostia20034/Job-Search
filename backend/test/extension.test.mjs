@@ -369,3 +369,63 @@ test("Greenhouse form inside a company page is filled from what the app prepared
     await browser.close();
   }
 });
+
+// Real misses from company sites: Yes/No questions read as the step
+// heading ("3.Questions"), boxes read as their hint ("Please enter",
+// "YYYY-MM"), a styled dropdown counted twice, "postcode"; AI drafts
+// are outlined in yellow until the user changes them
+test("Fill this page reads the real question and marks AI drafts", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const profile = { ...PROFILE, address: { zipCode: "60601" } };
+    const body = `<form><label for="fn">First Name *</label><input id="fn"><label for="ln">Last Name *</label><input id="ln">
+<h3>3.Questions</h3>
+<div class="q"><div>Do you have a valid driver's license? *</div>
+  <div><label><input type="radio" name="dl" value="y" required>Yes</label><label><input type="radio" name="dl" value="n">No</label></div></div>
+<div class="q"><div>Graduation month</div><div><input id="grad" placeholder="YYYY-MM"></div></div>
+<div class="q"><div>Referral code</div><div><input id="ref" placeholder="Please enter"></div></div>
+<label for="start">How soon can you start? *</label>
+<div class="w"><select id="start" style="display:none"><option value="">Select</option><option value="now">Immediately</option><option value="later">1-3 Months</option></select>
+  <div><input id="start-search" aria-label="How soon can you start? *"></div></div>
+<label for="pc">postcode</label><input id="pc">
+</form>
+<script>
+  window.sent = [];
+  window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(
+    m.type === "pg-profile" ? ${JSON.stringify(profile)} :
+    m.type === "pg-answers" ? (sent = m.questions, { answers: [
+      { id: "radio:dl", value: "Yes", source: "AI" }, { id: "start", value: "Immediately", source: "AI" }, { id: "grad", value: "2027-05", source: "Profile" }
+    ], unanswered: [] }) : { ok: true }), 10) } };
+</script>`;
+    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://careers.acme.com/apply");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+
+    const state = await page.evaluate(`(${() => ({
+      asked: sent.map(q => q.label).sort(),
+      license: document.querySelector('input[name="dl"]:checked')?.value,
+      start: document.getElementById("start").value,
+      postcode: document.getElementById("pc").value,
+      status: document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="status"]').textContent
+    })})()`);
+    assert.deepEqual(state.asked, ["Do you have a valid driver's license?", "Graduation month (YYYY-MM)", "How soon can you start?", "Referral code"]);
+    assert.equal(state.license, "y");
+    assert.equal(state.start, "now");
+    assert.equal(state.postcode, "60601");
+    assert.match(state.status, /2 AI draft\(s\) in yellow/);
+
+    // Yellow on the two AI drafts, not on the answer from the profile
+    const yellow = "rgb(234, 179, 8) solid 2px";
+    const outlines = () => page.evaluate(`[${[".w", 'label:has(input[name="dl"])', "#grad"].map(s => `document.querySelector(${JSON.stringify(s)}).style.outline`)}]`);
+    assert.deepEqual(await outlines(), [yellow, yellow, ""]);
+
+    // Changed by the user: no longer a draft
+    await page.evaluate(`(${() => { const s = document.getElementById("start"); s.value = "later"; s.dispatchEvent(new Event("change", { bubbles: true })); }})()`);
+    await page.waitForFunction(`document.querySelector(".w").style.outline === ""`, null, { timeout: 5000 });
+  } finally {
+    await browser.close();
+  }
+});
