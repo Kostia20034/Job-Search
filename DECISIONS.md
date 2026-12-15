@@ -149,6 +149,46 @@ levels.
 **Why:** showing the app should never send fake applications to real
 companies.
 
+## The online demo is a website, not a server
+
+People try the app at kostia20034.github.io/demo before downloading:
+the real screens with a made-up student, a tutorial, and the extension
+filling a sample form, all scripted in the browser.
+
+**Why:** a hosted copy of the app (for example on Railway) could not
+show the main thing anyway, because the extension fills forms in the
+visitor's own browser on their own PC. It would also cost money, use
+the owner's free AI quota for strangers, and fill real companies' forms
+from a server. Static files on GitHub Pages are free, need no upkeep and
+can be removed by deleting one folder.
+
+## One way to talk to the app: the web UI
+
+The app is used through its own web UI, with phone notifications for
+what happened. A Telegram bot and a "fix missed fields" button were
+removed.
+
+**Why:** two ways of doing the same things doubled the work and the
+places things could go wrong; the web UI already does everything, and
+missed fields are fixed by the developer from `npm run issues`.
+
+## Favourite places only raise the match score
+
+Places the user likes add points to a job's match score; there is no
+reserved share of the daily jobs for them.
+
+**Why:** a fixed share was hard to explain and could pick a weaker job
+just for its city. One score, with plain reasons, is easy to follow.
+
+## Updates and problem reports stay simple
+
+Settings → Updates installs the newest version and keeps personal files.
+"Something not working?" only collects what the user writes and saves
+it as a file they can send; nothing is sent automatically.
+
+**Why:** friends aren't expected to use git, and a problem report should
+never carry personal data the user didn't type.
+
 ## Simple to install
 
 One double-click installer for Windows, one Terminal line for Mac; keys
