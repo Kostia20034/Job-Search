@@ -6,6 +6,11 @@
 
 <p align="center"><a href="https://kostia20034.github.io/demo/"><b>▶ Try the demo in your browser</b></a> · a 1-minute tutorial, nothing to install</p>
 
+<p align="center">
+  <img src="docs/today.png" width="49%" alt="Today: one job at a time with its match score and reasons">
+  <img src="docs/extension.png" width="49%" alt="The Chrome extension fills a company's form and outlines the one required field it left for you">
+</p>
+
 ---
 
 ## Install in 3 steps
