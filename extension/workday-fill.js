@@ -67,9 +67,17 @@
     return target.checked;
   }
 
-  const promptOptions = async ms => {
+  // The open list's options. Workday marks a field's chosen value
+  // ("United States of America (+1)" in Country Phone Code) the same
+  // way: chosen values and anything inside another field are skipped,
+  // or that field's value is read as this list (GitHub issue #3).
+  const promptOptions = async (ms, field = null) => {
     for (let waited = 0; waited < ms; waited += 100) {
-      const options = [...document.querySelectorAll('[data-automation-id="promptOption"], [role="option"]')].filter(visible);
+      const options = [...document.querySelectorAll('[data-automation-id="promptOption"], [role="option"]')].filter(o => {
+        if (!visible(o) || o.closest('[data-automation-id="selectedItem"], [data-automation-id="selectedItemList"]')) return false;
+        const owner = o.closest('[data-automation-id^="formField-"]');
+        return !owner || owner === field?.container;
+      });
       if (options.length) return options;
       await sleep(100);
     }
@@ -90,7 +98,7 @@
     setValue(input, value);
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true }));
     await sleep(300);
-    const options = (await promptOptions(2500)).filter(o => !/^no items|^back$/i.test(text(o)));
+    const options = (await promptOptions(2500, field)).filter(o => !/^no items|^back$/i.test(text(o)));
     const option = pickBest(options, value) || (firstResult ? options[0] : null);
     if (option) { option.click(); await sleep(700); }
     escape();
@@ -107,7 +115,7 @@
     if (!search) {
       input.focus();
       input.click();
-      let options = await promptOptions(1000);
+      let options = await promptOptions(1000, field);
       for (let level = 0; level < 3 && isEmpty(field) && options.length; level++) {
         const option = pickBest(options, value) ||
           categories.map(c => options.find(o => c.test(text(o)))).find(Boolean);
@@ -119,7 +127,7 @@
         }
         option.click();
         await sleep(700);
-        options = await promptOptions(1500);
+        options = await promptOptions(1500, field);
       }
       escape();
       await sleep(200);
