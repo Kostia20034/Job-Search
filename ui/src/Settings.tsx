@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AiKeys } from "./Keys";
+import { IS_DEMO } from "./api";
 import { AboutApp } from "./About";
 import { GmailCard } from "./Gmail";
 import { JobFiltersCard } from "./JobFilters";
@@ -169,10 +170,10 @@ export default function SettingsScreen() {
         <p className="muted small">I never send anything you didn't allow: in Autopilot, choosing it is your OK, up to the daily limit below. {saved}</p>
       </section>
       <Learning />
-      <BotControls />
-      <AppUpdate />
-      <PhoneAccess />
-      <AiKeys />
+      {!IS_DEMO && <BotControls />}
+      {!IS_DEMO && <AppUpdate />}
+      {!IS_DEMO && <PhoneAccess />}
+      {!IS_DEMO && <AiKeys />}
       <Appearance />
       <JobFiltersCard />
 
@@ -206,9 +207,9 @@ export default function SettingsScreen() {
         </label>
       </section>
 
-      <GmailCard />
+      {!IS_DEMO && <GmailCard />}
 
-      <ReportProblem />
+      {!IS_DEMO && <ReportProblem />}
       <AboutApp />
 
       <div className="row">
