@@ -99,6 +99,9 @@ export type ResolveInput = {
   // submit: approved answers only; review: no new answers;
   // batch: learned answers and AI drafts too
   mode: "batch" | "review" | "submit";
+  // Company sites ("Fill this page"): AI drafts more freely (groq.ts
+  // DRAFT_RULES), because the user reviews every field before Submit
+  draftMore?: boolean;
   onProgress?: (stage: string) => void;
 };
 
@@ -109,6 +112,7 @@ export async function resolveAnswers({
   context,
   jobDescription,
   mode,
+  draftMore = false,
   onProgress = () => {}
 }: ResolveInput): Promise<{
   answers: Map<string, SavedAnswer>;
@@ -301,7 +305,8 @@ const authorizationKnown =
           aiQuestions,
           aiProfile,
           resume,
-          jobDescription
+          jobDescription,
+          draftMore
         );
 
         for (const a of generated) {

@@ -627,8 +627,16 @@ function heardAboutAnswer(question: Question, source: string): AIAnswer | null {
     matches = matches.filter(o => /job|posting|listing|ad\b/i.test(o));
   }
 
+  // No option names the site: a job board (LinkedIn, Indeed, ...) is
+  // the one "Job board or job site" option
+  if (!matches.length && JOB_BOARDS.test(source)) {
+    matches = question.options.filter(o => /job (?:board|site|posting|search)|online job|job listing/i.test(o));
+  }
+
   return matches.length === 1 ? answer(question, matches[0]!, "source") : null;
 }
+
+const JOB_BOARDS = /linkedin|indeed|handshake|glassdoor|ziprecruiter|simplify|monster|dice|wellfound|built ?in/i;
 
 function noAnswer(question: Question, reason: string): AIAnswer | null {
   if (CHOICE_TYPES.includes(question.type)) {

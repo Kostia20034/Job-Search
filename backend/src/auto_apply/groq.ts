@@ -162,6 +162,30 @@ OUTPUT:
 }
 `;
 
+// Added on company sites ("Fill this page"): the user reviews every
+// field there before pressing the site's Submit, and AI drafts are
+// outlined in yellow. The rules above still apply in full.
+export const DRAFT_RULES = `
+DRAFT MODE (the candidate reviews every answer before submitting):
+- Prefer a grounded best draft over needs_user_input for questions
+  about motivation, interests, preferences, self-assessment, projects
+  and how the candidate found the job.
+- Skill self-ratings ("rate your proficiency in C++, Java, SQL on a
+  scale of 1-5"): base each rating only on the resume. Used in a job or
+  project: a solid rating; only listed: a modest one; not in the resume:
+  the lowest rating or "no experience". Be modest; never claim expert.
+- "Describe a project where you used X": pick a real project from the
+  resume and describe only what the resume says about it.
+- "How did you hear about us" choices: when profile data gives the
+  source, pick the closest option (a job board or job site for
+  LinkedIn, Indeed or Handshake).
+- Start dates and availability: only from the graduation date and
+  profile.preferences; otherwise needs_user_input.
+- Still return needs_user_input for work authorization, citizenship,
+  sponsorship, immigration status, legal terms and agreements,
+  references, referral names, and any fact not in the profile or resume.
+`;
+
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
@@ -501,7 +525,8 @@ async function processBatch(
   questions: Question[],
   profile: unknown,
   resume: string,
-  jobDescription: string
+  jobDescription: string,
+  draft: boolean
 ): Promise<AIAnswer[]> {
 
   const content = JSON.stringify({
@@ -519,7 +544,7 @@ async function processBatch(
     try {
       const text = await withLock(provider.lockKey, () => withRetry(() => {
         requests++;
-        return provider.call(content);
+        return draft ? provider.call(content, SYSTEM_PROMPT + DRAFT_RULES) : provider.call(content);
       }));
 
       const answers = validateAnswers(JSON.parse(text), questions);
@@ -549,8 +574,8 @@ async function processBatch(
         const middle = Math.ceil(questions.length / 2);
 
         return [
-          ...await processBatch(questions.slice(0, middle), profile, resume, jobDescription),
-          ...await processBatch(questions.slice(middle), profile, resume, jobDescription)
+          ...await processBatch(questions.slice(0, middle), profile, resume, jobDescription, draft),
+          ...await processBatch(questions.slice(middle), profile, resume, jobDescription, draft)
         ];
       }
 
@@ -610,7 +635,9 @@ export async function generateAnswers(
   questions: Question[],
   profile: unknown,
   resume: string,
-  jobDescription = ""
+  jobDescription = "",
+  // Company sites: draft more (DRAFT_RULES); the user reviews it all
+  draft = false
 ): Promise<AIAnswer[]> {
 
   if (questions.length === 0) {
@@ -648,7 +675,8 @@ export async function generateAnswers(
       batch,
       profile,
       resume,
-      jobDescription
+      jobDescription,
+      draft
     );
 
     answers.push(...batchAnswers);

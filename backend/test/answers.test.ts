@@ -14,7 +14,7 @@ test("profile answers", () => {
   const profile = {
     employment: { company: "Acme" },
     applicationInfo: {
-      hourlyRate: 30, annualSalary: 75000, atLeast18: true,
+      hourlyRate: 30, annualSalary: 75000, atLeast18: true, heardAbout: "LinkedIn",
       defaultNo: { restrictiveAgreement: true }
     },
     voluntaryIdentification: {
@@ -45,6 +45,9 @@ test("profile answers", () => {
   assert.equal(fallback("What is your desired salary?*", [], "text"), "$30/hour");
   assert.equal(fallback("Expected hourly pay range", ["$20 - $25/hr", "$26 - $35/hr", "$36+/hr"]), "$26 - $35/hr");
   assert.equal(fallback("What is your expected annual base salary?", [], "text"), "$75,000");
+  // No option names LinkedIn: it is the job board option (Wolverine)
+  assert.equal(fallback("How did you hear about this job?", ["Job board or job site", "Our careers website", "Contacted by one of our recruiters", "Social media or online content", "Other"]), "Job board or job site");
+  assert.equal(fallback("How did you hear about us?", ["LinkedIn - Job Posting", "LinkedIn - Company Post", "Job board"]), "LinkedIn - Job Posting");
 });
 
 // Website / portfolio links and Lever "Title | hint" labels

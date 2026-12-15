@@ -72,7 +72,8 @@ export async function answerForApplication(
     jobDescription: typeof jobDescription === "string"
       ? jobDescription.slice(0, JOB_DESCRIPTION_LIMIT)
       : "",
-    mode: "batch"
+    mode: "batch",
+    draftMore: platform === "page"
   });
 
   // Keep answers and questions of every step, newest first
