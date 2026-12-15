@@ -10,8 +10,6 @@ const data: Any = structuredClone(sample);
 let paused = false;
 const NOT_IN_DEMO = { ok: false, message: "That's for the full version. In the demo nothing runs or is saved." };
 
-export const DEMO_DOWNLOAD = "https://github.com/Kostia20034/Job-Search#readme";
-
 function jobOf(id: number) {
   return data.today.jobs.find((j: Any) => j.id === id) ?? data.today.later.find((j: Any) => j.id === id);
 }

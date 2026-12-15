@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api, connect, setToken } from "./api";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { api, connect, setToken, IS_DEMO } from "./api";
 import Setup, { type ProfileData } from "./Setup";
 import Today from "./Today";
 import Applications from "./Applications";
@@ -13,6 +13,11 @@ import { RestartButton } from "./Restart";
 import { CodeBox } from "./Gmail";
 import { PhoneApp, isPhoneView } from "./Phone";
 import Assistant, { type Screen } from "./Assistant";
+
+// Demo website only (npm run build:demo); not in the real app's build
+const DemoLayer = import.meta.env.VITE_DEMO === "1"
+  ? lazy(() => import("./demo/DemoLayer").then(m => ({ default: m.DemoLayer })))
+  : () => null;
 
 // Simple line icons (24px grid)
 const ICON = {
@@ -115,8 +120,8 @@ export default function App() {
           ))}
         </nav>
         <PauseButton />
-        <AccountSwitch account={account} />
-        {account === "me" && <RestartButton />}
+        {!IS_DEMO && <AccountSwitch account={account} />}
+        {account === "me" && !IS_DEMO && <RestartButton />}
         <button className="theme-switch" onClick={() => setThemeState(setTheme(theme === "dark" ? "light" : "dark"))}>
           <Icon d={theme === "dark" ? ICON.sun : ICON.moon} />
           <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
@@ -124,7 +129,7 @@ export default function App() {
       </header>
       <main>
         {account === "demo" && <DemoBanner />}
-        <CodeBox />
+        {IS_DEMO ? <Suspense fallback={null}><DemoLayer go={p => openScreen(p)} /></Suspense> : <CodeBox />}
         {tab === "today" && <Today name={name} onLoggedOut={() => setReady(false)} onApplications={() => setTab("applications")} onSettings={() => { setTab("more"); setMore("settings"); }} />}
         {tab === "applications" && <Applications />}
         {tab === "more" && (
@@ -140,7 +145,7 @@ export default function App() {
           </>
         )}
       </main>
-      <Assistant screen={screen} onOpen={openScreen} />
+      {!IS_DEMO && <Assistant screen={screen} onOpen={openScreen} />}
     </div>
   );
 }

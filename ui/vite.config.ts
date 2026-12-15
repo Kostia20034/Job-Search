@@ -14,5 +14,7 @@ export default defineConfig(({ mode }) => mode === "demo"
     }
   : {
       plugins: [react()],
+      // Folds the demo branches away, so the demo files are not in this build
+      define: { "import.meta.env.VITE_DEMO": JSON.stringify("0") },
       server: { proxy: { "/api": "http://127.0.0.1:4317" } }
     });
