@@ -3,7 +3,6 @@ import http from "node:http";
 import { chat } from "../assistant/assistant.js";
 import { keyStatus, saveKeys } from "./keysApi.js";
 import { recordApplied, deleteManual } from "../database/manualApplications.js";
-import { problemReport } from "../services/problemReport.js";
 import { updateStatus, startUpdate } from "../services/appUpdate.js";
 import { phoneStatus, enablePhone } from "../services/phoneAccess.js";
 import path from "node:path";
@@ -289,7 +288,6 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   }
   else if (route === "GET /update") json(res, 200, await updateStatus());
   else if (route === "POST /update") json(res, 200, actions.restart ? await startUpdate(actions.restart) : { ok: false, message: "Not available." });
-  else if (route === "GET /report") json(res, 200, { text: await problemReport() });
   else if (route === "GET /job-filters") json(res, 200, await jobFiltersView());
   else if (route === "PUT /job-filters") { await saveJobFilters(await body(req)); json(res, 200, await jobFiltersView()); }
   // Phone view: notifications, and phones that get them

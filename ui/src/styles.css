@@ -300,5 +300,7 @@ code { font-size: 13px; background: var(--soft); padding: 1px 6px; border-radius
 .tech-group h3 { font-size: 15px; margin: 18px 0 6px; }
 .applied-elsewhere { margin-top: 18px; border-top: 1px solid var(--line, #ddd); padding-top: 12px; }
 .applied-elsewhere textarea { width: 100%; margin: 6px 0; }
-.about-app ul { padding-left: 18px; margin: 8px 0 0; display: grid; gap: 8px; }
-.about-app li { line-height: 1.45; }
+.about-app h3 { font-size: 15px; margin: 14px 0 4px; }
+.about-app ul { padding-left: 20px; margin: 0; display: grid; gap: 3px; }
+.report-form { display: grid; gap: 8px; margin: 8px 0; }
+.report-form button { justify-self: start; }

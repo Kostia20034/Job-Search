@@ -30,11 +30,11 @@ only form questions (and chat messages) go to the free AI services.
   (light/dark), the morning routine (on/off, time, how many jobs, favourite
   places), sending by itself (Greenhouse, Workday, daily limit),
   Updates (Update now: newest version from GitHub; profile, answers,
-  keys, resume and applications are kept), "Save a problem report" (a
-  text file with the version, system and recent log, personal details
-  removed, to attach to a GitHub issue), and "What this app does and
-  doesn't do" (what goes to the AI, nothing sent without OK, sites may
-  not like automated applications).
+  keys, resume and applications are kept), "Something not working?" (the
+  user writes down each problem; Save report downloads them as a text
+  file with the app version, to attach to a GitHub issue), and "What this
+  app does and doesn't do" (what the AI sees, nothing sent without OK,
+  sites may not allow automated applications).
 
 ## Statuses
 - Waiting: queued for preparation. Preparing: being filled now.

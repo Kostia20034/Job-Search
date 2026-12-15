@@ -347,19 +347,6 @@ test("Autopilot never turns on Workday's Submit; Manual turns it off", async () 
   assert.equal(modeOf({ ...withMode(on, "manual"), autoSubmit: { ...on.autoSubmit, greenhouse: false } }), "custom");
 });
 
-test("Problem report removes personal details", async () => {
-  const { scrub } = await import("../src/services/problemReport.js");
-  const out = scrub(
-    'Jane Doe <jane.doe@mail.com> (312) 555-0199 https://x.com/apply?token=abc#frag GROQ key=gsk_123 {"password": "hunter2"} id ' + "a".repeat(40) + " a key problem",
-    ["Jane", "Doe"]
-  );
-  for (const secret of ["Jane", "Doe", "jane.doe", "555-0199", "token=abc", "frag", "gsk_123", "hunter2", "a".repeat(40)]) {
-    assert.ok(!out.includes(secret), `${secret} left in: ${out}`);
-  }
-  assert.ok(out.includes("https://x.com/apply"));
-  assert.ok(out.includes("a key problem"));
-});
-
 test("Update never overwrites personal files", async () => {
   const { copyOver } = await import("../src/services/appUpdate.js");
   const { mkdtemp, mkdir, writeFile, readFile } = await import("node:fs/promises");

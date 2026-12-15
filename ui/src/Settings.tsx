@@ -277,27 +277,57 @@ export default function SettingsScreen() {
   );
 }
 
-// "Report a problem": saves a text file (version, system, recent log with
-// personal details removed) to attach to a GitHub issue
+// "Report a problem": the user writes down each problem; "Save report"
+// downloads just those (plus the app version and system) to attach to a
+// GitHub issue. Kept in this browser until saved.
+type Problem = { where: string; what: string; link: string; at: string };
+const PLACES = ["Installing", "Today / job list", "Greenhouse", "Lever", "Workday", "Ashby", "A company's own site", "Gmail", "Phone", "Something else"];
+
 function ReportProblem() {
+  const [list, setList] = useState<Problem[]>(() => JSON.parse(localStorage.getItem("problems") ?? "[]"));
+  const [where, setWhere] = useState(PLACES[0]!);
+  const [what, setWhat] = useState("");
+  const [link, setLink] = useState("");
   const [message, setMessage] = useState("");
-  const save = async () => {
-    setMessage("Making the report…");
-    const r = await api<{ text: string }>("/report").catch(() => null);
-    if (!r) return setMessage("Can't reach the app.");
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([r.text], { type: "text/plain" }));
-    link.download = `cs-basher-report-${new Date().toISOString().slice(0, 10)}.txt`;
-    link.click();
-    URL.revokeObjectURL(link.href);
-    setMessage("Saved to your Downloads. Open it first to check what it says, then attach it to a new issue.");
+  const keep = (next: Problem[]) => { setList(next); localStorage.setItem("problems", JSON.stringify(next)); };
+
+  const add = () => {
+    keep([...list, { where, what: what.trim(), link: link.trim(), at: new Date().toLocaleString() }]);
+    setWhat(""); setLink(""); setMessage("");
   };
+  const save = async () => {
+    const version = await api<{ current: string | null }>("/update").then(r => r.current?.slice(0, 7) ?? "unknown").catch(() => "unknown");
+    const text = [
+      `CS Basher problem report (version ${version}, ${navigator.platform})`,
+      "",
+      ...list.map((p, i) => [`${i + 1}. ${p.where} (${p.at})`, `   ${p.what.replace(/\n/g, "\n   ")}`, p.link ? `   Job: ${p.link}` : ""].filter(Boolean).join("\n"))
+    ].join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    a.download = `cs-basher-problems-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    keep([]);
+    setMessage("Saved to your Downloads. Attach it to a new issue on GitHub.");
+  };
+
   return (
     <section className="card">
       <h2>Something not working?</h2>
-      <p className="muted">Save a report and send it with a new issue on GitHub. It has the app's version, your system and the recent log, with your name, email, phone and keys taken out.</p>
+      <p className="muted">Write down each problem. Then save the report and attach it to a new issue on GitHub.</p>
+      <div className="report-form">
+        <select value={where} onChange={e => setWhere(e.target.value)}>{PLACES.map(p => <option key={p}>{p}</option>)}</select>
+        <textarea rows={3} value={what} onChange={e => setWhat(e.target.value)} placeholder="What happened? What did you expect?" />
+        <input value={link} onChange={e => setLink(e.target.value)} placeholder="Job link (optional)" />
+        <button onClick={add} disabled={!what.trim()}>+ Add problem</button>
+      </div>
+      {list.length > 0 && (
+        <ol className="small">
+          {list.map((p, i) => <li key={i}><b>{p.where}:</b> {p.what} <a href="#" onClick={e => { e.preventDefault(); keep(list.filter((_, j) => j !== i)); }}>remove</a></li>)}
+        </ol>
+      )}
       <div className="row">
-        <button onClick={save}>📄 Save a problem report</button>
+        <button className="primary" onClick={save} disabled={!list.length}>📄 Save report ({list.length})</button>
         <a href="https://github.com/Kostia20034/Job-Search/issues/new?template=problem.yml" target="_blank" rel="noopener">Open a new issue ↗</a>
       </div>
       {message && <p className="muted small">{message}</p>}
