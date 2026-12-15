@@ -29,6 +29,19 @@ export const GREENHOUSE_CODE: CodeSource = {
   extract: ({ text }) => /security code[^:]*:\s*([A-Za-z0-9]{6,10})\b/i.exec(text)?.[1] ?? null
 };
 
+// Several Greenhouse applications can be sent at once: each takes only
+// a code from an email that names its company (else the code box)
+export function greenhouseCodeFor(company: string): CodeSource {
+  const name = company.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  return {
+    query: GREENHOUSE_CODE.query,
+    extract: email => {
+      const text = `${email.text} ${email.html}`.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ");
+      return name && text.includes(name) ? GREENHOUSE_CODE.extract(email) : null;
+    }
+  };
+}
+
 // Workday's account verification link. Only a link to the same
 // Workday site (host) is accepted, so no other link is ever opened.
 export function workdayVerificationLink(host: string): CodeSource {

@@ -127,3 +127,11 @@ test("morning routine countdown", async () => {
   assert.equal(await started, true);
   assert.equal(await countdownBeforeRun(10), true);
 });
+
+// Sends side by side: each takes only a code from an email naming its company
+test("Greenhouse code for one company", async () => {
+  const { greenhouseCodeFor } = await import("../src/services/gmailCodes.js");
+  const email = { text: "Copy and paste this security code: Ab12Cd34 into your application to Built Technologies.", html: "" };
+  assert.equal(greenhouseCodeFor("Built Technologies").extract(email as any), "Ab12Cd34");
+  assert.equal(greenhouseCodeFor("Amperesand").extract(email as any), null);
+});

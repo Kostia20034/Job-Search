@@ -98,6 +98,8 @@ then counts as today's run (the scheduled one is skipped). At the set
 time Today first shows "Morning routine starts in 1:00" with Start now
 and Cancel today's run. The PC must be on (the app starts by itself when
 Windows starts).
+Pressing Send on several Greenhouse applications sends up to 3 at once,
+each in its own minimized window.
 While it runs, Today shows what it is doing (finding jobs, reading
 descriptions, picking, checking email, filling applications), how many
 applications are ready, which company is being filled, and about when
