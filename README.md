@@ -2,6 +2,8 @@
 
 <h1 align="center">CS Basher</h1>
 
+<p align="center"><a href="https://github.com/Kostia20034/Job-Search/actions/workflows/ci.yml"><img src="https://github.com/Kostia20034/Job-Search/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a></p>
+
 <p align="center">Finds internship and new-grad software jobs every morning, fills in the applications for you, and sends only the ones you allow.<br>Runs on your own computer. Free.</p>
 
 <p align="center"><a href="https://kostia20034.github.io/demo/"><b>▶ Try the demo in your browser</b></a> · a 1-minute tutorial, nothing to install</p>
@@ -23,7 +25,7 @@
 | **Web UI** | React and Vite, light and dark themes, swipe cards; the same build runs the [online demo](https://kostia20034.github.io/demo/) with sample data |
 | **Integrations** | Gmail API (OAuth, read-only) for codes and company replies; Web Push to the phone over the user's own Tailscale network |
 | **Security** | Server listens on 127.0.0.1 only behind a token; site passwords encrypted with AES-256-GCM; job pages treated as untrusted input |
-| **Tests** | Node's test runner: answer rules and eligibility, plus the extension's form filler run in real Chromium on test pages |
+| **Tests** | Node's test runner, run by GitHub Actions on every push: answer rules, job picking, the database rules in a real PostgreSQL, and the extension's form filler in real Chromium |
 
 How it fits together: [ARCHITECTURE.md](ARCHITECTURE.md) · Why it's built this way: [DECISIONS.md](DECISIONS.md)
 
