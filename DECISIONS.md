@@ -318,3 +318,16 @@ submits.
 **Why:** a question can contain the same words as a profile field
 (university, phone). Some sites (SuccessFactors) hide fields until a
 button is pressed, so the first look at the page missed them.
+
+## A job stays on Today until it is confirmed sent
+
+Pressing Apply moves a job to "Applied, not sent yet" on Today (Open
+again, Not for me, I sent it) instead of making it disappear. It leaves
+that list only when the site's thank-you page, the company's
+confirmation email or the user's "I sent it" confirms it. Apply always
+opens the job: through the extension when it answers, else in a plain
+tab with a note.
+
+**Why:** a job vanished when the extension couldn't open it, and an
+application the user started but didn't finish was easy to forget.
+Opening a link is not applying.
