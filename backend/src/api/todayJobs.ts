@@ -34,20 +34,32 @@ const platformOf = (url: string): TodayJob["platform"] =>
 export async function todayJobs(fill = 10, includeAppPlatforms = false): Promise<TodayJob[]> {
   // Extension jobs, and in hands-on mode Greenhouse / Lever jobs as a
   // pool of their own (else the many company-site jobs crowd them out)
-  const pool60 = (appPlatforms: boolean) => pool.query(`
+  // Try the first ordered candidates before running the costly eligibility
+  // checks on the whole board. Fall back if that window didn't fill the pool.
+  async function pool60(appPlatforms: boolean) {
+    const query = (limit: number | null) => pool.query(`
     SELECT j.id, j.company_name, j.title, j.application_url, j.locations, ${NEW_JOB_SQL} AS is_new,
            j.job_analysis->'required_skills' AS required_skills, j.description
-    FROM jobs j
+    FROM (
+      SELECT j.*, ${NEW_JOB_SQL} AS fresh FROM jobs j
+      WHERE j.active AND ${appPlatforms ? "" : "NOT "}${APP_PLATFORM_SQL}
+        AND j.application_url ILIKE 'https://%'
+        AND NOT EXISTS (SELECT 1 FROM job_choices c WHERE c.job_id = j.id::text)
+      ORDER BY fresh DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST, j.id
+      LIMIT $1
+    ) j
     WHERE ${ELIGIBLE_JOB_SQL}
-      AND ${appPlatforms ? "" : "NOT "}${APP_PLATFORM_SQL}
-      AND j.application_url ILIKE 'https://%'
-      AND NOT EXISTS (SELECT 1 FROM job_choices c WHERE c.job_id = j.id::text)
-    ORDER BY is_new DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST
+    ORDER BY j.fresh DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST, j.id
     LIMIT 60
-  `).then(r => r.rows);
-  const rows = [...await pool60(false), ...(includeAppPlatforms ? await pool60(true) : [])];
+    `, [limit]).then(r => r.rows);
+    const first = await query(300);
+    return first.length === 60 ? first : query(null);
+  }
+  const [sites, boards, context] = await Promise.all([
+    pool60(false), includeAppPlatforms ? pool60(true) : [], rankContext()
+  ]);
+  const rows = [...sites, ...boards];
 
-  const context = await rankContext();
   // Best fit first, new jobs before older ones
   const scored = dropTwins(rows)
     .map(r => ({ ...r, match: rankJob(r, context) }))

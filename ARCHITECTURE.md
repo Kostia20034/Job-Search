@@ -81,6 +81,13 @@ Lever, Workday and many company sites block automated browsers, so they
 are filled in the user's own Chrome instead; the app never disguises its
 browser.
 
+## Today and company forms
+
+The sidebar's "needs you" count has its own small request
+(`GET /api/ui/needs-you`), so only Today loads the full list. Today's
+job lists (`api/todayJobs.ts`) look at the 300 best candidates first and
+at all of them only when fewer than 60 fit.
+
 ## Safety
 
 - Nothing is sent without approval: an Apply press, the Send button, a

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api, connect, setToken, IS_DEMO } from "./api";
 import Setup, { type ProfileData } from "./Setup";
 import Today from "./Today";
@@ -67,9 +67,13 @@ export default function App() {
       setAccount(p.account === "demo" ? "demo" : "me");
     }).catch(() => {});
   }, [ready]);
+  const onLoggedOut = useCallback(() => setReady(false), []);
   // "Needs you" count on the Applications tab
   useEffect(() => {
-    if (ready) api<{ counts: { need_you: number } }>("/today").then(t => setNeedYou(t.counts.need_you)).catch(() => {});
+    if (!ready) return;
+    let current = true;
+    api<{ count: number }>("/needs-you").then(t => { if (current) setNeedYou(t.count); }).catch(() => {});
+    return () => { current = false; };
   }, [ready, tab]);
 
   const screen: Screen = tab === "more" ? more : tab;
@@ -130,7 +134,7 @@ export default function App() {
       <main>
         {account === "demo" && <DemoBanner />}
         {IS_DEMO ? <Suspense fallback={null}><DemoLayer go={p => openScreen(p)} /></Suspense> : <CodeBox />}
-        {tab === "today" && <Today name={name} onLoggedOut={() => setReady(false)} onApplications={() => setTab("applications")} onSettings={() => { setTab("more"); setMore("settings"); }} />}
+        {tab === "today" && <Today name={name} onLoggedOut={onLoggedOut} onApplications={() => setTab("applications")} onSettings={() => { setTab("more"); setMore("settings"); }} />}
         {tab === "applications" && <Applications />}
         {tab === "more" && (
           <>

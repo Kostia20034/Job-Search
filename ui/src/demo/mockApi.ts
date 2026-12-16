@@ -47,6 +47,7 @@ export async function mockApi<T>(path: string, options: RequestInit = {}): Promi
 function answer(route: string, id: number, body: Any): unknown {
   switch (route) {
     case "GET /profile": return data.profile;
+    case "GET /needs-you": return { count: data.today.counts.need_you };
     case "GET /today": return { ...data.today, paused };
     case "GET /settings": return data.settings;
     case "PUT /settings": {

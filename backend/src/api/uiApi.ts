@@ -261,7 +261,11 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   const replied = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/reply$/);
   const coded = url.pathname.match(/^\/api\/ui\/codes\/(\d+)$/);
 
-  if (route === "GET /today") json(res, 200, await today());
+  if (route === "GET /needs-you") {
+    const result = await pool.query("SELECT count(*)::int AS count FROM applications WHERE status = 'manual_review'");
+    json(res, 200, result.rows[0]);
+  }
+  else if (route === "GET /today") json(res, 200, await today());
   // What the bot is doing now and about when it will be ready (Today
   // asks every few seconds while something runs)
   else if (route === "GET /progress") {

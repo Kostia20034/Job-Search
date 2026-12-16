@@ -294,3 +294,14 @@ does not try that job again by itself that day (the user still can).
 **Why:** two tabs could both see "one slot left" and both submit. A
 missing thank-you page does not prove the click failed, so giving the
 slot back could go over the limit.
+
+## Moving between tabs doesn't rank jobs
+
+The "needs you" number on the Applications tab has its own small
+request, so switching tabs no longer loads and ranks every job. Today's
+job lists check the 300 most promising jobs first and look at all of
+them only when fewer than 60 fit the user's filters.
+
+**Why:** a number in the sidebar shouldn't cost a full ranking of
+thousands of jobs on every tab switch, and most days the best jobs are
+among the first few hundred.
