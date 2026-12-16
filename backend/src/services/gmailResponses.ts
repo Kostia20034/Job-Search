@@ -34,7 +34,7 @@ type Submission = { id: number; company_name: string; title: string; submitted_a
 
 // Sites that send mail for many companies: the company is found in
 // the sender name, subject or text instead of the domain
-const ATS_DOMAINS = /greenhouse|lever\.co|workday|ashbyhq|icims|smartrecruiters|jobvite|taleo|successfactors|myworkday|hire\.|bamboohr|workable|eightfold|avature|phenom|oracle/i;
+const ATS_DOMAINS = /greenhouse|lever\.co|workday|ashbyhq|icims|smartrecruiters|jobvite|taleo|successfactors|myworkday|hire\.|bamboohr|workable|eightfold|avature|phenom|oracle|joinhandshake/i;
 
 // Strongest first: an email with an interview invite that also says
 // "thank you for applying" is an interview

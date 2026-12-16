@@ -321,7 +321,10 @@ export function startExtensionApi(): void {
 
       // Popup "I submitted this": the job in the current tab, any site
       if (req.method === "POST" && url.pathname === "/api/tab/submitted") {
-        const body = await readBody(req) as { url?: string; applicationId?: unknown; jobUrl?: unknown; tabKey?: unknown };
+        const body = await readBody(req) as { url?: string; applicationId?: unknown; jobUrl?: unknown; tabKey?: unknown; info?: unknown };
+        // Company and title read from the page: plain short text only
+        const info = (body.info ?? {}) as Record<string, unknown>;
+        const short = (v: unknown) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 120) || null : null;
         const jobUrl = typeof body.jobUrl === "string" && /^https:\/\//.test(body.jobUrl) ? body.jobUrl : null;
         const tabUrl = String(body.url ?? "");
         return json(res, 200, await markTabSubmitted(tabUrl, {
@@ -329,7 +332,7 @@ export function startExtensionApi(): void {
           // The address the tab was filled under: the job remembered for
           // it, or the tab's own id when no address names the job (pageUrl)
           jobUrl: pageUrl(jobUrl ?? tabUrl, refOf({ tabKey: body.tabKey }))
-        }));
+        }, { company: short(info.company), title: short(info.title) }));
       }
 
       // Any company site: the user submitted it ("I submitted this")

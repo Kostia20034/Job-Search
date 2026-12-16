@@ -190,3 +190,18 @@ test("Workday tabs share the last slot and confirmation counts only once", { ski
   assert.equal((await reserveWorkdaySend(next!, "auto", 1)).allowed, false);
   assert.ok((await reserveWorkdaySend(next!, "auto", 2)).allowed);
 });
+
+// Handshake and other sites the app doesn't know: "I submitted this"
+// keeps the company and title the extension read from the page, so the
+// company's emails can be matched to it
+test("a job applied to elsewhere keeps the company and title from its page", { skip }, async () => {
+  const { markTabSubmitted } = await import("../src/database/manualApplications.js");
+  const url = "https://app.joinhandshake.com/stu/jobs/9876543";
+  const result = await markTabSubmitted(url, {}, { company: "Acme Robotics", title: "Software Engineer Intern" });
+  assert.match(result.result, /Acme Robotics — Software Engineer Intern: recorded/);
+  const row = (await client.query(`SELECT company_name, title, via FROM submissions WHERE application_url = $1`, [url])).rows[0];
+  assert.deepEqual(row, { company_name: "Acme Robotics", title: "Software Engineer Intern", via: "manual" });
+  // Without page info: guessed from the link, as before
+  const other = await markTabSubmitted("https://careers.example.com/jobs/42");
+  assert.match(other.result, /Jobs: recorded/);
+});

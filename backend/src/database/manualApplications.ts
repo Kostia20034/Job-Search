@@ -35,6 +35,8 @@ function companyFromKey(key: string): string {
 }
 
 export type ManualResult = { url: string; result: string };
+// Company and title read from the job page by the extension (job-info.js)
+export type PageJob = { company?: string | null; title?: string | null };
 
 // The open application for a job link, e.g. Lever's thanks page
 // (".../<company>/<posting>/thanks") when the extension did not
@@ -76,7 +78,7 @@ export async function openApplicationFor(url: string): Promise<number | null> {
   return result.rows.length === 1 ? Number(result.rows[0].id) : null;
 }
 
-export async function recordApplied(url: string): Promise<ManualResult> {
+export async function recordApplied(url: string, info: PageJob = {}): Promise<ManualResult> {
   const key = jobKey(url);
   if (!key) return { url, result: "❔ not a valid link" };
 
@@ -126,15 +128,17 @@ export async function recordApplied(url: string): Promise<ManualResult> {
     return { url, result: `✅ ${j.company_name} — ${j.title}: recorded, will be skipped` };
   }
 
-  // 3. Unknown job (applied elsewhere): recorded from the link alone
-  const company = companyFromKey(key);
+  // 3. Unknown job (applied elsewhere, Handshake): the company and title
+  // the extension read from the page, else guessed from the link
+  const company = info.company?.trim() || companyFromKey(key);
+  const title = info.title?.trim() || "(added manually)";
   await pool.query(`
     INSERT INTO applications (job_id, company_name, title, application_url, status, submitted_at, form_data)
-    VALUES ($1, $2, '(added manually)', $3, 'submitted', NOW(), $4::jsonb)
+    VALUES ($1, $2, $3, $4, 'submitted', NOW(), $5::jsonb)
     ON CONFLICT DO NOTHING
-  `, [`manual:${key}`, company, url.trim().split(/[?#]/)[0], manual]);
+  `, [`manual:${key}`, company, title, url.trim().split(/[?#]/)[0], manual]);
 
-  return { url, result: `✅ ${company}: recorded (job not in the database)` };
+  return { url, result: `✅ ${company}${info.title ? ` — ${title}` : ""}: recorded (job not in the database)` };
 }
 
 // Undo a mistaken /applied. Only entries added by hand are removed;
@@ -182,7 +186,8 @@ export async function deleteManual(url: string): Promise<ManualResult> {
 // thanks page at another address, which must not become a new job.
 export async function markTabSubmitted(
   url: string,
-  remembered: { applicationId?: number | null; jobUrl?: string | null } = {}
+  remembered: { applicationId?: number | null; jobUrl?: string | null } = {},
+  info: PageJob = {}
 ): Promise<ManualResult> {
   if (remembered.applicationId) {
     const row = (await pool.query(`SELECT status, company_name FROM applications WHERE id = $1`, [remembered.applicationId])).rows[0];
@@ -210,5 +215,5 @@ export async function markTabSubmitted(
   // The job's own link, not the thanks page it moved to
   const link = remembered.jobUrl ?? url;
   if (isWorkdayUrl(link)) return { url, result: "❔ No open Workday application for this job." };
-  return recordApplied(link);
+  return recordApplied(link, info);
 }
