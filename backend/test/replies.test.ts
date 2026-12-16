@@ -8,6 +8,11 @@ import { gmailConnected } from "../src/services/gmailCodes.js";
 // Company reply labels (wordings seen in real emails)
 test("reply labels", () => {
   const cases: [string, string][] = [
+    // A confirmation describing the process is not a test (Wolverine)
+    ["Thank you for your interest in Wolverine Trading. We wanted to let you know we received your application. Our interview process unfolds in five essential stages: A technical assessment to showcase your problem-solving skills and coding abilities. Manual review of your full application. Technical virtual interview with one of our engineers.", "confirmation"],
+    ["Thanks for applying! Please complete your HackerRank assessment within 7 days.", "assessment"],
+    ["Thank you for your application. As a next step, we invite you to complete the online assessment linked below.", "assessment"],
+    ["The next step is an online assessment. You will find the link in this email.", "assessment"],
     ["After careful review of our candidate pool for this role, we have made the decision to not move you forward in our recruitment process.", "rejected"],
     ["After careful consideration, the team has decided not to move forward with your application at this time.", "rejected"],
     ["Our team has decided to proceed with other candidates who better align with our needs.", "rejected"],

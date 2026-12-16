@@ -11,7 +11,7 @@ export type Outcome = "confirmation" | "next_step" | "assessment" | "interview" 
 
 // Bump when RULES or the search change: the next check reads every
 // email again (from the first submission) and corrects stored labels
-const RULES_VERSION = 3;
+const RULES_VERSION = 4;
 
 export type Reply = {
   messageId: string;
@@ -41,7 +41,9 @@ const ATS_DOMAINS = /greenhouse|lever\.co|workday|ashbyhq|icims|smartrecruiters|
 const RULES: [Outcome, RegExp][] = [
   ["offer", /\b(?:pleased|happy|excited|delighted|thrilled) to (?:extend|offer you)|offer letter|extend (?:you )?an offer|offer of (?:employment|internship)|congratulations[^.!?]{0,80}\b(?:offer|accepted|selected for (?:the|our|this) (?:position|role|internship|program))|welcome (?:aboard|to the team)|accepted (?:into|to) (?:the|our) (?:program|internship)/i],
   ["rejected", /unfortunately|not (?:to )?(?:be )?(?:moving|move|proceed(?:ing)?)(?: you| your (?:application|candidacy))? forward|(?:won't|will not|unable to) (?:be )?(?:moving|move) (?:you |your application )?forward|not (?:able to )?offer you|other applicants|closest possible fit|not a match|(?:pursue|move forward with|proceed with) other candidates|position has been filled|regret to inform|will not be (?:moving|proceeding)|decided not to|no longer (?:being )?considered|not been selected|not selected/i],
-  ["assessment", /hackerrank|codesignal|codility|coderbyte|testgorilla|imocha|mettl|pymetrics|harver|online assessment|coding (?:challenge|assessment|test)|take.home|technical (?:assessment|challenge|test)|karat\b|hirevue|(?:complete|take|start) (?:an?|the|your|our) (?:online |technical |coding |skills? )?(?:assessment|challenge|exercise)|assessment invitation|invited to (?:complete|take)/i],
+  // A test platform or an invitation to take one; the general words
+  // (TEST_WORDS) count only outside a confirmation, see classify
+  ["assessment", /hackerrank|codesignal|codility|coderbyte|testgorilla|imocha|mettl|pymetrics|harver|karat\b|hirevue|(?:complete|take|start) (?:an?|the|your|our) (?:online |technical |coding |skills? )?(?:assessment|challenge|exercise)|assessment invitation|invited to (?:complete|take)/i],
   ["interview", /(?:invite|invitation) (?:you )?to (?:an? )?(?:interview|call|chat)|like to schedule|schedule (?:a|an|your) (?:call|interview|time|chat)|(?:select|choose|book|pick) a time|calendly\.com|phone screen|your availability/i],
   // Moved forward without a test or interview yet ("[Next Steps]",
   // "we'd like to move forward with your application")
@@ -61,8 +63,18 @@ function says(text: string, pattern: RegExp): boolean {
   return false;
 }
 
+// "Online assessment", "coding challenge", "take-home": a test when the
+// email is about one, but a confirmation often just describes the
+// process ("our process: a technical assessment, then interviews")
+const TEST_WORDS = /online assessment|coding (?:challenge|assessment|test)|take.home|technical (?:assessment|challenge|test)/i;
+
 export function classify(text: string): Outcome {
-  return RULES.find(([, pattern]) => says(text, pattern))?.[0] ?? "unknown";
+  const outcome = RULES.find(([, pattern]) => says(text, pattern))?.[0] ?? "unknown";
+  if ((outcome === "confirmation" || outcome === "unknown") && says(text, TEST_WORDS)) {
+    const confirmation = RULES.find(([o]) => o === "confirmation")![1];
+    return says(text, confirmation) ? "confirmation" : "assessment";
+  }
+  return outcome;
 }
 
 // "Acme Robotics, Inc." -> "acme robotics"
@@ -373,6 +385,22 @@ export async function checkReplies(): Promise<CheckResult> {
   }
 
   if (recheck) {
+    // Labels only go up during a normal check; after new rules a label
+    // may also go down (a confirmation read as a test): each submission's
+    // label is its strongest reply again, or "applied" without one
+    await pool.query(`
+      UPDATE submissions s SET outcome = COALESCE(best.outcome, 'applied')
+      FROM (
+        SELECT s2.id, (
+          SELECT r.outcome FROM email_replies r
+          WHERE r.submission_id = s2.id AND r.outcome IN ('next_step', 'assessment', 'interview', 'rejected', 'offer')
+          ORDER BY CASE r.outcome WHEN 'next_step' THEN 1 WHEN 'assessment' THEN 2 WHEN 'interview' THEN 3
+            WHEN 'rejected' THEN 4 WHEN 'offer' THEN 5 END DESC, r.received_at DESC
+          LIMIT 1) AS outcome
+        FROM submissions s2 WHERE s2.outcome IN ('next_step', 'assessment', 'interview', 'rejected', 'offer')
+      ) best
+      WHERE s.id = best.id AND s.outcome IS DISTINCT FROM COALESCE(best.outcome, 'applied')
+    `);
     await pool.query(`
       INSERT INTO settings (name, value) VALUES ('reply_rules', $1::jsonb)
       ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
