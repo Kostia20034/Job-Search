@@ -14,7 +14,7 @@
 
   const {
     send, sleep, visible, text, setValue, fillText, openListbox, closeListbox,
-    pickBest, clickChoice, labelOf, uploadFile, notEligible, learnWhenSent, flushLearn
+    pickBest, clickChoice, press, labelOf, uploadFile, notEligible, learnWhenSent, flushLearn
   } = window.__jobHunterCommon;
 
   // ---------- panel ----------
@@ -204,9 +204,13 @@
       return groupIds.get(group);
     }
 
+    // Also dropdowns drawn as a <div role="combobox"> (SAP SuccessFactors);
+    // the hidden text box such a dropdown keeps beside it (aria-hidden) is
+    // not a field
     const controls = deepAll(root,
-      'input, textarea, select, button[aria-haspopup="listbox"]'
-    ).filter(el => !isOurs(el) && !el.disabled);
+      'input, textarea, select, button[aria-haspopup="listbox"], [role="combobox"][aria-haspopup="listbox"]:not(input)'
+    ).filter(el => !isOurs(el) && !el.disabled &&
+      !(el.tagName === "INPUT" && el.getAttribute("aria-hidden") === "true" && !/^(?:file|radio|checkbox)$/.test(el.type)));
 
     for (const el of controls) {
       const type = el.tagName === "INPUT" ? (el.type || "text").toLowerCase() : el.tagName.toLowerCase();
@@ -285,7 +289,7 @@
       case "radio":
       case "checkbox": return field.inputs.filter(isChecked).map(optionText).join("; ");
       case "select": return field.el.selectedOptions[0]?.text?.trim() || "";
-      case "combobox": return field.el.tagName === "BUTTON" ? text(field.el) : field.el.value.trim();
+      case "combobox": return listLike(field.el) ? text(field.el) : field.el.value.trim();
       case "file": return "";
       default: return field.el.value.trim();
     }
@@ -297,8 +301,8 @@
       case "checkbox": return !field.inputs.some(isChecked);
       case "file": return !(field.el.files?.length);
       case "select": return !field.el.value || /^(?:select|choose|please)/i.test(field.el.selectedOptions[0]?.text || "");
-      case "combobox": return field.el.tagName === "BUTTON"
-        ? !text(field.el) || /^(?:select|choose)/i.test(text(field.el))
+      case "combobox": return listLike(field.el)
+        ? !text(field.el) || /^(?:select|choose|no selection|please select|-+$)/i.test(text(field.el))
         : !field.el.value.trim();
       default: return !field.el.value.trim();
     }
@@ -316,12 +320,18 @@
     return select.value === option.value;
   }
 
+  // A dropdown chosen from a list, not typed into: a button or a
+  // <div role="combobox">
+  const listLike = el => el.tagName !== "INPUT" && el.tagName !== "TEXTAREA";
+
   async function selectCustom(el, value) {
     const options = await openListbox(el);
-    const option = pickBest(options, value);
+    const option = pickBest(options.filter(o => !/^(?:no selection|select|choose)\b/i.test(text(o))), value);
     if (!option) { closeListbox(el); return false; }
-    option.click();
+    // SAP's lists take a whole mouse press, not a bare click
+    if (el.tagName === "BUTTON") option.click(); else press(option);
     await sleep(300);
+    if ([...document.querySelectorAll('[role="listbox"]')].some(visible)) closeListbox(el);
     return true;
   }
 
@@ -338,11 +348,21 @@
     return ok;
   }
 
+  // "$30/hour" in a box that wants a plain number ("Invalid number"):
+  // the site marks it invalid, so put just the number
+  async function numberOnlyIfRefused(field, value) {
+    if (field.type !== "text" || !/\d/.test(value) || /^\s*[\d.,]+\s*$/.test(value)) return;
+    await sleep(200);
+    const invalid = field.el.getAttribute("aria-invalid") === "true" || field.el.matches(":invalid");
+    const number = value.match(/\d[\d,]*(?:\.\d+)?/)?.[0].replace(/,/g, "");
+    if (invalid && number) setValue(field.el, number);
+  }
+
   async function fill(field, value) {
     if (!value) return false;
     switch (field.type) {
       case "select": return selectNative(field.el, value);
-      case "combobox": return field.el.tagName === "BUTTON" ? selectCustom(field.el, value) : fillText(field.el, value);
+      case "combobox": return listLike(field.el) ? selectCustom(field.el, value) : fillText(field.el, value);
       case "radio":
       case "checkbox": return choose(field, value);
       default: return fillText(field.el, value);
@@ -355,6 +375,8 @@
     [/^(?:legal )?last name|^family name|^surname|^last$/i, p => p.lastName],
     [/^(?:full )?name$|^your name/i, p => `${p.firstName} ${p.lastName}`],
     [/e-?mail/i, p => p.email],
+    // "Phone Country Code": +1 for a U.S. address, else left for the user
+    [/country code/i, p => /^(?:us|usa|united states)/i.test(p.address.country || "") ? "+1" : ""],
     [/phone|mobile/i, p => p.phone],
     [/address line 1|street|^address$/i, p => p.address.street],
     [/^city|town/i, p => p.address.city],
@@ -482,27 +504,34 @@
 
   // SuccessFactors can hide the resume input behind a separate dialog.
   // Only open an explicit resume dialog, never a generic attachment picker.
-  const sectionButtons = 'button[type="button"], [role="button"]:not(button,input,a[href])';
-  const resumeButton = () => [...document.querySelectorAll(sectionButtons)]
-    .find(b => visible(b) && !b.disabled && /^(?:upload|attach) (?:a |your )?(?:resume|cv)(?: opens a dialog)?$/i
-      .test(b.getAttribute("aria-label") || text(b)));
+  // "Upload a Resume" (SAP repeats it for screen readers: "Upload a
+  // ResumeUpload a Resume Opens a dialog")
+  const buttonWords = b => `${b.getAttribute("aria-label") || ""} ${text(b)}`.trim();
+  const resumeButton = () => deepAll(document, 'button, [role="button"]:not(input,a[href])')
+    .find(b => visible(b) && !b.disabled && !isOurs(b) &&
+      /^(?:upload|attach) (?:a |your )?(?:resume|cv)\b/i.test(buttonWords(b)) && buttonWords(b).length < 90);
   const resumeDialog = () => [...document.querySelectorAll('dialog[open], [role="dialog"]')]
     .find(d => visible(d) && /resume|\bcv\b/i.test(d.getAttribute("aria-label") || labelledParts(d).join(" ") || text(d.querySelector("h1,h2,h3,[role=heading]"))));
 
   async function prepareSections() {
-    const education = [...document.querySelectorAll('section, fieldset, [role="region"], [role="group"]')]
-      .find(s => visible(s) && /^education information\b/i.test(text(s)) &&
+    // "Education Information" or SAP's "Formal Education": the smallest
+    // box with that heading, an empty table and one Add button
+    const addButtons = box => [...box.querySelectorAll('button, [role="button"]:not(input,a[href])')]
+      .filter(b => visible(b) && /^add$/i.test(text(b).replace(/^[^a-z]+/i, "")));
+    const education = deepAll(document, 'section, fieldset, [role="region"], [role="group"], div')
+      .filter(s => s.textContent.length < 600).reverse()
+      .find(s => visible(s) && /^(?:formal )?education(?: information)?\b/i.test(text(s)) &&
         /there are no items in this section|section with 0 rows/i.test(text(s)) &&
+        addButtons(s).length === 1 &&
         !s.querySelector('input:not([type=hidden]),select,textarea'));
-    const add = education?.querySelectorAll(sectionButtons);
-    if (profile.education?.university && add?.length === 1 && visible(add[0]) && /^add$/i.test(text(add[0]).replace(/^[^a-z]+/i, ""))) {
-      add[0].click();
+    if (profile.education?.university && education) {
+      addButtons(education)[0].click();
       for (let i = 0; i < 10 && !education.querySelector("input,select,textarea"); i++) await sleep(100);
     }
 
     const button = resumeButton();
     if (!button || resumeDialog() || readFields().some(f => f.type === "file" && /resume|\bcv\b/i.test(f.label))) return;
-    if (button.getAttribute("aria-haspopup") !== "dialog" && !/opens a dialog/i.test(button.getAttribute("aria-label") || text(button))) return;
+    if (button.getAttribute("aria-haspopup") !== "dialog" && !/opens a dialog/i.test(buttonWords(button))) return;
     button.click();
     for (let i = 0; i < 12 && !resumeDialog()?.querySelector('input[type=file]'); i++) await sleep(100);
   }
@@ -549,6 +578,8 @@
     for (const field of fields.filter(isEmpty)) {
       // The profile has only a primary number. Don't send a second phone to AI.
       if (/^(other|secondary|alternate|additional)\s+(?:phone|mobile)/i.test(field.label)) continue;
+      // Address line 2 stays empty without an apartment (not the whole address again)
+      if (/address line 2|^apt|apartment|suite/i.test(field.label) && !profile.address?.apartment) continue;
 
       // Work history and dates from the profile (null: leave empty)
       const fromContext = contextValue(field);
@@ -597,8 +628,8 @@
           field.el.blur();
         }
         options = realOptions();
-      } else if (field.type === "combobox" && field.el.tagName === "BUTTON") {
-        options = (await openListbox(field.el)).map(text).filter(Boolean);
+      } else if (field.type === "combobox" && listLike(field.el)) {
+        options = (await openListbox(field.el)).map(text).filter(o => o && !/^(?:no selection|select|choose)\b/i.test(o));
         closeListbox(field.el);
         await sleep(150);
       } else if (field.type === "radio" || field.type === "checkbox") {
@@ -631,6 +662,7 @@
         for (const answer of result.answers) {
           const q = questions.find(q => q.id === answer.id);
           if (q && answer.value && await fill(q.field, answer.value)) {
+            await numberOnlyIfRefused(q.field, answer.value);
             filled++;
             answered.add(q.id);
             if (answer.source === "AI") markDraft(q.field);

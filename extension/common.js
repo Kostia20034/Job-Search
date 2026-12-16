@@ -48,17 +48,36 @@
       value = dateInputValue(input.type, value);
       if (!value) return false;
     }
+    // A number box takes "30", not "$30/hour"
+    if (input.type === "number") {
+      value = String(value).match(/\d[\d,]*(?:\.\d+)?/)?.[0].replace(/,/g, "");
+      if (!value) return false;
+    }
     input.focus();
     setValue(input, value);
     return input.value === value;
   }
 
+  // A whole mouse press. Some dropdowns (SAP's) ignore a bare click.
+  function press(el) {
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+      const Event = type.startsWith("pointer") ? PointerEvent : MouseEvent;
+      el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true, composed: true, view: window, button: 0, isPrimary: true }));
+    }
+  }
+
   async function openListbox(button) {
+    const shown = () => [...document.querySelectorAll('[role="listbox"] [role="option"]')].filter(visible);
     button.click();
     for (let i = 0; i < 15; i++) {
       await sleep(100);
-      const options = [...document.querySelectorAll('[role="listbox"] [role="option"]')].filter(visible);
-      if (options.length) return options;
+      if (shown().length) return shown();
+    }
+    // Not opened by a click: try a whole press once
+    press(button);
+    for (let i = 0; i < 8; i++) {
+      await sleep(100);
+      if (shown().length) return shown();
     }
     return [];
   }
@@ -272,7 +291,7 @@
 
   window.__jobHunterCommon = {
     send, sleep, visible, text, setValue, fillText, openListbox, closeListbox,
-    pick, pickBest, clickChoice, labelOf, humanCheck, uploadFile, notEligible, mountPanel,
+    pick, pickBest, clickChoice, press, labelOf, humanCheck, uploadFile, notEligible, mountPanel,
     learnWhenSent, flushLearn, goTo, showMissing
   };
 })();

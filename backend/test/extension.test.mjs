@@ -559,3 +559,69 @@ test("Fill this page finds fields inside web components", async () => {
     await browser.close();
   }
 });
+
+// SAP SuccessFactors (NetJets): dropdowns are <div role="combobox"> that
+// open on a click but take an option only on a whole mouse press, each
+// with a hidden text box beside it; the resume and education sections
+// open from buttons; Desired Salary wants a plain number
+test("Fill this page on a SAP SuccessFactors form", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const sapSelect = (id, label, items) => `<label id="${id}-l" for="${id}-hiddenInput">${label}</label>
+      <div id="${id}" class="slt" data-items="${items.join("|")}"><div id="${id}-hiddenSelect" role="combobox" aria-haspopup="listbox" aria-required="true" aria-labelledby="${id}-l" tabindex="0"><span>No Selection</span></div>
+      <input id="${id}-hiddenInput" aria-hidden="true" tabindex="-1" style="width:8px"></div>`;
+    const body = `<form>
+      <button type="button">Upload a Resume<span style="position:absolute;clip:rect(0 0 0 0)">Upload a Resume Opens a dialog</span></button>
+      ${sapSelect("st", "State / Province", ["No Selection", "Indiana", "Illinois"])}
+      <label>Address Line 2<input id="a2"></label>
+      <label>Phone Country Code<input id="cc"></label>
+      ${sapSelect("hear", "How did you hear about this position?", ["No Selection", "Handshake", "LinkedIn"])}
+      ${sapSelect("auth", "Are you legally authorized to work in the country of the job for which you are applying?", ["No Selection", "Yes", "No"])}
+      <label>Desired Salary<input id="pay" onchange="this.setAttribute('aria-invalid', String(!/^[0-9.]+$/.test(this.value)))"></label>
+      <div><div>Formal Education</div><div>There are no items in this section.</div><span>Formal Education section with 0 rows</span>
+        <button type="button" onclick="this.outerHTML='&lt;label&gt;University&lt;input id=uni&gt;&lt;/label&gt;'"> Add</button></div>
+    </form>
+    <div id="resumeDialog" role="dialog" aria-label="Upload a Resume" hidden><input type="file"></div>
+    <script>
+      document.querySelector("form > button").onclick = () => document.getElementById("resumeDialog").hidden = false;
+      // A list opens on click; an option is taken only on mouseup (SAP's "tap")
+      for (const box of document.querySelectorAll(".slt")) box.addEventListener("click", () => {
+        document.querySelector("[role=listbox]")?.remove();
+        const list = document.createElement("ul"); list.setAttribute("role", "listbox");
+        for (const item of box.dataset.items.split("|")) {
+          const li = document.createElement("li"); li.setAttribute("role", "option"); li.textContent = item;
+          li.addEventListener("mouseup", () => { box.querySelector("span").textContent = item; list.remove(); });
+          list.append(li);
+        }
+        document.body.append(list);
+      });
+      window.sent = [];
+      window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(
+        m.type === "pg-profile" ? ${JSON.stringify({ ...PROFILE, address: { country: "United States", state: "Illinois" } })} :
+        m.type === "pg-resume" ? { base64: btoa("%PDF-1.4"), name: "resume.pdf" } :
+        m.type === "pg-answers" ? (sent = m.questions, { answers: m.questions.map(q => ({ id: q.id, value:
+          /hear/.test(q.label) ? "LinkedIn" : /authorized/.test(q.label) ? "Yes" : /Salary/.test(q.label) ? "$30/hour" : "" })), unanswered: [] }) : { ok: true }), 10) } };
+    </script>`;
+    await page.route("https://career4.successfactors.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://career4.successfactors.com/portalcareer?_s.crb=abc");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(`/filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || "")`, null, { timeout: 20000 });
+    const state = await page.evaluate(`(() => ({
+      state: document.querySelector("#st span").textContent, hear: document.querySelector("#hear span").textContent,
+      auth: document.querySelector("#auth span").textContent, a2: a2.value, cc: cc.value, pay: pay.value,
+      uni: document.getElementById("uni")?.value ?? null, resume: document.querySelector("#resumeDialog input").files[0]?.name,
+      hiddenBoxes: [...document.querySelectorAll("[aria-hidden=true]")].map(i => i.value).join(""),
+      asked: sent.map(q => q.label + ":" + (q.options || []).join("/"))
+    }))()`);
+    assert.deepEqual(state, {
+      state: "Illinois", hear: "LinkedIn", auth: "Yes", a2: "", cc: "+1", pay: "30",
+      uni: PROFILE.education.university, resume: "resume.pdf", hiddenBoxes: "",
+      asked: ["How did you hear about this position?:Handshake/LinkedIn",
+        "Are you legally authorized to work in the country of the job for which you are applying?:Yes/No", "Desired Salary:"]
+    });
+  } finally {
+    await browser.close();
+  }
+});
