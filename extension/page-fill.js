@@ -128,12 +128,21 @@
     return "";
   }
 
+  function labelledParts(el) {
+    return (el?.getAttribute("aria-labelledby") || "").split(/\s+/)
+      .map(id => text(document.getElementById(id))).filter(Boolean);
+  }
+
   function groupLabel(inputs) {
     const first = inputs[0];
     const fieldset = first.closest("fieldset, [role='radiogroup'], [role='group']");
-    const legend = fieldset && (fieldset.querySelector("legend") ||
-      document.getElementById(fieldset.getAttribute("aria-labelledby") || ""));
+    const legend = fieldset?.querySelector("legend");
     if (legend) return text(legend);
+    const caption = labelledParts(fieldset).join(" ");
+    if (caption) return caption;
+    // Some forms name every radio with both the question and its option.
+    const shared = labelledParts(first).filter(t => inputs.every(i => labelledParts(i).includes(t)));
+    if (inputs.length > 1 && shared.length) return shared.join(" ");
     if (fieldset?.getAttribute("aria-label")) return fieldset.getAttribute("aria-label");
     if (inputs.length === 1) return controlLabel(first);
     return nearbyText(fieldset || first.parentElement);
@@ -143,7 +152,8 @@
   const isChecked = el => el.tagName === "INPUT"
     ? el.checked
     : el.getAttribute("aria-checked") === "true" || el.getAttribute("aria-pressed") === "true";
-  const optionText = el => el.tagName === "INPUT" ? labelOf(el) : (text(el) || el.getAttribute("aria-label") || "");
+  const optionText = el => (el.tagName === "INPUT" ? labelOf(el) : (text(el) || el.getAttribute("aria-label"))) ||
+    labelledParts(el).at(-1) || "";
 
   const isRequired = (els, label) =>
     els.some(el => el.required || el.getAttribute("aria-required") === "true") ||
@@ -171,6 +181,11 @@
     const root = formRoot();
     const fields = [];
     const groups = new Map();
+    const groupIds = new Map();
+    function groupId(group) {
+      if (!groupIds.has(group)) groupIds.set(group, groupIds.size);
+      return groupIds.get(group);
+    }
 
     const controls = [...root.querySelectorAll(
       'input, textarea, select, button[aria-haspopup="listbox"]'
@@ -185,7 +200,9 @@
         // Hidden box behind styled Yes/No buttons (Ashby): the buttons count
         if (el.parentElement?.querySelector(":scope > [aria-pressed]")) continue;
         if (!visible(el) && !visible(el.closest("label")) && !visible(el.parentElement)) continue;
-        const key = `${type}:${el.name || el.id}`;
+        const group = el.closest('[role="radiogroup"]');
+        const key = type === "radio" && !el.name && group
+          ? "radio:group:" + groupId(group) : `${type}:${el.name || el.id}`;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(el);
         continue;
@@ -223,16 +240,17 @@
       .filter(el => el.tagName !== "INPUT" && !el.querySelector("input") && !isOurs(el) && visible(el));
     for (const el of styled) {
       const group = el.closest('[role="radiogroup"]') || el.parentElement;
-      const key = `aria:${[...root.querySelectorAll("*")].indexOf(group)}`;
+      const key = "aria:" + groupId(group);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(el);
     }
 
     for (const [key, inputs] of groups) {
       const type = key.startsWith("checkbox") ? "checkbox" : "radio";
-      const label = cleanLabel(groupLabel(inputs));
+      const raw = groupLabel(inputs);
+      const label = cleanLabel(raw);
       if (!label) continue;
-      fields.push({ inputs, id: key, label, type, required: isRequired(inputs, groupLabel(inputs)),
+      fields.push({ inputs, id: key, label, type, required: isRequired(inputs, raw) || inputs[0].closest('[role="radiogroup"]')?.getAttribute("aria-required") === "true",
         box: inputs[0].closest("fieldset, [role='radiogroup'], [role='group']") || inputs[0].parentElement });
     }
 
@@ -445,6 +463,33 @@
     box?.addEventListener("change", clear, { once: true });
   }
 
+  // SuccessFactors can hide the resume input behind a separate dialog.
+  // Only open an explicit resume dialog, never a generic attachment picker.
+  const sectionButtons = 'button[type="button"], [role="button"]:not(button,input,a[href])';
+  const resumeButton = () => [...document.querySelectorAll(sectionButtons)]
+    .find(b => visible(b) && !b.disabled && /^(?:upload|attach) (?:a |your )?(?:resume|cv)(?: opens a dialog)?$/i
+      .test(b.getAttribute("aria-label") || text(b)));
+  const resumeDialog = () => [...document.querySelectorAll('dialog[open], [role="dialog"]')]
+    .find(d => visible(d) && /resume|\bcv\b/i.test(d.getAttribute("aria-label") || labelledParts(d).join(" ") || text(d.querySelector("h1,h2,h3,[role=heading]"))));
+
+  async function prepareSections() {
+    const education = [...document.querySelectorAll('section, fieldset, [role="region"], [role="group"]')]
+      .find(s => visible(s) && /^education information\b/i.test(text(s)) &&
+        /there are no items in this section|section with 0 rows/i.test(text(s)) &&
+        !s.querySelector('input:not([type=hidden]),select,textarea'));
+    const add = education?.querySelectorAll(sectionButtons);
+    if (profile.education?.university && add?.length === 1 && visible(add[0]) && /^add$/i.test(text(add[0]).replace(/^[^a-z]+/i, ""))) {
+      add[0].click();
+      for (let i = 0; i < 10 && !education.querySelector("input,select,textarea"); i++) await sleep(100);
+    }
+
+    const button = resumeButton();
+    if (!button || resumeDialog() || readFields().some(f => f.type === "file" && /resume|\bcv\b/i.test(f.label))) return;
+    if (button.getAttribute("aria-haspopup") !== "dialog" && !/opens a dialog/i.test(button.getAttribute("aria-label") || text(button))) return;
+    button.click();
+    for (let i = 0; i < 12 && !resumeDialog()?.querySelector('input[type=file]'); i++) await sleep(100);
+  }
+
   async function fillPage() {
     profile = profile || await send({ type: "pg-profile" });
     if (profile.error) { status(`❌ ${profile.error}`); return; }
@@ -462,9 +507,14 @@
 
     // Files first: an upload may re-draw the form, so the other
     // fields are read again afterwards
-    const files = readFields().filter(f => f.type === "file");
+    await prepareSections();
+    const dialogFiles = resumeDialog()?.querySelectorAll('input[type=file]');
+    const files = dialogFiles?.length === 1
+      ? [{ el: dialogFiles[0], type: "file", label: "Resume" }]
+      : readFields().filter(f => f.type === "file");
     for (const field of files.filter(isEmpty)) {
-      if (/resume|\bcv\b/i.test(field.label) || files.length === 1) {
+      if (/cover letter|transcript|portfolio|photo|other document/i.test(field.label)) continue;
+      if (/resume|\bcv\b/i.test(field.label) || (files.length === 1 && !resumeButton())) {
         resume = resume || await send({ type: "pg-resume" });
         if (!resume.error) {
           uploadFile(field.el, resume);
@@ -480,6 +530,8 @@
       .map(f => [keyOf(f), valueOf(f)]));
 
     for (const field of fields.filter(isEmpty)) {
+      // The profile has only a primary number. Don't send a second phone to AI.
+      if (/^(other|secondary|alternate|additional)\s+(?:phone|mobile)/i.test(field.label)) continue;
 
       // Work history and dates from the profile (null: leave empty)
       const fromContext = contextValue(field);
@@ -495,7 +547,12 @@
         continue;
       }
 
-      const known = PROFILE.find(([pattern]) => pattern.test(field.label));
+      // A Yes/No question ("Do you attend a university?") is not a
+      // profile field like a school name; "What is your zip code?" still is
+      const choices = field.inputs ? field.inputs.map(optionText)
+        : field.type === "select" ? [...field.el.options].map(o => o.text) : [];
+      const yesNo = choices.some(t => /^\s*yes\b/i.test(t)) && choices.some(t => /^\s*no\b/i.test(t));
+      const known = !yesNo && PROFILE.find(([pattern]) => pattern.test(field.label));
       if (known) {
         const value = known[1](profile);
         if (!await fill(field, value)) continue;
@@ -571,26 +628,28 @@
       })));
     }
 
-    const missing = outlineMissing();
+    const finalFields = readFields();
+    const missing = outlineMissing(finalFields);
 
     // Field structure (labels and types, never values) for the bot log
     send({
       type: "pg-log",
       url: location.href,
-      fields: readFields().map(f => ({
+      fields: finalFields.map(f => ({
         label: f.label.slice(0, 80), type: f.type, required: f.required, empty: isEmpty(f)
       }))
     });
-    const drafted = readFields().filter(f => drafts.has(draftKey(f))).length;
+    const drafted = finalFields.filter(f => drafts.has(draftKey(f))).length;
     status(`${filled} field(s) filled.` +
+      (resumeDialog() ? "\nCheck the resume dialog and finish the upload." : "") +
       (drafted ? `\n🟨 ${drafted} in yellow: AI drafts or the site's own guess. Read them, change anything.` : "") +
       (missing ? "\nFill the red fields, check the page, then submit." : "\nCheck the page, then submit.") +
       "\nAfter submitting, press \"I submitted this\".");
   }
 
-  function outlineMissing() {
+  function outlineMissing(fields = readFields()) {
     const missing = [];
-    for (const field of readFields()) {
+    for (const field of fields) {
       const empty = field.required && isEmpty(field);
       const draft = !isEmpty(field) && drafts.has(draftKey(field));
       if (field.box?.style) {
@@ -598,6 +657,10 @@
         field.box.style.outlineOffset = empty || draft ? "2px" : "";
       }
       if (empty) missing.push({ label: field.label.slice(0, 80), box: field.box || field.el });
+    }
+    const upload = resumeButton();
+    if (upload && !fields.some(f => f.type === "file" && /resume|\bcv\b/i.test(f.label)) && !resumeDialog()?.querySelector('input[type=file]')?.files?.length) {
+      missing.push({ label: "Check resume upload", box: upload });
     }
     window.__jobHunterCommon.showMissing(panel.querySelector('[data-jh="missing"]'), missing);
     return missing.length;

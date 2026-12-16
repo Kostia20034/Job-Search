@@ -1,7 +1,7 @@
 // How application answers are found and checked
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveVoluntaryAnswer, resolveDefaultAnswer, resolvePersonalAnswer, currentCompanyValue } from "../src/auto_apply/profileAnswers.js";
+import { resolveProfileAnswer, resolveVoluntaryAnswer, resolveDefaultAnswer, resolvePersonalAnswer, currentCompanyValue } from "../src/auto_apply/profileAnswers.js";
 import type { Profile } from "../src/auto_apply/profile.js";
 import { checkLetter } from "../src/coverLetter/coverLetter.js";
 import { learnable } from "../src/api/learnAnswers.js";
@@ -25,6 +25,13 @@ test("profile answers", () => {
   } as unknown as Profile;
   const context = { company: "Alarm.com", appliedBefore: false };
   const q = (label: string, options: string[], type = "combobox") => ({ id: "q", label, type, options, required: true });
+  const age = q("Are you over the age of eighteen (18)?", ["Yes", "No"], "radio");
+  assert.equal(resolveDefaultAnswer(age, profile, context)?.value, "Yes");
+  const visa = q("Will you now, or in the future, require visa sponsorship to maintain legal employment status at Bombardier in the United States?", ["Yes", "No"], "radio");
+  const auth = { workAuthorization: { requiresSponsorshipNow: false, requiresSponsorshipInFuture: true } };
+  assert.equal(resolveProfileAnswer(visa, auth)?.value, "Yes");
+  assert.equal(resolveProfileAnswer(visa, {}), null);
+  assert.ok(isSensitive(q("Are you eligible to obtain ITAR clearance?", ["Yes", "No"], "radio")));
   const voluntary = (label: string, options: string[]) => resolveVoluntaryAnswer(q(label, options), profile)?.value ?? null;
   const fallback = (label: string, options: string[], type?: string) => resolveDefaultAnswer(q(label, options, type), profile, context)?.value ?? null;
 

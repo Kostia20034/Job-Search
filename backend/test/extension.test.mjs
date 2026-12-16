@@ -10,7 +10,7 @@ const pageFill = await readFile(new URL("../../extension/page-fill.js", import.m
 
 const PROFILE = {
   firstName: "J", lastName: "D", email: "j@x.com", phone: "3125550100", linkedin: "https://www.linkedin.com/in/j", address: {},
-  education: { startMonth: "August", startYear: 2023, graduationMonth: "May", graduationYear: 2027 },
+  education: { university: "Example University", startMonth: "August", startYear: 2023, graduationMonth: "May", graduationYear: 2027 },
   employment: { company: "Initech", title: "Software Intern", startMonth: "June", startYear: 2025, endMonth: "August", endYear: 2025, current: false },
   eeo: { gender: "Male", disabilityStatus: "No, I do not have a disability and have not had one in the past" }
 };
@@ -389,6 +389,7 @@ test("Fill this page reads the real question and marks AI drafts", async () => {
 <div class="w"><select id="start" style="display:none"><option value="">Select</option><option value="now">Immediately</option><option value="later">1-3 Months</option></select>
   <div><input id="start-search" aria-label="How soon can you start? *"></div></div>
 <label for="pc">postcode</label><input id="pc">
+<label for="zq">What is your current zip code? *</label><input id="zq">
 </form>
 <script>
   window.sent = [];
@@ -409,12 +410,14 @@ test("Fill this page reads the real question and marks AI drafts", async () => {
       license: document.querySelector('input[name="dl"]:checked')?.value,
       start: document.getElementById("start").value,
       postcode: document.getElementById("pc").value,
+      zipQuestion: document.getElementById("zq").value,
       status: document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="status"]').textContent
     })})()`);
     assert.deepEqual(state.asked, ["Do you have a valid driver's license?", "Graduation month (YYYY-MM)", "How soon can you start?", "Referral code"]);
     assert.equal(state.license, "y");
     assert.equal(state.start, "now");
     assert.equal(state.postcode, "60601");
+    assert.equal(state.zipQuestion, "60601");
     assert.match(state.status, /2 in yellow: AI drafts/);
 
     // Yellow on the two AI drafts, not on the answer from the profile
@@ -470,3 +473,44 @@ for (const guess of ["", "Waukegan, United States of America"]) {
     }
   });
 }
+
+test("Bombardier-style resume dialog, empty education and grouped radio labels", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const body = `<form>
+      <button type="button" aria-haspopup="dialog" onclick="document.querySelector('dialog').show()">Upload a Resume</button>
+      <label>Cover Letter<input type="file" id="cover"></label>
+      <section><h3>Education Information</h3>There are no items in this section.
+        <button type="button" onclick="this.outerHTML='&lt;label&gt;University&lt;input id=uni&gt;&lt;/label&gt;'">Add</button>
+      </section>
+      <label>Other Phone<input id="other"></label>
+      <span id="yes">Yes</span><span id="no">No</span>
+      ${["Are you over the age of eighteen (18)?", "Will you now, or in the future, require visa sponsorship to maintain legal employment status at Bombardier in the United States?",
+        "Are you currently enrolled in courses and attending a four-year university?", "Are you eligible to obtain ITAR clearance?"].map((label,i) =>
+        `<span id="q${i}">${label}</span><div role="radiogroup" aria-required="true">
+        <input type="radio" aria-labelledby="q${i} yes"><input type="radio" aria-labelledby="q${i} no"></div>`).join("")}
+      </form>
+      <dialog aria-label="Upload a Resume"><input type="file"></dialog>
+      <script>
+      window.sent = [];
+      window.chrome = {runtime:{sendMessage:(m,cb)=>cb(
+        m.type === "pg-profile" ? ${JSON.stringify(PROFILE)} :
+        m.type === "pg-resume" ? {base64:btoa("%PDF"),name:"resume.pdf"} :
+        m.type === "pg-answers" ? (sent=m.questions,{answers:sent.slice(0,3).map((q,i)=>({id:q.id,value:i===1?"No":"Yes"}))}) : {})}};
+      </script>`;
+    await page.setContent(body);
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, {timeout:10000});
+    assert.equal(await page.locator("#uni").count(), 1, await page.locator("section").innerHTML());
+    assert.equal(await page.locator("#uni").inputValue(), PROFILE.education.university);
+    assert.equal(await page.locator("#other").inputValue(), "");
+    assert.equal(await page.locator("#cover").inputValue(), "");
+    assert.match(await page.locator("dialog input").inputValue(), /resume.pdf$/);
+    assert.deepEqual(await page.evaluate(() => sent.filter(q=>q.type==="radio").map(q=>[q.required,...q.options])), Array(4).fill([true,"Yes","No"]));
+    assert.deepEqual(await page.locator(":checked").evaluateAll(els=>els.map(el=>el.getAttribute("aria-labelledby"))), ["q0 yes","q1 no","q2 yes"]);
+  } finally {
+    await browser.close();
+  }
+});

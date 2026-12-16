@@ -305,3 +305,16 @@ them only when fewer than 60 fit the user's filters.
 **Why:** a number in the sidebar shouldn't cost a full ranking of
 thousands of jobs on every tab switch, and most days the best jobs are
 among the first few hundred.
+
+## Company forms: questions are not profile fields
+
+On company sites a Yes/No question ("Do you attend a university?") is
+never filled with a profile value like the school name; plain fields
+("What is your zip code?") still are. The filler opens an empty
+Education section (when it has a single Add button) and a resume upload
+window when the site hides them, but the user checks the upload and
+submits.
+
+**Why:** a question can contain the same words as a profile field
+(university, phone). Some sites (SuccessFactors) hide fields until a
+button is pressed, so the first look at the page missed them.

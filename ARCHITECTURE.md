@@ -88,6 +88,12 @@ The sidebar's "needs you" count has its own small request
 job lists (`api/todayJobs.ts`) look at the 300 best candidates first and
 at all of them only when fewer than 60 fit.
 
+On company sites (`extension/page-fill.js`) the filler can open an empty
+education row and a resume upload window when the site hides them, reads
+the form again after the upload, and sends the questions with their
+choices to the same answer rules as everywhere else. The user checks the
+attachment and submits.
+
 ## Safety
 
 - Nothing is sent without approval: an Apply press, the Send button, a
