@@ -43,11 +43,27 @@ async function resumeFile() {
 // The job each tab was last opened or filled for: "I submitted this"
 // still finds it after Submit moved the tab to a thanks page or a new
 // address. { url, id?, company? } per tab, until the tab closes.
+// Each tab also gets an id of its own (tabKey): a page whose address
+// names no job (SuccessFactors, Handshake) is saved under it.
+const newTabKey = () => crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+
 async function rememberTab(tabId, job) {
   if (!tabId || !job?.url) return;
   const { tabJobs = {} } = await chrome.storage.session.get("tabJobs");
-  tabJobs[tabId] = { url: job.url, id: job.id ?? null, company: job.company ?? null };
+  tabJobs[tabId] = { url: job.url, id: job.id ?? null, company: job.company ?? null, tabKey: tabJobs[tabId]?.tabKey ?? newTabKey() };
   await chrome.storage.session.set({ tabJobs });
+}
+
+// A page the extension fills: keeps the job the app opened in this tab
+// (the page may have moved on to the application form) and returns
+// what the app needs to find the application
+async function tabRef(tabId, url) {
+  const { tabJobs = {} } = await chrome.storage.session.get("tabJobs");
+  if (!tabJobs[tabId]) {
+    tabJobs[tabId] = { url, id: null, company: null, tabKey: newTabKey() };
+    await chrome.storage.session.set({ tabJobs });
+  }
+  return { jobUrl: tabJobs[tabId].url, tabKey: tabJobs[tabId].tabKey };
 }
 
 async function tabJob(tabId) {
@@ -146,7 +162,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (async () => {
       const job = Number.isInteger(message.tabId) ? await tabJob(message.tabId) : null;
       const result = await (await api("/api/tab/submitted", { method: "POST", body: JSON.stringify({
-        url: String(message.url ?? ""), applicationId: job?.id ?? null, jobUrl: job?.url ?? null
+        url: String(message.url ?? ""), applicationId: job?.id ?? null, jobUrl: job?.url ?? null, tabKey: job?.tabKey ?? null
       }) })).json();
       if (/^[✅✔]/.test(result.result || "")) await forgetTab(message.tabId);
       return result;
@@ -261,18 +277,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const page = {
     "pg-profile": () => api("/api/workday/profile").then(r => r.json()),
     "pg-resume": () => resumeFile(),
-    "pg-answers": () => rememberTab(sender.tab.id, { url: message.url }).then(() => api("/api/page/answers", {
+    "pg-answers": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/answers", {
       method: "POST",
-      body: JSON.stringify({ url: message.url, title: message.title, questions: message.questions })
+      body: JSON.stringify({ url: message.url, title: message.title, questions: message.questions, ref })
     })).then(r => r.json()),
-    "pg-log": () => api("/api/page/log", {
+    "pg-log": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/log", {
       method: "POST",
-      body: JSON.stringify({ url: message.url, fields: message.fields })
-    }).then(() => ({ ok: true })),
-    "pg-submitted": () => api("/api/page/submitted", {
+      body: JSON.stringify({ url: message.url, fields: message.fields, ref })
+    })).then(() => ({ ok: true })),
+    "pg-submitted": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/submitted", {
       method: "POST",
-      body: JSON.stringify({ url: message.url })
-    }).then(r => r.json())
+      body: JSON.stringify({ url: message.url, ref })
+    })).then(r => r.json())
   }[message.type];
 
   // Greenhouse form (greenhouse-fill.js, also inside a company page's

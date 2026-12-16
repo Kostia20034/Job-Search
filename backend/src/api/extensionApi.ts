@@ -24,7 +24,7 @@ import {
   workdayApplicationId,
   type ExtensionQuestion
 } from "./workday.js";
-import { pageAnswers, markPageSubmitted, isOtherSite, pageApplicationId } from "./pageApplications.js";
+import { pageAnswers, markPageSubmitted, isOtherSite, pageApplicationId, pageUrl, type PageRef } from "./pageApplications.js";
 import { todayJobs } from "./todayJobs.js";
 import { greenhouseFillData, greenhouseApplicationId } from "./greenhouseExtension.js";
 import { handleUiApi, serveUi } from "./uiApi.js";
@@ -172,6 +172,15 @@ async function readBody(req: http.IncomingMessage): Promise<unknown> {
   return body ? JSON.parse(body) : {};
 }
 
+// The tab facts the extension sends, checked
+function refOf(ref: unknown): PageRef {
+  const r = (ref && typeof ref === "object" ? ref : {}) as Record<string, unknown>;
+  return {
+    jobUrl: typeof r.jobUrl === "string" && /^https:\/\//.test(r.jobUrl) ? r.jobUrl : null,
+    tabKey: typeof r.tabKey === "string" ? r.tabKey : null
+  };
+}
+
 const PAUSE_BLOCKS = new Set(["/api/greenhouse/data", "/api/workday/answers", "/api/page/answers", "/api/workday/auto-submit", "/api/workday/next", "/api/workday/account", "/api/workday/profile"]);
 
 export function startExtensionApi(): void {
@@ -277,9 +286,9 @@ export function startExtensionApi(): void {
 
       // Any company site ("Fill this page"): answers for its questions
       if (req.method === "POST" && url.pathname === "/api/page/answers") {
-        const body = await readBody(req) as { url?: string; title?: string; questions?: ExtensionQuestion[] };
+        const body = await readBody(req) as { url?: string; title?: string; questions?: ExtensionQuestion[]; ref?: PageRef };
         if (!Array.isArray(body.questions)) return json(res, 400, { error: "Questions required" });
-        return json(res, 200, await pageAnswers(String(body.url ?? ""), String(body.title ?? ""), body.questions));
+        return json(res, 200, await pageAnswers(pageUrl(String(body.url ?? ""), refOf(body.ref)), String(body.title ?? ""), body.questions));
       }
 
       // Answers the user typed into fields the extension left empty
@@ -294,11 +303,12 @@ export function startExtensionApi(): void {
       // Any company site: field structure after filling (no values)
       if (req.method === "POST" && url.pathname === "/api/page/log") {
         const body = await readBody(req) as {
-          url?: string; fields?: { label: string; type: string; required: boolean; empty: boolean }[];
+          url?: string; fields?: { label: string; type: string; required: boolean; empty: boolean }[]; ref?: PageRef;
         };
-        if (!isOtherSite(String(body.url ?? "")) || !Array.isArray(body.fields)) return json(res, 400, { error: "Bad log" });
-        await recordFieldIssues(emptyRequired(body.fields, "site", String(body.url)));
-        const pageApp = await pageApplicationId(String(body.url));
+        const pageAddress = pageUrl(String(body.url ?? ""), refOf(body.ref));
+        if (!isOtherSite(pageAddress) || !Array.isArray(body.fields)) return json(res, 400, { error: "Bad log" });
+        await recordFieldIssues(emptyRequired(body.fields, "site", pageAddress));
+        const pageApp = await pageApplicationId(pageAddress);
         if (pageApp) await saveFill(pageApp, "page", body.fields);
         console.log(
           `Page fields ${new URL(String(body.url)).hostname}: ` +
@@ -311,17 +321,21 @@ export function startExtensionApi(): void {
 
       // Popup "I submitted this": the job in the current tab, any site
       if (req.method === "POST" && url.pathname === "/api/tab/submitted") {
-        const body = await readBody(req) as { url?: string; applicationId?: unknown; jobUrl?: unknown };
-        return json(res, 200, await markTabSubmitted(String(body.url ?? ""), {
+        const body = await readBody(req) as { url?: string; applicationId?: unknown; jobUrl?: unknown; tabKey?: unknown };
+        const jobUrl = typeof body.jobUrl === "string" && /^https:\/\//.test(body.jobUrl) ? body.jobUrl : null;
+        const tabUrl = String(body.url ?? "");
+        return json(res, 200, await markTabSubmitted(tabUrl, {
           applicationId: Number.isInteger(body.applicationId) ? Number(body.applicationId) : null,
-          jobUrl: typeof body.jobUrl === "string" && /^https:\/\//.test(body.jobUrl) ? body.jobUrl : null
+          // The address the tab was filled under: the job remembered for
+          // it, or the tab's own id when no address names the job (pageUrl)
+          jobUrl: pageUrl(jobUrl ?? tabUrl, refOf({ tabKey: body.tabKey }))
         }));
       }
 
       // Any company site: the user submitted it ("I submitted this")
       if (req.method === "POST" && url.pathname === "/api/page/submitted") {
-        const body = await readBody(req) as { url?: string };
-        return json(res, 200, await markPageSubmitted(String(body.url ?? "")));
+        const body = await readBody(req) as { url?: string; ref?: PageRef };
+        return json(res, 200, await markPageSubmitted(pageUrl(String(body.url ?? ""), refOf(body.ref))));
       }
 
       // Workday: may the extension click Submit on this job?

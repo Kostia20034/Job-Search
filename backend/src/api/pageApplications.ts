@@ -21,6 +21,29 @@ function pageKey(url: string): { host: string; key: string } | null {
   }
 }
 
+// What the extension remembers about the tab: the job the app opened
+// there (from Apply on Today) and an id of its own for the tab
+export type PageRef = { jobUrl?: string | null; tabKey?: string | null };
+
+// The address that names the job. Some application pages have no job in
+// their address (SuccessFactors "portalcareer?_s.crb=<session>", Handshake
+// "?jobId="): then the job the app opened in that tab, else an address
+// made from the tab's own id ("https://<host>/~tab/<id>"), so Fill again,
+// saved answers and "I submitted this" all find the same application.
+export function pageUrl(url: string, ref: PageRef = {}): string {
+  if (pageKey(url)) return url;
+  if (ref.jobUrl && isOtherSite(ref.jobUrl)) return ref.jobUrl;
+  if (ref.tabKey && /^[a-z0-9]{8,40}$/i.test(ref.tabKey)) {
+    try {
+      const host = new URL(url).hostname;
+      if (host) return `https://${host}/~tab/${ref.tabKey}`;
+    } catch {
+      return url;
+    }
+  }
+  return url;
+}
+
 // Greenhouse, Lever and Workday have their own flows
 export function isOtherSite(url: string): boolean {
   return Boolean(pageKey(url)) && !platformFor(url) && !isWorkdayUrl(url);

@@ -146,3 +146,21 @@ test("Greenhouse form addresses", async () => {
   assert.equal(greenhouseJob("https://relaypro.com/careers/?gh_jid=7968124"), null);
   assert.equal(greenhouseJob("https://evil.example/embed/job_app?for=a&token=1"), null);
 });
+
+// Application pages without a job in their address (SuccessFactors
+// "portalcareer?_s.crb=<session>", Handshake "?jobId=") are saved under
+// the job the app opened in that tab, else under the tab's own id
+test("company page address without a job in it", async () => {
+  const { pageUrl } = await import("../src/api/pageApplications.js");
+  const sf = "https://career4.successfactors.com/portalcareer?_s.crb=1A2XiazDCccPfigiNBEJDc0nWnP4uaNI02O51QXwXzo%253d";
+  assert.equal(pageUrl(sf, { jobUrl: "https://jobs.bombardier.com/job/Wichita-Software-Intern/123/", tabKey: "abcdef1234567890" }),
+    "https://jobs.bombardier.com/job/Wichita-Software-Intern/123/");
+  assert.equal(pageUrl(sf, { jobUrl: sf, tabKey: "abcdef1234567890" }), "https://career4.successfactors.com/~tab/abcdef1234567890");
+  assert.equal(pageUrl(sf, {}), sf);
+  // A Workday or Greenhouse job is not a company page
+  assert.equal(pageUrl(sf, { jobUrl: "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/Intern_R1", tabKey: "abcdef1234567890" }),
+    "https://career4.successfactors.com/~tab/abcdef1234567890");
+  // An address that names the job is kept
+  assert.equal(pageUrl("https://careers.acme.com/jobs/123/apply", { jobUrl: "https://careers.acme.com/jobs/999" }), "https://careers.acme.com/jobs/123/apply");
+  assert.equal(pageUrl(sf, { tabKey: "bad key!" }), sf);
+});
