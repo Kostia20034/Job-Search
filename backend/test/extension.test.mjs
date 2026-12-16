@@ -514,3 +514,48 @@ test("Bombardier-style resume dialog, empty education and grouped radio labels",
     await browser.close();
   }
 });
+
+// Forms built from web components (SmartRecruiters and others): the
+// fields live inside open shadow roots, where the filler used to find
+// nothing at all, not even the resume box
+test("Fill this page finds fields inside web components", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const body = `<form id="f"></form>
+<script>
+  // <x-field label="..." type="..."> with its own label and input inside
+  customElements.define("x-field", class extends HTMLElement {
+    connectedCallback() {
+      const root = this.attachShadow({ mode: "open" });
+      const t = this.getAttribute("type") || "text";
+      root.innerHTML = t === "radio"
+        ? '<div id="q">' + this.getAttribute("label") + '</div><div role="radiogroup" aria-labelledby="q"><label><input type="radio" name="r" value="y">Yes</label><label><input type="radio" name="r" value="n">No</label></div>'
+        : '<label for="i">' + this.getAttribute("label") + '</label><input id="i" type="' + t + '"' + (this.hasAttribute("required") ? " required" : "") + '>';
+    }
+  });
+  for (const [label, type, req] of [["First name", "text", 1], ["Last name", "text", 1], ["Email", "email", 1], ["Resume", "file", 1], ["Are you willing to relocate?", "radio", 0]]) {
+    const el = document.createElement("x-field"); el.setAttribute("label", label); el.setAttribute("type", type); if (req) el.setAttribute("required", "");
+    document.getElementById("f").append(el);
+  }
+  window.sent = [];
+  window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(
+    m.type === "pg-profile" ? ${JSON.stringify(PROFILE)} :
+    m.type === "pg-resume" ? { base64: btoa("%PDF-1.4"), name: "resume.pdf" } :
+    m.type === "pg-answers" ? (sent = m.questions, { answers: [{ id: m.questions[0]?.id, value: "Yes", source: "AI" }], unanswered: [] }) : { ok: true }), 10) } };
+</script>`;
+    await page.route("https://jobs.acme.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://jobs.acme.com/apply/1");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(`/filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || "")`, null, { timeout: 15000 });
+    const state = await page.evaluate(`(() => {
+      const f = [...document.querySelectorAll("x-field")].map(x => x.shadowRoot);
+      return { first: f[0].querySelector("input").value, last: f[1].querySelector("input").value, email: f[2].querySelector("input").value,
+        resume: f[3].querySelector("input").files[0]?.name, relocate: f[4].querySelector("input:checked")?.value, asked: sent.map(q => q.label) };
+    })()`);
+    assert.deepEqual(state, { first: "J", last: "D", email: "j@x.com", resume: "resume.pdf", relocate: "y", asked: ["Are you willing to relocate?"] });
+  } finally {
+    await browser.close();
+  }
+});

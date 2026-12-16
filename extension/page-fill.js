@@ -48,21 +48,38 @@
 
   const isOurs = el => panel.contains(el);
 
+  // Elements in the page and inside the open "shadow roots" of web
+  // components (SmartRecruiters and others build their forms there,
+  // where a plain querySelectorAll can't see). Our own panel is skipped.
+  function deepAll(root, selector) {
+    const found = [...root.querySelectorAll(selector)];
+    for (const el of root.querySelectorAll("*")) {
+      if (el.shadowRoot && el.id !== "jh-host") found.push(...deepAll(el.shadowRoot, selector));
+    }
+    return found;
+  }
+  // The document or shadow root an element lives in (labels and
+  // aria-labelledby ids are looked up there)
+  const rootOf = el => el?.getRootNode?.() ?? document;
+  // Parent, crossing from a shadow root up to its host element
+  const parentOf = el => el?.parentElement || (rootOf(el) instanceof ShadowRoot ? rootOf(el).host : null);
+
   // The form with the most fields (or the whole page)
   function formRoot() {
     const forms = [...document.querySelectorAll("form")]
-      .map(form => [form, form.querySelectorAll("input, textarea, select").length])
+      .map(form => [form, deepAll(form, "input, textarea, select").length])
       .sort((a, b) => b[1] - a[1]);
     return forms[0]?.[1] >= 3 ? forms[0][0] : document.body;
   }
 
   // Label of a single control
   function controlLabel(el) {
-    const byFor = el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+    const root = rootOf(el);
+    const byFor = el.id && root.querySelector(`label[for="${CSS.escape(el.id)}"]`);
     const labelledBy = (el.getAttribute("aria-labelledby") || "").split(/\s+/)
-      .map(id => text(document.getElementById(id))).filter(Boolean).join(" ");
+      .map(id => text(id && root.getElementById?.(id))).filter(Boolean).join(" ");
     // Ashby and others point the label at the field's name, not its id
-    const byName = !byFor && el.name && document.querySelector(`label[for="${CSS.escape(el.name)}"]`);
+    const byName = !byFor && el.name && root.querySelector(`label[for="${CSS.escape(el.name)}"]`);
     const named = text(byFor) || text(byName) || labelledBy || el.getAttribute("aria-label") || text(el.closest("label"));
     if (named) return named;
     // A hint like "Please enter" or "YYYY-MM" is not the question: the
@@ -105,7 +122,7 @@
   // plain div above the answer" layout
   function siblingText(el) {
     let node = el;
-    for (let i = 0; i < 5 && node && node !== document.body; i++, node = node.parentElement) {
+    for (let i = 0; i < 5 && node && node !== document.body; i++, node = parentOf(node)) {
       for (let s = node.previousElementSibling; s; s = s.previousElementSibling) {
         if (isOurs(s) || !visible(s)) continue;
         if (s.matches("input, textarea, select") || s.querySelector('input:not([type="hidden"]), textarea, select, [role="radio"], button[aria-pressed]')) break;
@@ -117,8 +134,8 @@
   }
 
   function headingText(el) {
-    let node = el.parentElement;
-    for (let i = 0; i < 4 && node; i++, node = node.parentElement) {
+    let node = parentOf(el);
+    for (let i = 0; i < 4 && node; i++, node = parentOf(node)) {
       const before = [...node.querySelectorAll("legend, label, [class*='label' i], [class*='question' i], h3, h4, p, span")]
         .filter(h => text(h) && !isChoice(h) && !h.querySelector("input, textarea, select") && text(h).length < 400 && !STEP_HEADING.test(text(h)) && !ICON_TEXT.test(text(h)) &&
           !h.contains(el) && (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
@@ -130,7 +147,7 @@
 
   function labelledParts(el) {
     return (el?.getAttribute("aria-labelledby") || "").split(/\s+/)
-      .map(id => text(document.getElementById(id))).filter(Boolean);
+      .map(id => text(id && rootOf(el).getElementById?.(id))).filter(Boolean);
   }
 
   function groupLabel(inputs) {
@@ -187,9 +204,9 @@
       return groupIds.get(group);
     }
 
-    const controls = [...root.querySelectorAll(
+    const controls = deepAll(root,
       'input, textarea, select, button[aria-haspopup="listbox"]'
-    )].filter(el => !isOurs(el) && !el.disabled);
+    ).filter(el => !isOurs(el) && !el.disabled);
 
     for (const el of controls) {
       const type = el.tagName === "INPUT" ? (el.type || "text").toLowerCase() : el.tagName.toLowerCase();
@@ -236,7 +253,7 @@
     // Styled choices without a real input: role="radio" elements
     // (SAP SuccessFactors and others) and Yes/No toggle buttons
     // (aria-pressed), grouped by their radiogroup or parent
-    const styled = [...root.querySelectorAll('[role="radio"], button[aria-pressed], [role="button"][aria-pressed]')]
+    const styled = deepAll(root, '[role="radio"], button[aria-pressed], [role="button"][aria-pressed]')
       .filter(el => el.tagName !== "INPUT" && !el.querySelector("input") && !isOurs(el) && visible(el));
     for (const el of styled) {
       const group = el.closest('[role="radiogroup"]') || el.parentElement;
@@ -635,9 +652,9 @@
     send({
       type: "pg-log",
       url: location.href,
-      fields: finalFields.map(f => ({
+      fields: finalFields.length ? finalFields.map(f => ({
         label: f.label.slice(0, 80), type: f.type, required: f.required, empty: isEmpty(f)
-      }))
+      })) : [{ label: noFieldsNote(), type: "note", required: false, empty: true }]
     });
     const drafted = finalFields.filter(f => drafts.has(draftKey(f))).length;
     status(`${filled} field(s) filled.` +
@@ -645,6 +662,15 @@
       (drafted ? `\n🟨 ${drafted} in yellow: AI drafts or the site's own guess. Read them, change anything.` : "") +
       (missing ? "\nFill the red fields, check the page, then submit." : "\nCheck the page, then submit.") +
       "\nAfter submitting, press \"I submitted this\".");
+  }
+
+  // Why a page showed no fields at all, for the bot log (counts and
+  // button labels only, never values)
+  function noFieldsNote() {
+    const frames = document.querySelectorAll("iframe").length;
+    const uploads = deepAll(document, "button, [role=button], a").map(b => text(b))
+      .filter(t => /upload|attach|resume|\bcv\b|apply/i.test(t) && t.length < 40).slice(0, 5);
+    return `No fields found: ${frames} frame(s); buttons: ${uploads.join(" / ") || "none"}`;
   }
 
   function outlineMissing(fields = readFields()) {

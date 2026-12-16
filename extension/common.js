@@ -119,7 +119,9 @@
   }
 
   function labelOf(input) {
-    return text(input.id && document.querySelector(`label[for="${CSS.escape(input.id)}"]`)) ||
+    // The label may be in the same shadow root as the input
+    const root = input.getRootNode?.() ?? document;
+    return text(input.id && root.querySelector?.(`label[for="${CSS.escape(input.id)}"]`)) ||
       text(input.closest("label")) ||
       input.getAttribute("aria-label") || "";
   }
