@@ -104,6 +104,13 @@ first. "Lowest match score I apply to" skips jobs below that score.
   thanks page or another address: the extension remembers the job it
   filled in that tab (until the tab is closed). Or press "I sent it" in
   Applications (also for Greenhouse jobs sent after "Open & fill").
+- **Handshake and jobs found anywhere else**: apply on the site yourself,
+  then open the extension. It shows the company and job title it read
+  from the page (fix them if they're wrong) and "I submitted this" records
+  the job with them, so the company's emails are matched to it (tests,
+  interviews, rejections). On Handshake the popup offers "Record Handshake
+  applications by themselves": once allowed, Handshake's "application
+  submitted" message records the job after you press its Submit.
 - Email codes: Workday and others sometimes email a code. The user
   types it in the page (or in the app's code box if asked).
 

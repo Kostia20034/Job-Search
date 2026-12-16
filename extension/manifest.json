@@ -23,6 +23,9 @@
     "https://job-boards.eu.greenhouse.io/*",
     "https://boards.eu.greenhouse.io/*"
   ],
+  "optional_host_permissions": [
+    "https://*.joinhandshake.com/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },

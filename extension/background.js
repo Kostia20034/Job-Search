@@ -158,15 +158,28 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   // Popup: "I submitted this" for the job in the current tab
   // (the job filled in that tab, when the page has changed since)
-  if (message.type === "tab-submitted") {
+  // "I submitted this" (popup), or Handshake's own "submitted" message
+  // (handshake.js, from the tab itself). `info`: company and title read
+  // from the page, for a job the app doesn't know yet
+  const handshakeApplied = message.type === "handshake-applied" && sender.tab?.id;
+  if (message.type === "tab-submitted" || handshakeApplied) {
+    const tabId = handshakeApplied ? sender.tab.id : message.tabId;
+    const url = handshakeApplied ? sender.tab.url : String(message.url ?? "");
     (async () => {
-      const job = Number.isInteger(message.tabId) ? await tabJob(message.tabId) : null;
+      const job = Number.isInteger(tabId) ? await tabJob(tabId) : null;
       const result = await (await api("/api/tab/submitted", { method: "POST", body: JSON.stringify({
-        url: String(message.url ?? ""), applicationId: job?.id ?? null, jobUrl: job?.url ?? null, tabKey: job?.tabKey ?? null
+        url, applicationId: job?.id ?? null, jobUrl: job?.url ?? null, tabKey: job?.tabKey ?? null, info: message.info ?? null
       }) })).json();
-      if (/^[✅✔]/.test(result.result || "")) await forgetTab(message.tabId);
+      if (/^[✅✔]/.test(result.result || "")) await forgetTab(tabId);
+      if (handshakeApplied) await setStatus(`Handshake: ${result.result || result.error || "not recorded"}`);
       return result;
     })().then(sendResponse).catch(error => sendResponse({ error: error.message }));
+    return true;
+  }
+
+  // The user allowed Handshake in the popup
+  if (message.type === "handshake-on") {
+    registerHandshake().then(() => sendResponse({ ok: true }), error => sendResponse({ error: error.message }));
     return true;
   }
 
@@ -405,3 +418,16 @@ function fillWhenLoaded(tabId) {
   }
   chrome.tabs.onUpdated.addListener(listener);
 }
+
+// Handshake's watcher runs only once the user allowed the site (popup
+// button, optional permission); registered again when Chrome starts
+async function registerHandshake() {
+  if (!await chrome.permissions.contains({ origins: ["https://*.joinhandshake.com/*"] })) return;
+  const known = await chrome.scripting.getRegisteredContentScripts({ ids: ["handshake"] });
+  if (known.length) return;
+  await chrome.scripting.registerContentScripts([{
+    id: "handshake", matches: ["https://*.joinhandshake.com/*"], js: ["job-info.js", "handshake.js"], runAt: "document_idle"
+  }]);
+}
+chrome.runtime.onStartup.addListener(() => { registerHandshake().catch(() => {}); });
+chrome.runtime.onInstalled.addListener(() => { registerHandshake().catch(() => {}); });

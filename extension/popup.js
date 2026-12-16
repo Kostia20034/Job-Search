@@ -8,6 +8,8 @@ let filledHere = null;
 let leverApp = null;
 let readyIds = [];
 let newWorkday = [];
+// Company, title and place read from the page (job-info.js)
+let pageJob = null;
 
 const say = text => { $("status").textContent = text; };
 const kind = url => {
@@ -25,12 +27,16 @@ function describePage() {
     workday: "Workday: I fill each step by myself (panel on the page).",
     lever: leverApp ? `Lever: ${leverApp.company}, prepared by the app.` : "Lever: this job was not prepared by the app.",
     greenhouse: "Greenhouse: the app fills and sends these. Use Applications in the app.",
-    site: `${host}: I fill your details, resume and the questions I can.`,
+    site: /(^|\.)joinhandshake\.com$/.test(host)
+      ? "Handshake: apply on Handshake yourself. Check the company and title below; they're recorded so the company's emails match."
+      : `${host}: I fill your details, resume and the questions I can.`,
     none: "Open a job application page first."
   }[k];
   $("page").textContent = text;
   $("fillPage").disabled = k === "workday" || k === "greenhouse" || k === "none" || (k === "lever" && !leverApp);
   $("submitted").disabled = !filledHere && (k === "none" || k === "greenhouse");
+  // Company and title boxes for a page the app doesn't know yet
+  $("job").hidden = k !== "site" || Boolean(filledHere) || !pageJob;
   if (filledHere) {
     const where = filledHere.company || new URL(filledHere.url).hostname.replace(/^www\./, "");
     $("page").textContent = `${text}\nFilled in this tab: ${where}. Sent it? Press "I submitted this", even after the page changed.`;
@@ -53,7 +59,8 @@ $("fillPage").addEventListener("click", async () => {
 
 $("submitted").addEventListener("click", () => {
   $("submitted").disabled = true;
-  chrome.runtime.sendMessage({ type: "tab-submitted", url: tab.url, tabId: tab.id }, response => {
+  const info = $("job").hidden ? null : { company: $("jobCompany").value.trim(), title: $("jobTitle").value.trim() };
+  chrome.runtime.sendMessage({ type: "tab-submitted", url: tab.url, tabId: tab.id, info }, response => {
     say(response?.result || response?.error || "The app did not answer. Is the bot running?");
     if (!response?.result?.startsWith("✅") && !response?.result?.startsWith("✔")) $("submitted").disabled = false;
   });
@@ -122,5 +129,37 @@ const showNothing = () => { $("nothing").hidden = !$("openNewWorkday").hidden ||
     filledHere = response?.job ?? null;
     describePage();
   });
+  readPageJob();
+  showHandshake();
   load();
 })();
+
+// The job on this page (allowed by the user's click on the extension)
+async function readPageJob() {
+  if (kind(tab?.url) !== "site") return;
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["job-info.js"] });
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => window.__jobInfo?.() });
+    if (!result) return;
+    pageJob = result;
+    $("jobCompany").value = result.company || "";
+    $("jobTitle").value = result.title || "";
+    describePage();
+  } catch {
+    // A page the extension may not read (Chrome's own pages)
+  }
+}
+
+// On Handshake: the site permission that lets the extension see
+// Handshake's "application submitted" message and record it by itself
+const HANDSHAKE = { origins: ["https://*.joinhandshake.com/*"] };
+async function showHandshake() {
+  if (!/(^|\.)joinhandshake\.com$/.test(tab?.url ? new URL(tab.url).hostname : "")) return;
+  $("handshake").hidden = await chrome.permissions.contains(HANDSHAKE);
+}
+$("handshake").addEventListener("click", async () => {
+  if (!await chrome.permissions.request(HANDSHAKE)) return say("Not turned on. \"I submitted this\" still records Handshake jobs.");
+  chrome.runtime.sendMessage({ type: "handshake-on" });
+  $("handshake").hidden = true;
+  say("On. Reload the Handshake page; after you apply there, the job is recorded by itself.");
+});

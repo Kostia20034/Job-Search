@@ -625,3 +625,57 @@ test("Fill this page on a SAP SuccessFactors form", async () => {
     await browser.close();
   }
 });
+
+// "I submitted this" records the company and title read from the page:
+// the page's JobPosting data, Handshake's job page, else its title
+test("the job's company and title are read from its page", async () => {
+  const jobInfo = await readFile(new URL("../../extension/job-info.js", import.meta.url), "utf8");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const read = async (url, body) => {
+      await page.route(url, r => r.fulfill({ contentType: "text/html", body }));
+      await page.goto(url);
+      await page.addScriptTag({ content: jobInfo });
+      return page.evaluate("window.__jobInfo()");
+    };
+    assert.deepEqual(await read("https://careers.acme.com/job/1", `<title>Careers</title>
+      <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage"},{"@type":"JobPosting","title":"Software Engineer Intern",
+      "hiringOrganization":{"@type":"Organization","name":"Acme Robotics"},"jobLocation":[{"@type":"Place","address":{"addressLocality":"Chicago","addressRegion":"IL"}}]}]}</script>`),
+      { company: "Acme Robotics", title: "Software Engineer Intern", location: "Chicago, IL" });
+    assert.deepEqual(await read("https://app.joinhandshake.com/stu/jobs/123", `<h1>Data Analyst Intern</h1><a href="/e/555">Initech</a>`),
+      { company: "Initech", title: "Data Analyst Intern", location: "" });
+    assert.deepEqual(await read("https://jobs.globex.com/posting/7", `<title>Backend Engineer | Globex</title>`),
+      { company: "Globex", title: "Backend Engineer", location: "" });
+  } finally {
+    await browser.close();
+  }
+});
+
+// Handshake: after the user's Apply, Handshake's "submitted" message
+// records the job (once), with the job as it was before the page changed
+test("Handshake's submitted message records the job", async () => {
+  const jobInfo = await readFile(new URL("../../extension/job-info.js", import.meta.url), "utf8");
+  const handshake = await readFile(new URL("../../extension/handshake.js", import.meta.url), "utf8");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route("https://app.joinhandshake.com/**", r => r.fulfill({ contentType: "text/html", body: `
+      <h1>Data Analyst Intern</h1><a href="/e/555">Initech</a>
+      <p>You may have applied to similar jobs.</p>
+      <button onclick="setTimeout(() => { document.body.innerHTML = '<div role=alert>Your application was submitted!</div>'; setTimeout(() => document.body.append(Object.assign(document.createElement('p'), { textContent: 'Application submitted' })), 50) }, 50)">Submit Application</button>
+      <script>window.sent = []; window.chrome = { runtime: { sendMessage: m => sent.push(m) } };</script>` }));
+    await page.goto("https://app.joinhandshake.com/stu/jobs/123");
+    await page.addScriptTag({ content: jobInfo });
+    await page.addScriptTag({ content: handshake });
+    // Text on the page before any Apply is not a confirmation
+    await page.evaluate(`document.body.append(Object.assign(document.createElement("p"), { textContent: "Application submitted" }))`);
+    await page.waitForTimeout(100);
+    assert.deepEqual(await page.evaluate("sent"), []);
+    await page.click("button");
+    await page.waitForTimeout(400);
+    assert.deepEqual(await page.evaluate("sent"), [{ type: "handshake-applied", info: { company: "Initech", title: "Data Analyst Intern", location: "" } }]);
+  } finally {
+    await browser.close();
+  }
+});
