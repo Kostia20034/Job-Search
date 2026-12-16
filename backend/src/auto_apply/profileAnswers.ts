@@ -824,6 +824,11 @@ export function resolveSchoolOrAddress(
   ) {
     const cityStateZip = `${a.city}, ${a.stateCode} ${a.zipCode}`;
 
+    // "Address Line 2" is the apartment, never the whole address again
+    if (/line 2|\bapt\b|apartment|suite/i.test(label)) {
+      return a.apartment ? answer(question, a.apartment, "address") : null;
+    }
+
     // "Street Address" alone (city, state, zip are separate fields)
     if (/street address/i.test(label) && !/full|city|zip|postal/i.test(label)) {
       return answer(question, [a.street, a.apartment].filter(Boolean).join(", "), "address");

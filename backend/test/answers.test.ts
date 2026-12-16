@@ -1,7 +1,7 @@
 // How application answers are found and checked
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveProfileAnswer, resolveVoluntaryAnswer, resolveDefaultAnswer, resolvePersonalAnswer, currentCompanyValue } from "../src/auto_apply/profileAnswers.js";
+import { resolveProfileAnswer, resolveVoluntaryAnswer, resolveDefaultAnswer, resolvePersonalAnswer, currentCompanyValue, resolveSchoolOrAddress } from "../src/auto_apply/profileAnswers.js";
 import type { Profile } from "../src/auto_apply/profile.js";
 import { checkLetter } from "../src/coverLetter/coverLetter.js";
 import { learnable } from "../src/api/learnAnswers.js";
@@ -154,4 +154,14 @@ test("sensitive questions are never answered automatically", () => {
   assert.equal(isSensitive(q("Please confirm", ["I agree", "I do not agree"])), true, "a consent option");
   assert.equal(isSensitive(q("How many years of Python experience do you have?", ["0-1", "2-3"])), false);
   assert.equal(isSensitive(q("Are you comfortable working in a team?", ["Yes", "No"])), false);
+});
+
+// NetJets (SuccessFactors) got the whole address in "Address Line 2"
+test("address line 2 is only the apartment", () => {
+  const address = { street: "1 Main St", apartment: "", city: "Deerfield", state: "Illinois", stateCode: "IL", zipCode: "60015", country: "United States" };
+  const q = (label: string) => ({ id: "x", label, type: "text", options: [], required: false });
+  const profile = (apartment: string) => ({ address: { ...address, apartment }, education: {} }) as never;
+  assert.equal(resolveSchoolOrAddress(q("Address Line 2"), profile("")), null);
+  assert.equal(resolveSchoolOrAddress(q("Address Line 2"), profile("Apt 4"))?.value, "Apt 4");
+  assert.equal(resolveSchoolOrAddress(q("Home address"), profile(""))?.value, "1 Main St, Deerfield, IL 60015");
 });
