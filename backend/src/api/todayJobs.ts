@@ -92,13 +92,26 @@ const JOB_COLUMNS = `j.id, j.company_name, j.title, j.application_url, j.locatio
 // "Later" jobs (still open, newest choice first) and hidden jobs
 // ("Not for me", and skips from before job_choices), for the lists
 // on Today; each with the day it was put there
-export async function savedJobs(kind: "later" | "hidden"): Promise<(TodayJob & { savedAt: string })[]> {
+export async function savedJobs(kind: "later" | "hidden" | "applied"): Promise<(TodayJob & { savedAt: string })[]> {
   const result = kind === "later"
     ? await pool.query(`
         SELECT ${JOB_COLUMNS}, c.created_at AS saved_at
         FROM job_choices c JOIN jobs j ON j.id::text = c.job_id
         WHERE c.choice = 'later' AND j.active
         ORDER BY c.created_at DESC LIMIT 100`)
+    // Apply pressed in the last 3 weeks and not confirmed sent yet (thanks
+    // page, confirmation email or the user's "I sent it"); a job the app
+    // closed or the user skipped drops out
+    : kind === "applied"
+    ? await pool.query(`
+        SELECT ${JOB_COLUMNS}, c.created_at AS saved_at
+        FROM job_choices c JOIN jobs j ON j.id::text = c.job_id
+        WHERE c.choice = 'apply' AND c.created_at > NOW() - INTERVAL '21 days'
+          AND NOT EXISTS (
+            SELECT 1 FROM applications a
+            WHERE (a.job_id = j.id::text OR lower(a.application_url) = lower(j.application_url))
+              AND a.status IN ('submitted', 'job_closed'))
+        ORDER BY c.created_at DESC LIMIT 50`)
     : await pool.query(`
         SELECT ${JOB_COLUMNS}, COALESCE(c.created_at, a.created_at) AS saved_at
         FROM jobs j

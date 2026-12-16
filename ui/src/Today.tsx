@@ -8,6 +8,8 @@ type TodayData = {
   replies: { company: string; title: string | null; outcome: string; received_at: string; deadline?: string | null }[];
   jobs: Job[];
   later: Job[];
+  // Apply pressed, not confirmed sent yet
+  applied?: Job[];
   mode: Mode | "custom";
   testMode?: boolean;
   demo?: boolean;
@@ -287,20 +289,35 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
   const applyTo = useCallback((target: Job | undefined) => {
     if (!target) return;
     if (!byApp(target) && !onPc) { setNote("Open this on your PC to apply (it's saved under Later)."); void api(`/jobs/${target.id}/later`, { method: "POST" }); done(target); return; }
-    done(target);
-    if (!byApp(target)) openJob(target);
+    // Company sites and Workday open now (the extension fills them);
+    // the job moves to "Applied, not sent yet" until it is confirmed sent
+    const opened = byApp(target) ? null : openJob(target);
     void api<{ queued: boolean; applicationId: number | null }>(`/jobs/${target.id}/apply`, { method: "POST" })
-      .then(r => {
-        if (!r.queued || !r.applicationId) return;
-        if (target.platform === "lever" && onPc) {
+      .then(async r => {
+        done(target);
+        setData(d => d && { ...d, applied: [target, ...(d.applied ?? []).filter(j => j.id !== target.id)] });
+        if (opened) {
+          setNote(await opened === "extension"
+            ? `${target.company} opened in a new tab. Press "Fill this page" in the extension if it isn't filled, then Submit. It stays under "Applied, not sent yet" until it's confirmed sent.`
+            : `${target.company} opened in a normal tab: the extension didn't answer (if you just reloaded it, reload this window with Ctrl+R). Use "Fill this page" there, then Submit.`);
+        } else if (r.queued && r.applicationId && target.platform === "lever" && onPc) {
           setNote(`Preparing ${target.company}… it opens filled in a new tab when ready.`);
           fillWhenPrepared(target, r.applicationId);
-        } else {
+        } else if (r.queued) {
           setNote(`Filling ${target.company} now. It shows up in Applications.`);
+        } else {
+          setNote(`${target.company}: the app couldn't start filling it (paused, or already in Applications). It's under "Applied, not sent yet".`);
         }
       })
-      .catch(() => {});
+      .catch(() => setNote(`⚠️ The app didn't answer, so ${target.company} stays here. Is it running? Try Apply again.`));
   }, [onPc, done]);
+  // "I sent it" on a job under "Applied, not sent yet"
+  const sentFor = async (target: Job) => {
+    const r = await api<{ result: string }>(`/jobs/${target.id}/sent`, { method: "POST" }).catch(() => null);
+    if (!r) return setNote("⚠️ The app didn't answer. Try again.");
+    setData(d => d && { ...d, applied: (d.applied ?? []).filter(j => j.id !== target.id) });
+    setNote(r.result);
+  };
   const laterFor = useCallback((target: Job | undefined) => {
     if (!target) return;
     done(target);
@@ -311,6 +328,7 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
     if (!target) return;
     done(target);
     setHidden(h => h && [{ ...target, savedAt: new Date().toISOString() }, ...h]);
+    setData(d => d && { ...d, applied: (d.applied ?? []).filter(j => j.id !== target.id) });
     void api(`/jobs/${target.id}/skip`, { method: "POST" }).catch(() => {});
   }, [done]);
   const restore = async (target: Job) => {
@@ -511,6 +529,18 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
                 <button className="primary" onClick={() => applyTo(j)}>Apply</button>
               </span>
             )} />
+        </section>
+      )}
+
+      {!!data.applied?.length && (
+        <section>
+          <JobList title="Applied, not sent yet" jobs={data.applied} empty=""
+            buttons={j => <span className="row-buttons">
+              <button className="ghost" onClick={() => { void openJob(j); }}>Open again</button>
+              <button className="ghost" onClick={() => skipFor(j)}>Not for me</button>
+              <button className="primary" onClick={() => void sentFor(j)}>I sent it</button>
+            </span>} />
+          <p className="muted small">Each job leaves this list when it's confirmed sent: the site's thank-you page, the company's confirmation email, or your "I sent it".</p>
         </section>
       )}
 

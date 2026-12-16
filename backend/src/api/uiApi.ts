@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import http from "node:http";
 import { chat } from "../assistant/assistant.js";
 import { keyStatus, saveKeys } from "./keysApi.js";
-import { recordApplied, deleteManual } from "../database/manualApplications.js";
+import { recordApplied, deleteManual, markTabSubmitted } from "../database/manualApplications.js";
 import { updateStatus, startUpdate } from "../services/appUpdate.js";
 import { phoneStatus, enablePhone } from "../services/phoneAccess.js";
 import path from "node:path";
@@ -100,10 +100,10 @@ async function today() {
   ]);
   // Saved for later: shown in their own list; ones saved before
   // today come back at the top of the cards
-  const later = await savedJobs("later");
+  const [later, applied] = await Promise.all([savedJobs("later"), savedJobs("applied")]);
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
   const back = later.filter(j => new Date(j.savedAt) < startOfDay);
-  return { summary, counts, replies, jobs: [...back, ...jobs], later, mode: settings.mode, sending: await sendsWaiting(), paused: await isPaused(),
+  return { summary, counts, replies, jobs: [...back, ...jobs], later, applied, mode: settings.mode, sending: await sendsWaiting(), paused: await isPaused(),
     testMode: settings.autoSubmit.testMode === true, demo: isDemoAccount(), issues: await openIssues() };
 }
 
@@ -253,6 +253,7 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   const choose = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)\/apply$/);
   const appStatus = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/status$/);
   const later = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)\/later$/);
+  const sentJob = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)\/sent$/);
   const restore = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)\/restore$/);
   const details = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)$/);
   const act = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/(review|submit|retry|not-sent|sent)$/);
@@ -317,6 +318,12 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   }
   else if (req.method === "POST" && skip) json(res, 200, await skipJob(Number(skip[1])));
   else if (req.method === "POST" && choose) json(res, 200, await chooseJob(Number(choose[1])));
+  // "I sent it" on a job under "Applied, not sent yet": its open
+  // application, else recorded like a link in "Applied without the app"
+  else if (req.method === "POST" && sentJob) {
+    const job = (await pool.query(`SELECT application_url FROM jobs WHERE id = $1`, [Number(sentJob[1])])).rows[0];
+    json(res, job ? 200 : 404, job ? await markTabSubmitted(job.application_url) : { result: "Job not found" });
+  }
   else if (req.method === "GET" && appStatus) json(res, 200, await applicationStatus(Number(appStatus[1])));
   else if (req.method === "POST" && later) json(res, 200, { ok: await recordChoice(Number(later[1]), "later") });
   else if (req.method === "POST" && restore) json(res, 200, await restoreJob(Number(restore[1])));

@@ -61,21 +61,34 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 
 // Workday jobs open through the extension (it then fills every step);
 // other sites open in a new tab, then "Fill this page"
-export function openJob(job: { url: string; platform: string }) {
+// Opens a job: through the extension (so it fills the page), else, or
+// when the extension doesn't confirm within 2.5 s, in a plain tab.
+// "extension" or "tab" says which.
+export async function openJob(job: { url: string; platform: string }): Promise<"extension" | "tab"> {
   if (IS_DEMO) {
     window.dispatchEvent(new CustomEvent("demo-open-job", { detail: job }));
-    return;
+    return "extension";
   }
   if (extensionReady) {
-    window.postMessage({
-      source: "job-hunter-ui",
-      type: job.platform === "workday" ? "open-workday" : "open-site",
-      url: job.url
-    }, location.origin);
-  } else {
-    window.open(job.url, "_blank", "noopener");
+    const answer = await askExtension(job.platform === "workday" ? "open-workday" : "open-site", { url: job.url }, 2500);
+    if (answer?.ok) return "extension";
   }
+  window.open(job.url, "_blank", "noopener");
+  return "tab";
 }
+
+const askExtension = (type: string, extra: Record<string, unknown>, ms: number) => new Promise<any>(resolve => {
+  const id = Math.random().toString(36).slice(2);
+  const listener = (event: MessageEvent) => {
+    if (event.source === window && event.data?.source === "job-hunter-extension" && event.data.id === id) {
+      window.removeEventListener("message", listener);
+      resolve(event.data);
+    }
+  };
+  window.addEventListener("message", listener);
+  window.postMessage({ source: "job-hunter-ui", type, id, ...extra }, location.origin);
+  setTimeout(() => { window.removeEventListener("message", listener); resolve(null); }, ms);
+});
 
 export type Job = { id: number; company: string; title: string; url: string; platform: string; location: string; isNew: boolean;
   score: number; reasons: string[]; newSkills: string[]; savedAt?: string };

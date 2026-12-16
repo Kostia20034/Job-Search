@@ -47,9 +47,16 @@ window.addEventListener("message", async event => {
     return;
   }
 
+  // Replies only once the extension answered, so the app knows whether
+  // a tab really opened (after the extension is reloaded this page's
+  // script is cut off from it until the page is reloaded)
   if ((type === "open-workday" || type === "open-site") && typeof url === "string" && url.startsWith("https://")) {
-    chrome.runtime.sendMessage(type === "open-workday" ? { type, urls: [url] } : { type, url });
-    reply({ type: "opened" });
+    try {
+      const answer = await chrome.runtime.sendMessage(type === "open-workday" ? { type, urls: [url] } : { type, url });
+      reply({ type: "opened", ok: Boolean(answer && !answer.error), error: answer?.error ?? null });
+    } catch (error) {
+      reply({ type: "opened", ok: false, error: String(error?.message || error) });
+    }
   }
 });
 
