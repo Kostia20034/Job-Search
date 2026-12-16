@@ -266,3 +266,18 @@ to a thanks page or another address.
 
 **Why:** many sites change the page right after Submit, and the user
 could not record the application any more.
+
+## Each automatic send is checked again right before it goes out
+
+A Greenhouse application waiting to be sent keeps its send time and who
+approved it (Apply or Autopilot) until the moment it is sent. Then the
+app checks again: Pause and Test mode hold it; Autopilot's switch and
+daily limit apply only to Autopilot's own sends, never to a job the user
+pressed Apply on. If Autopilot is off or the limit is reached, the job
+stays ready for the user to send. The queue sends one at a time; only
+the Send button sends several at once.
+
+**Why:** the app used to forget who approved a send before reading it,
+so jobs the user chose with Apply counted against Autopilot's limit and
+could be held back. Checking at the last moment also makes Cancel and a
+changed setting work while other sends are still running.

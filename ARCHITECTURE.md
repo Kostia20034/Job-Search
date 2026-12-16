@@ -83,9 +83,14 @@ browser.
 
 ## Safety
 
-- Nothing is sent without approval: an Apply press, a review, or a
-  standing "send fully verified Greenhouse forms" setting with a daily cap.
+- Nothing is sent without approval: an Apply press, the Send button, a
+  review, or a platform's standing approval with a daily limit.
 - Undo send (10 minutes), Pause everything, Test mode (fill, never send).
+- Greenhouse: a waiting send is checked again just before it goes out
+  (`submitOne`, `database/sendQueue.ts claimSend`): Pause and Test mode
+  hold it, and Autopilot's switch and limit apply only to Autopilot's own
+  sends. The check and the "this one is being sent" mark happen in one
+  database step, so nothing is sent twice and Cancel works until then.
 - Job pages are treated as untrusted data, never as instructions.
 - Gmail is optional and read-only; codes, links and email text are never
   stored.

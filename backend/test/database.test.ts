@@ -137,3 +137,33 @@ test("the user's job filters are applied in SQL", { skip }, async () => {
     await client.query("DELETE FROM settings WHERE name = 'job_filters'");
   }
 });
+
+test("queued Greenhouse sends keep Apply approval and respect revocation and Cancel", { skip }, async () => {
+  const { dueSends, claimSend, cancelSend } = await import("../src/database/sendQueue.js");
+  async function queue(via: string) {
+    const job = await addJob("Queue", "Intern", []);
+    const { id } = await addApplication(job, "Queue", "Intern", "ready_for_review");
+    await client.query(`UPDATE applications SET form_data = jsonb_build_object(
+      'sendVia', $2::text, 'sendAt', NOW() - interval '1 minute') WHERE id = $1`, [id, via]);
+    return Number(id);
+  }
+  const picked = await queue("choice");
+  const disabled = await queue("auto");
+  const cancelled = await queue("auto");
+  const active = await queue("auto");
+  const due = await dueSends();
+  assert.deepEqual(due.find(row => row.id === picked), { id: picked, via: "choice" });
+  assert.ok(await claimSend(picked, "choice", false));
+  assert.equal(await claimSend(disabled, "auto", false), undefined);
+  assert.ok((await cancelSend(cancelled)).ok);
+  assert.equal(await claimSend(cancelled, "auto", true), undefined);
+  assert.ok(await claimSend(active, "auto", true));
+  assert.equal(await claimSend(active, "auto", true), undefined);
+  const { rows } = await client.query("SELECT status, form_data FROM applications WHERE id = ANY($1) ORDER BY id",
+    [[picked, disabled, cancelled, active]]);
+  assert.equal(rows[0].form_data.approval.via, "choice");
+  assert.equal(rows[1].status, "ready_for_review");
+  assert.equal(rows[1].form_data.approval, undefined);
+  assert.equal(rows[3].form_data.approval.via, "auto");
+  assert.ok(rows.every(row => !row.form_data.sendAt && !row.form_data.sendVia));
+});

@@ -3,7 +3,7 @@ import { runApplication } from "../auto_apply/runApplication.js";
 import { platformFor } from "../auto_apply/platforms.js";
 import { loadProfile } from "../auto_apply/profile.js";
 import { isPaused } from "./pause.js";
-import { SEND_DELAY_MINUTES, waitingToSend } from "../database/sendQueue.js";
+import { claimSend, dueSends, SEND_DELAY_MINUTES, waitingToSend } from "../database/sendQueue.js";
 import { gmailConnected, waitForEmailCode, greenhouseCodeFor } from "./gmailCodes.js";
 import { waitForCode } from "./codeRequests.js";
 import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
@@ -43,9 +43,6 @@ const busy = new Set<number>();
 
 // True while a review or sending window is open
 export const browserWindowsOpen = () => busy.size > 0;
-
-// Automatic sends (the send queue) run one at a time
-let submissions: Promise<unknown> = Promise.resolve();
 
 // Sends run side by side, each in its own window, up to SEND_PARALLEL
 // (default 3) at once
@@ -129,21 +126,18 @@ async function review(id: number) {
 // approval) or "choice" (Manual's Apply)
 async function submitOne(id: number, via: "button" | "auto" | "choice" = "button"): Promise<string> {
   if (isDemoAccount()) return `🛑 #${id}: ${DEMO_REFUSED}`;
-  // Approval and claim in one step; only ready or approved
-  // applications can move to processing, so a row can never be
-  // submitted twice.
-  const claimed = await pool.query(`
-    UPDATE applications
-    SET status = 'processing',
-        last_error = NULL,
-        updated_at = NOW(),
-        form_data = form_data || jsonb_build_object('approval',
-          jsonb_build_object('state', 'approved', 'approvedAt', NOW(), 'via', $3::text))
-    WHERE id = $1 AND status = ANY($2::text[])
-    RETURNING application_url, company_name
-  `, [id, SUBMITTABLE, via]);
+  let standingAllowed = false;
+  if (via !== "button") {
+    if (await isPaused()) return `Paused: #${id}`;
+    const settings = (await loadProfile()).applicationInfo.autoSubmit;
+    if (settings?.testMode) return `Test mode: #${id}`;
+    standingAllowed = via === "auto" && !!settings?.greenhouse && await autoSubmittedToday() < settings.dailyCap;
+  }
+  const app = await claimSend(id, via, standingAllowed);
 
-  const app = claimed.rows[0];
+  if (!app && via === "auto" && !standingAllowed) {
+    return `⏸ #${id}: Greenhouse auto-send is off or the daily limit is reached, left for you`;
+  }
 
   if (!app) {
     const [row] = await load([id]);
@@ -218,11 +212,6 @@ async function autoSubmittedToday(): Promise<number> {
   return Number(result.rows[0].n);
 }
 
-// Standing approval from profile.applicationInfo.autoSubmit:
-// fully verified Greenhouse applications from a batch are submitted
-// without a button press, one at a time, never more than the daily
-// cap (re-checked before each one). Sends one summary message.
-// Returns the IDs taken for auto-submission.
 // Verified Greenhouse applications from a batch: the ones the user
 // chose (Manual's Apply) and, with the standing approval, up to the
 // daily cap. They are not sent now: each gets a send time 10 minutes
@@ -264,8 +253,7 @@ export async function autoSubmitReady(ids: number[]): Promise<number[]> {
 }
 
 // Every 30 seconds: sends the applications whose 10 minutes are over.
-// Held (not dropped) while paused or in test mode. A row is taken by
-// removing its send time first, so it is never sent twice.
+// Held (not dropped) while paused or in test mode. Each send claims its row after a slot opens.
 export function startSendQueue(): void {
   let checking = false;
   const check = async () => {
@@ -276,33 +264,20 @@ export function startSendQueue(): void {
       const settings = (await loadProfile()).applicationInfo.autoSubmit;
       if (settings?.testMode) return;
 
-      const due = (await pool.query(`
-        UPDATE applications
-        SET form_data = form_data - 'sendAt' - 'sendVia'
-        WHERE status = 'ready_for_review' AND form_data ? 'sendAt'
-          AND (form_data->>'sendAt')::timestamptz <= NOW()
-        RETURNING id, form_data->>'sendVia' AS via
-      `)).rows.map(r => ({ id: Number(r.id), via: r.via === "choice" ? "choice" as const : "auto" as const }));
+      const due = await dueSends();
       if (!due.length) return;
 
-      const cap = settings?.dailyCap ?? 0;
-      submissions = submissions.then(async () => {
-        const lines: string[] = [];
-        for (const { id, via } of due) {
-          if (via === "auto" && await autoSubmittedToday() >= cap) {
-            lines.push(`⏸ #${id}: daily cap of ${cap} reached, left for you`);
-            continue;
-          }
-          lines.push(await withSendSlot(() => submitOne(id, via)).catch(error => `❌ #${id}: ${String(error).slice(0, 200)}`));
-        }
-        const rows = await load(due.map(d => d.id));
-        const sent = rows.filter(r => r.status === "submitted");
-        console.log(`Send queue: ${lines.join(" | ")}`);
-        if (sent.length) {
-          await notify("sent", `Sent ${sent.length} application${sent.length === 1 ? "" : "s"}`,
-            sent.map(r => `${r.company_name}: ${r.title}`).join("\n"));
-        }
-      });
+      const lines: string[] = [];
+      for (const { id, via } of due) {
+        lines.push(await withSendSlot(() => submitOne(id, via)).catch(error => `❌ #${id}: ${String(error).slice(0, 200)}`));
+      }
+      const rows = await load(due.map(d => d.id));
+      const sent = rows.filter(r => r.status === "submitted");
+      console.log(`Send queue: ${lines.join(" | ")}`);
+      if (sent.length) {
+        await notify("sent", `Sent ${sent.length} application${sent.length === 1 ? "" : "s"}`,
+          sent.map(r => `${r.company_name}: ${r.title}`).join("\n"));
+      }
     } catch (error) {
       console.error("Send queue check failed:", error instanceof Error ? error.message : error);
     } finally {
