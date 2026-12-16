@@ -91,6 +91,10 @@ browser.
   hold it, and Autopilot's switch and limit apply only to Autopilot's own
   sends. The check and the "this one is being sent" mark happen in one
   database step, so nothing is sent twice and Cancel works until then.
+- Workday: the extension asks before its countdown and again right before
+  clicking (`api/workday.ts reserveWorkdaySend`). The second ask saves the
+  day's slot on the job (`form_data.workdaySend`), one tab at a time, so
+  tabs can't share the last slot. The thank-you page uses no new slot.
 - Job pages are treated as untrusted data, never as instructions.
 - Gmail is optional and read-only; codes, links and email text are never
   stored.

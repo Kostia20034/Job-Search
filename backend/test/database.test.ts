@@ -167,3 +167,26 @@ test("queued Greenhouse sends keep Apply approval and respect revocation and Can
   assert.equal(rows[3].form_data.approval.via, "auto");
   assert.ok(rows.every(row => !row.form_data.sendAt && !row.form_data.sendVia));
 });
+
+test("Workday tabs share the last slot and confirmation counts only once", { skip }, async () => {
+  const { reserveWorkdaySend } = await import("../src/api/workday.js");
+  const ids: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const job = await addJob("Workday", "Intern", []);
+    const { id } = await addApplication(job, "Workday", "Intern", "manual_review");
+    await client.query("UPDATE applications SET application_url = $2 WHERE id = $1",
+      [id, `https://example.myworkdayjobs.com/job/Intern_JR${i}`]);
+    ids.push(Number(id));
+    assert.ok((await reserveWorkdaySend(Number(id), "auto", 1, true)).allowed);
+  }
+  const results = await Promise.all(ids.map(id => reserveWorkdaySend(id, "auto", 1)));
+  assert.equal(results.filter(r => r.allowed).length, 1);
+  const winner = ids[results.findIndex(r => r.allowed)]!;
+  const [manual, next] = ids.filter(id => id !== winner);
+  assert.equal((await reserveWorkdaySend(winner, "auto", 2)).allowed, false);
+  assert.ok((await reserveWorkdaySend(manual!, "choice", 1)).allowed);
+  await client.query(`UPDATE applications SET status = 'submitted', submitted_at = NOW(),
+    form_data = jsonb_set(form_data, '{approval,via}', '"auto"') WHERE id = $1`, [winner]);
+  assert.equal((await reserveWorkdaySend(next!, "auto", 1)).allowed, false);
+  assert.ok((await reserveWorkdaySend(next!, "auto", 2)).allowed);
+});

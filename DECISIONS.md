@@ -281,3 +281,16 @@ the Send button sends several at once.
 so jobs the user chose with Apply counted against Autopilot's limit and
 could be held back. Checking at the last moment also makes Cancel and a
 changed setting work while other sends are still running.
+
+## Workday saves its daily slot before clicking Submit
+
+Before its 5-second countdown the extension asks whether it may submit.
+Right before clicking it asks again, and the app saves that day's slot
+for the job; only one tab at a time can take the last slot. A job the
+user pressed Apply on never counts against the limit. An attempt counts
+for the whole day, even if the thank-you page is never seen, and the app
+does not try that job again by itself that day (the user still can).
+
+**Why:** two tabs could both see "one slot left" and both submit. A
+missing thank-you page does not prove the click failed, so giving the
+slot back could go over the limit.

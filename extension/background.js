@@ -239,7 +239,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return { verified: true };
     },
     // Standing approval to click Submit (profile autoSubmit.workday)
-    "wd-auto": () => api(`/api/workday/auto-submit?url=${encodeURIComponent(message.url)}`).then(r => r.json()),
+    "wd-auto": () => api(`/api/workday/auto-submit?preview=${message.preview ? 1 : 0}&url=${encodeURIComponent(message.url)}`,
+      { method: message.preview ? "GET" : "POST", cache: "no-store" }).then(r => r.json()),
     // Confirmation after Submit (clicked by the user, or by the
     // extension under the standing approval): matched by job URL
     "submitted-url": () => api("/api/applications/submitted", {

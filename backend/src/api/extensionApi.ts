@@ -240,13 +240,18 @@ export function startExtensionApi(): void {
         const body = await readBody(req) as { confirmationUrl?: string; auto?: boolean };
         const confirmationUrl = String(body.confirmationUrl ?? "");
         const platform = platformFor(confirmationUrl);
-        // Auto only for Workday, and only while the approval stands
-        const approval = body.auto === true && isWorkdayUrl(confirmationUrl)
-          ? await workdayAutoSubmit(confirmationUrl) : null;
         const id = (platform && platform.name !== "greenhouse") || isWorkdayUrl(confirmationUrl)
           ? await openApplicationFor(confirmationUrl)
           : null;
-        const ok = id !== null && await markSubmitted(id, confirmationUrl, approval?.allowed ? approval.via ?? "auto" : "extension");
+        // Confirmation consumes no new permission, even at the daily cap.
+        let via: "extension" | "auto" | "choice" = "extension";
+        if (id !== null && body.auto === true && isWorkdayUrl(confirmationUrl)) {
+          const result = await pool.query(
+            "SELECT form_data->'workdaySend'->>'via' AS via FROM applications WHERE id = $1", [id]);
+          const saved = result.rows[0]?.via;
+          if (saved === "auto" || saved === "choice") via = saved;
+        }
+        const ok = id !== null && await markSubmitted(id, confirmationUrl, via);
         return json(res, ok ? 200 : 404, { ok, id });
       }
 
@@ -320,10 +325,12 @@ export function startExtensionApi(): void {
       }
 
       // Workday: may the extension click Submit on this job?
-      if (req.method === "GET" && url.pathname === "/api/workday/auto-submit") {
+      if ((req.method === "GET" || req.method === "POST") && url.pathname === "/api/workday/auto-submit") {
         const pageUrl = String(url.searchParams.get("url") ?? "");
         if (!isWorkdayUrl(pageUrl)) return json(res, 400, { error: "Workday URL required" });
-        return json(res, 200, await workdayAutoSubmit(pageUrl));
+        // Older extensions use a single GET without preview before clicking.
+        const preview = req.method === "GET" && url.searchParams.get("preview") === "1";
+        return json(res, 200, await workdayAutoSubmit(pageUrl, preview));
       }
 
       // Workday: field structure of a step, for fixing the script

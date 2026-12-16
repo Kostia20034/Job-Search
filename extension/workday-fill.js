@@ -704,7 +704,7 @@
     }
 
     submitTried.add(page);
-    const check = await send({ type: "wd-auto", url: location.href });
+    const check = await send({ type: "wd-auto", url: location.href, preview: true });
     if (!check.allowed) {
       status(`Review: ${check.reason || check.error || "auto-submit not allowed"}. Click Submit yourself.`);
       return;
@@ -719,8 +719,20 @@
       }
     }
 
+    // Still the same review page with a Submit button (Workday may redraw
+    // the button, so the one on the page now is clicked)
+    const stillReady = () => autoSubmitOn && location.pathname === page && submitButton() &&
+      !pageErrors() && !humanCheck() && !outlineMissing();
+    const cancelled = "Submit cancelled: the page changed. Check it, then click Submit yourself.";
+    if (!stillReady()) { status(cancelled); return; }
+    const approval = await send({ type: "wd-auto", url: location.href });
+    if (!approval?.allowed) {
+      status(`Review: ${approval?.reason || approval?.error || "auto-submit not allowed"}. Click Submit yourself.`);
+      return;
+    }
+    if (!stillReady()) { status(cancelled); return; }
     sessionStorage.setItem("__jobHunterAuto", "1");
-    button.click();
+    submitButton().click();
     status("Submitted. Waiting for Workday's confirmation…");
   }
 

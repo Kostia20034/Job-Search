@@ -174,7 +174,7 @@ export async function workdayApplicationId(url: string): Promise<number | null> 
 // Approval for the extension to click Submit on this job: the user
 // pressed Apply on it in manual mode ("choice"), or the standing
 // approval profile autoSubmit.workday under the daily cap ("auto")
-export async function workdayAutoSubmit(url: string): Promise<{ allowed: boolean; reason: string | null; via?: "auto" | "choice" }> {
+export async function workdayAutoSubmit(url: string, preview = false): Promise<{ allowed: boolean; reason: string | null; via?: "auto" | "choice" }> {
   const settings = (await loadProfile()).applicationInfo.autoSubmit;
   if (settings?.testMode) return { allowed: false, reason: "Test mode: I fill, you decide whether to send" };
 
@@ -183,27 +183,57 @@ export async function workdayAutoSubmit(url: string): Promise<{ allowed: boolean
   if (app.status === "submitted") return { allowed: false, reason: "Already submitted" };
 
   const jobIds = (await findByKey("jobs", url)).map(job => String(job.id));
+  let chosen = false;
   if (jobIds.length) {
     const picked = await pool.query(
       `SELECT 1 FROM job_choices WHERE choice = 'apply' AND job_id = ANY($1::text[])`, [jobIds]);
-    if (picked.rowCount) return { allowed: true, reason: null, via: "choice" };
+    chosen = !!picked.rowCount;
   }
 
-  if (!settings?.workday) return { allowed: false, reason: "Auto-submit for Workday is off in the profile" };
+  if (!chosen && !settings?.workday) return { allowed: false, reason: "Auto-submit for Workday is off in the profile" };
+  return reserveWorkdaySend(Number(app.id), chosen ? "choice" : "auto", settings?.dailyCap ?? 0, preview);
+}
 
-  const today = await pool.query(`
-    SELECT COUNT(*)::int AS n FROM applications
-    WHERE submitted_at >= date_trunc('day', NOW())
-      AND form_data->'approval'->>'via' = 'auto'
-      AND application_url ILIKE 'https://%.myworkdayjobs.com/%'
-  `);
+// The countdown only previews permission. Serialize the final count and
+// reservation across tabs, including separate bot processes.
+export async function reserveWorkdaySend(id: number, via: "auto" | "choice", cap: number, preview = false) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('workday-send'))");
+    if (via === "auto") {
+      const today = await client.query(`
+        SELECT COUNT(*)::int AS n FROM applications
+        WHERE application_url ILIKE 'https://%.myworkdayjobs.com/%'
+          AND ((submitted_at >= CURRENT_DATE AND form_data->'approval'->>'via' = 'auto')
+            OR (form_data->'workdaySend'->>'day' = CURRENT_DATE::text
+              AND form_data->'workdaySend'->>'via' = 'auto'))
+      `);
+      const used = Number(today.rows[0].n);
+      if (used >= cap) {
+        await client.query("ROLLBACK");
+        return { allowed: false, reason: `Daily auto-submit limit reached (${used}/${cap})` };
+      }
+    }
 
-  const used = Number(today.rows[0].n);
-  if (used >= settings.dailyCap) {
-    return { allowed: false, reason: `Daily auto-submit limit reached (${used}/${settings.dailyCap})` };
+    const open = `WHERE id = $1 AND status IN ('manual_review', 'ready_for_review', 'approved')
+      AND form_data->'workdaySend'->>'day' IS DISTINCT FROM CURRENT_DATE::text`;
+    const result = preview
+      ? await client.query(`SELECT 1 FROM applications ${open}`, [id])
+      : await client.query(`
+          UPDATE applications SET form_data = form_data || jsonb_build_object(
+            'workdaySend', jsonb_build_object('day', CURRENT_DATE::text, 'via', $2::text))
+          ${open}`, [id, via]);
+    await client.query("COMMIT");
+    return result.rowCount
+      ? { allowed: true, reason: null, via }
+      : { allowed: false, reason: "Job closed or submission already attempted today" };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
-
-  return { allowed: true, reason: null, via: "auto" };
 }
 
 // "linkedin.com/in/x" -> "https://www.linkedin.com/in/x"
