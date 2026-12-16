@@ -331,3 +331,20 @@ tab with a note.
 **Why:** a job vanished when the extension couldn't open it, and an
 application the user started but didn't finish was easy to forget.
 Opening a link is not applying.
+
+## Handshake and other sites: recorded with the company read from the page
+
+Applying on Handshake (or any site the app doesn't know) stays manual:
+the user applies, the extension reads the company and title from the
+page (its JobPosting data, Handshake's heading and employer link, else
+the page title) and "I submitted this" records them, editable in the
+popup. With the user's one-time permission for joinhandshake.com, the
+extension also records the job when Handshake says the application was
+submitted, only after the user clicked Apply or Submit there. No new
+list after the morning run: Today's cards already are the jobs the app
+can't send itself.
+
+**Why:** a job recorded from its link alone had no real company (a
+Handshake link gave "Jobs"), so company emails never matched it. Reading
+the page needs no Handshake login or automation, and Handshake is only
+read after the user allows it.
