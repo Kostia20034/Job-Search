@@ -134,6 +134,15 @@ test("Greenhouse code for one company", async () => {
   const email = { text: "Copy and paste this security code: Ab12Cd34 into your application to Built Technologies.", html: "" };
   assert.equal(greenhouseCodeFor("Built Technologies").extract(email as any), "Ab12Cd34");
   assert.equal(greenhouseCodeFor("Amperesand").extract(email as any), null);
+  // Real Greenhouse emails name the company only in the subject
+  const { emailContent } = await import("../src/services/gmailCodes.js");
+  const real = emailContent({
+    mimeType: "text/plain",
+    headers: [{ name: "Subject", value: "Security code for your application to Figure" }],
+    body: { data: Buffer.from("Copy and paste this code into the security code field on your application: Zx98Yw76 After you enter the code, resubmit your application.").toString("base64url") }
+  });
+  assert.equal(greenhouseCodeFor("Figure").extract(real), "Zx98Yw76");
+  assert.equal(greenhouseCodeFor("Impiricus").extract(real), null);
 });
 
 // The extension's Greenhouse form is found from its own address, also
