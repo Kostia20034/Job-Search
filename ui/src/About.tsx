@@ -24,7 +24,7 @@ export function AboutApp({ first = false }: { first?: boolean }) {
       <h3>✋ Nothing is sent without your OK</h3>
       <ul>
         <li>Greenhouse: sent on Autopilot, or when you press Apply or Send.</li>
-        <li>You get 10 minutes to cancel.</li>
+        <li>You get 1 minute to cancel.</li>
         <li>Workday: only if you turn that on.</li>
         <li>Lever and company sites: you always press Submit.</li>
         <li>Test mode: nothing is sent at all.</li>

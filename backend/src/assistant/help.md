@@ -13,7 +13,7 @@ services.
   switch; no mode turns it on), never more than the daily limit per
   platform. A job the user pressed Apply on is sent too and never counts
   against the limit.
-- Greenhouse waits 10 minutes with Cancel on Today. If the switch is off
+- Greenhouse waits 1 minute with Cancel on Today. If the switch is off
   or the limit is reached when the time is up, the job stays ready for
   the user to send. Workday counts down 5 seconds on the review page; an
   attempt uses that day's slot even if the thank-you page isn't seen.
@@ -220,7 +220,7 @@ skills to learn or mention.
   sends are held. Use it when: the user got an offer or has enough
   interviews; wants to check something before more goes out; a site
   looks filled wrong; is away. The user's own buttons still work.
-- Sending soon (Today): Greenhouse sends the app makes by itself wait 10 minutes
+- Sending soon (Today): Greenhouse sends the app makes by itself wait 1 minute
   with a countdown and Cancel (undo). Cancelled ones stay in
   Applications, where Send still works.
 - Applications → "What was sent" (or "Answers"): every answer and where

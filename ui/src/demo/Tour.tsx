@@ -17,7 +17,7 @@ const STEPS: Step[] = [
   { place: "applications", target: "main .card .small-button", title: "What was sent", text: "Open any application to see every answer and where it came from: your profile, a learned answer, an AI draft, or you." },
   { place: "stats", target: "main .card", title: "Stats", text: "How many you sent, who answered, interviews, and which technologies companies ask for most right now." },
   { place: "settings", target: ".modes", title: "Autopilot or Manual", text: "Autopilot picks jobs and sends the Greenhouse ones it filled completely. Manual: you press Apply on each job yourself." },
-  { place: "settings", target: ".send-summary", title: "Who presses Submit", text: "The app sends Greenhouse (and Workday only if you turn it on), up to a daily limit, with 10 minutes to cancel. Lever and company sites: always you." },
+  { place: "settings", target: ".send-summary", title: "Who presses Submit", text: "The app sends Greenhouse (and Workday only if you turn it on), up to a daily limit, with 1 minute to cancel. Lever and company sites: always you." },
   { place: "settings", target: ".pause-button", title: "Pause everything", text: "One button stops all filling and sending until you press Resume. Handy when you got an offer or you're away." },
   { place: "today", title: "That's it 🎉", text: "The full version runs on your own computer (Windows or Mac), free. Your data never leaves it." }
 ];

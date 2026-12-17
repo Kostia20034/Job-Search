@@ -160,7 +160,7 @@ async function main() {
     else console.log("Morning routine cancelled for today.");
   });
 
-  // Applications waiting out their 10 minutes are sent when due
+  // Applications waiting out their minute are sent when due
   startSendQueue();
 
   // Daily database copy in backups/db/ (newest 14 kept)

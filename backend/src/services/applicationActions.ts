@@ -202,7 +202,7 @@ async function autoSubmittedToday(): Promise<number> {
 
 // Verified Greenhouse applications from a batch: the ones the user
 // chose (Manual's Apply) and, with the standing approval, up to the
-// daily cap. They are not sent now: each gets a send time 10 minutes
+// daily cap. They are not sent now: each gets a send time a minute
 // ahead (form_data.sendAt) and is sent by startSendQueue unless the
 // user cancels it. Returns the ids that will be sent.
 export async function autoSubmitReady(ids: number[]): Promise<number[]> {
@@ -240,7 +240,7 @@ export async function autoSubmitReady(ids: number[]): Promise<number[]> {
   return [...picked, ...standing];
 }
 
-// Every 30 seconds: sends the applications whose 10 minutes are over.
+// Every 30 seconds: sends the applications whose minute is over.
 // Held (not dropped) while paused or in test mode. Each send claims its row when its turn comes.
 export function startSendQueue(): void {
   let checking = false;

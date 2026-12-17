@@ -2,7 +2,7 @@ import { pool } from "./connection.js";
 
 // Undo send: applications the app sends by itself (standing approval
 // or Manual's Apply) wait this long, listed on Today with Cancel
-export const SEND_DELAY_MINUTES = 10;
+export const SEND_DELAY_MINUTES = 1;
 
 // Auto-send queued but not sent yet (counts toward today's cap)
 export async function waitingToSend(via?: "auto"): Promise<number> {

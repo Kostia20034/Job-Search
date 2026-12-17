@@ -70,7 +70,7 @@ suits them, not answer questions one by one.
 An application is sent only after an Apply press, a review, or a standing
 setting the user turned on (fully verified Greenhouse forms, with a daily
 cap). Every required field is checked again right before sending. Undo
-send (10 minutes), Pause everything and Test mode are always available.
+send (1 minute), Pause everything and Test mode are always available.
 
 **Why:** the user's name is on every application.
 
@@ -360,3 +360,12 @@ company's code email. That matching missed real emails (Greenhouse names
 the company only in the subject), so codes landed in the code box and
 sends failed. One at a time is slower but each code email belongs to the
 one send that is waiting, which is what worked before.
+
+## Undo send waits 1 minute, not 10
+
+What the app sends by itself (Autopilot, or a job the user pressed Apply
+on) waits 1 minute on Today with Cancel, then goes out.
+
+**Why:** the user found 10 minutes too slow: Apply should send soon.
+One minute still leaves a Cancel for a mis-tap; Pause and Test mode stay
+for anything longer.

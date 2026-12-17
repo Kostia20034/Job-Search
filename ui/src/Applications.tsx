@@ -208,7 +208,7 @@ function ChangeAnswerTip() {
           Change anything there, then press Submit application; I record it as sent. Or press <b>Review</b> for a separate window with
           <b> 💾 Save only</b> / <b>🚀 Save &amp; submit</b>. Nothing is sent until you do, or until Send / Autopilot sends it.</li>
         <li><b>Lever, Workday and company sites:</b> the form opens in your own browser, filled by the extension. Change anything there before you press the site's Submit.</li>
-        <li>Sending by itself in 10 minutes (Autopilot or Apply)? Press <b>Cancel</b> under "Sending soon" on Today first, then Review.</li>
+        <li>Sending by itself in a minute (Autopilot or Apply)? Press <b>Cancel</b> under "Sending soon" on Today first, then Review.</li>
       </ol>
       <p className="muted small">Your changes are remembered for the same question next time, except answers about one employer, pay, location, legal consent and work permission.</p>
     </details>

@@ -93,7 +93,7 @@ export async function runWorker() {
         try { auto = await autoSubmitReady(ids); }
         catch (error) { console.log("Auto-submit failed to start:", error instanceof Error ? error.message : error); }
         autoSending += auto.length;
-        if (auto.length) console.log(`${auto.length} Greenhouse application(s) will be sent in 10 minutes (Cancel on Today).`);
+        if (auto.length) console.log(`${auto.length} Greenhouse application(s) will be sent in a minute (Cancel on Today).`);
       }
     } while (requested);
   } finally {
@@ -112,7 +112,7 @@ export function readyText(results: { status: string }[], autoSending = 0): strin
   const failed = count("failed");
   const closed = count("job_closed");
   return [
-    autoSending ? `${autoSending} will be sent in 10 minutes (Cancel on Today).` : "",
+    autoSending ? `${autoSending} will be sent in a minute (Cancel on Today).` : "",
     ready > autoSending ? `${ready - autoSending} ready to send.` : "",
     needYou ? `${needYou} need${needYou === 1 ? "s" : ""} you.` : "",
     failed ? `${failed} didn't work (Try again in Applications).` : "",

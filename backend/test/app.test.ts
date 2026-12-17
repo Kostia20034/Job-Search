@@ -99,7 +99,7 @@ test("applications ready note", async () => {
   const { readyText } = await import("../src/auto_apply/applicationWorker.js");
   const s = (...statuses: string[]) => statuses.map(status => ({ status }));
   assert.equal(readyText(s("ready_for_review", "ready_for_review", "manual_review")), "2 ready to send. 1 needs you.");
-  assert.equal(readyText(s("ready_for_review", "ready_for_review"), 2), "2 will be sent in 10 minutes (Cancel on Today).");
+  assert.equal(readyText(s("ready_for_review", "ready_for_review"), 2), "2 will be sent in a minute (Cancel on Today).");
   assert.equal(readyText(s("failed", "job_closed")), "1 didn't work (Try again in Applications). 1 closed or not for you.");
 });
 

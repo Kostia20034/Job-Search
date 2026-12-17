@@ -20,7 +20,7 @@ type TodayData = {
 
 type Sending = { id: number; company: string; title: string; sendAt: string };
 
-// Undo send: what the app sends by itself waits 10 minutes here
+// Undo send: what the app sends by itself waits 1 minute here
 function SendingSoon({ items, onCancel, onDue, held }: { items: Sending[]; onCancel: (s: Sending) => void; onDue: () => void; held: string }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
