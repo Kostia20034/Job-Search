@@ -15,8 +15,7 @@ const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 const POLL_MS = 10 * 1000;
 const WAIT_MS = 2 * 60 * 1000;
 
-// subject: Greenhouse names the company only there
-export type Email = { text: string; html: string; subject?: string };
+export type Email = { text: string; html: string };
 
 export type CodeSource = {
   // Gmail search, e.g. "from:greenhouse-mail.io"
@@ -29,21 +28,6 @@ export const GREENHOUSE_CODE: CodeSource = {
   query: "from:(greenhouse-mail.io OR greenhouse.io) \"security code\"",
   extract: ({ text }) => /security code[^:]*:\s*([A-Za-z0-9]{6,10})\b/i.exec(text)?.[1] ?? null
 };
-
-// Several Greenhouse applications can be sent at once: each takes only
-// a code from an email that names its company (else the code box).
-// The company is in the subject ("Security code for your application
-// to Figure"), not in the body.
-export function greenhouseCodeFor(company: string): CodeSource {
-  const name = company.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-  return {
-    query: GREENHOUSE_CODE.query,
-    extract: email => {
-      const text = `${email.subject ?? ""} ${email.text} ${email.html}`.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ");
-      return name && text.includes(name) ? GREENHOUSE_CODE.extract(email) : null;
-    }
-  };
-}
 
 // Workday's account verification link. Only a link to the same
 // Workday site (host) is accepted, so no other link is ever opened.
@@ -159,9 +143,7 @@ export function emailContent(part: Part): Email {
     ? plain.join("\n")
     : html.join("\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
 
-  const subject = part.headers?.find(h => h.name.toLowerCase() === "subject")?.value ?? "";
-
-  return { text: text.replace(/\s+/g, " "), html: html.join("\n"), subject };
+  return { text: text.replace(/\s+/g, " "), html: html.join("\n") };
 }
 
 // Newest unused code that arrived after `since`, or null

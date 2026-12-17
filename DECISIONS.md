@@ -274,8 +274,8 @@ approved it (Apply or Autopilot) until the moment it is sent. Then the
 app checks again: Pause and Test mode hold it; Autopilot's switch and
 daily limit apply only to Autopilot's own sends, never to a job the user
 pressed Apply on. If Autopilot is off or the limit is reached, the job
-stays ready for the user to send. The queue sends one at a time; only
-the Send button sends several at once.
+stays ready for the user to send. All sends go one at a time (see
+"Greenhouse sends go one at a time again").
 
 **Why:** the app used to forget who approved a send before reading it,
 so jobs the user chose with Apply counted against Autopilot's limit and
@@ -348,3 +348,15 @@ can't send itself.
 Handshake link gave "Jobs"), so company emails never matched it. Reading
 the page needs no Handshake login or automation, and Handshake is only
 read after the user allows it.
+
+## Greenhouse sends go one at a time again
+
+Send presses and the automatic send queue share one line: one Greenhouse
+application is sent at a time. With Gmail the app takes the newest
+unused Greenhouse security code, as before. SEND_PARALLEL is gone.
+
+**Why:** sending three at once needed each send to pick out its own
+company's code email. That matching missed real emails (Greenhouse names
+the company only in the subject), so codes landed in the code box and
+sends failed. One at a time is slower but each code email belongs to the
+one send that is waiting, which is what worked before.

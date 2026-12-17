@@ -4,7 +4,7 @@ import { platformFor } from "../auto_apply/platforms.js";
 import { loadProfile } from "../auto_apply/profile.js";
 import { isPaused } from "./pause.js";
 import { claimSend, dueSends, SEND_DELAY_MINUTES, waitingToSend } from "../database/sendQueue.js";
-import { gmailConnected, waitForEmailCode, greenhouseCodeFor } from "./gmailCodes.js";
+import { gmailConnected, waitForEmailCode, GREENHOUSE_CODE } from "./gmailCodes.js";
 import { waitForCode } from "./codeRequests.js";
 import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
 import { notify } from "./notify.js";
@@ -44,35 +44,23 @@ const busy = new Set<number>();
 // True while a review or sending window is open
 export const browserWindowsOpen = () => busy.size > 0;
 
-// Sends run side by side, each in its own window, up to SEND_PARALLEL
-// (default 3) at once
-function sendParallel(): number {
-  const value = Number(process.env.SEND_PARALLEL);
-  return Number.isInteger(value) && value >= 1 && value <= 5 ? value : 3;
-}
-let sending = 0;
-const waitingSends: (() => void)[] = [];
-async function withSendSlot<T>(work: () => Promise<T>): Promise<T> {
-  // A finished send hands its slot straight to the next one
-  if (sending >= sendParallel()) await new Promise<void>(resolve => waitingSends.push(resolve));
-  else sending++;
-  try {
-    return await work();
-  } finally {
-    const next = waitingSends.shift();
-    if (next) next();
-    else sending--;
-  }
+// Greenhouse sends (Send presses and the send queue) run one at a time,
+// so each security code email belongs to the one send that is waiting
+let sendLine: Promise<unknown> = Promise.resolve();
+export function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+  const run = sendLine.then(work, work);
+  sendLine = run.catch(() => undefined);
+  return run;
 }
 
 // With Gmail connected the code is read from it first; otherwise the
 // user types it in the app's code box
-async function codeFromGmail(company: string): Promise<string | null> {
+async function codeFromGmail(): Promise<string | null> {
   if (!gmailConnected()) return null;
   try {
     // The email is sent when submit is clicked, shortly before
     // the code prompt is detected
-    return await waitForEmailCode(greenhouseCodeFor(company), Date.now() - 2 * 60 * 1000);
+    return await waitForEmailCode(GREENHOUSE_CODE, Date.now() - 2 * 60 * 1000);
   } catch (error) {
     console.error("Gmail code lookup failed:", String(error));
     return null;
@@ -80,7 +68,7 @@ async function codeFromGmail(company: string): Promise<string | null> {
 }
 
 async function askForCode(id: number, company: string, attempt: "first" | "retry"): Promise<string | null> {
-  const fromGmail = await codeFromGmail(company);
+  const fromGmail = await codeFromGmail();
   if (fromGmail) return fromGmail;
 
   // The app's code box shows it at once
@@ -192,10 +180,10 @@ async function releaseCrashedSubmission(id: number): Promise<void> {
   `, [id]);
 }
 
-// Send presses: each starts at once when a slot is free
+// Send presses wait their turn behind any send already running
 function queueSubmissions(ids: number[]) {
   for (const id of ids) {
-    void withSendSlot(() => submitOne(id))
+    void oneAtATime(() => submitOne(id))
       .catch(error => `❌ #${id}: ${String(error).slice(0, 300)}`)
       .then(message => console.log(`Send: ${message}`));
   }
@@ -253,7 +241,7 @@ export async function autoSubmitReady(ids: number[]): Promise<number[]> {
 }
 
 // Every 30 seconds: sends the applications whose 10 minutes are over.
-// Held (not dropped) while paused or in test mode. Each send claims its row after a slot opens.
+// Held (not dropped) while paused or in test mode. Each send claims its row when its turn comes.
 export function startSendQueue(): void {
   let checking = false;
   const check = async () => {
@@ -269,7 +257,7 @@ export function startSendQueue(): void {
 
       const lines: string[] = [];
       for (const { id, via } of due) {
-        lines.push(await withSendSlot(() => submitOne(id, via)).catch(error => `❌ #${id}: ${String(error).slice(0, 200)}`));
+        lines.push(await oneAtATime(() => submitOne(id, via)).catch(error => `❌ #${id}: ${String(error).slice(0, 200)}`));
       }
       const rows = await load(due.map(d => d.id));
       const sent = rows.filter(r => r.status === "submitted");

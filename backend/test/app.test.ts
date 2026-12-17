@@ -128,23 +128,6 @@ test("morning routine countdown", async () => {
   assert.equal(await countdownBeforeRun(10), true);
 });
 
-// Sends side by side: each takes only a code from an email naming its company
-test("Greenhouse code for one company", async () => {
-  const { greenhouseCodeFor } = await import("../src/services/gmailCodes.js");
-  const email = { text: "Copy and paste this security code: Ab12Cd34 into your application to Built Technologies.", html: "" };
-  assert.equal(greenhouseCodeFor("Built Technologies").extract(email as any), "Ab12Cd34");
-  assert.equal(greenhouseCodeFor("Amperesand").extract(email as any), null);
-  // Real Greenhouse emails name the company only in the subject
-  const { emailContent } = await import("../src/services/gmailCodes.js");
-  const real = emailContent({
-    mimeType: "text/plain",
-    headers: [{ name: "Subject", value: "Security code for your application to Figure" }],
-    body: { data: Buffer.from("Copy and paste this code into the security code field on your application: Zx98Yw76 After you enter the code, resubmit your application.").toString("base64url") }
-  });
-  assert.equal(greenhouseCodeFor("Figure").extract(real), "Zx98Yw76");
-  assert.equal(greenhouseCodeFor("Impiricus").extract(real), null);
-});
-
 // The extension's Greenhouse form is found from its own address, also
 // as a frame on the company's site
 test("Greenhouse form addresses", async () => {
@@ -172,4 +155,23 @@ test("company page address without a job in it", async () => {
   // An address that names the job is kept
   assert.equal(pageUrl("https://careers.acme.com/jobs/123/apply", { jobUrl: "https://careers.acme.com/jobs/999" }), "https://careers.acme.com/jobs/123/apply");
   assert.equal(pageUrl(sf, { tabKey: "bad key!" }), sf);
+});
+
+// Greenhouse sends never overlap, so each security code email belongs to
+// the one send that is waiting; a failed send does not block the next
+test("Greenhouse sends go one at a time", async () => {
+  const { oneAtATime } = await import("../src/services/applicationActions.js");
+  let running = 0, most = 0;
+  const order: number[] = [];
+  const send = (n: number, fail = false) => oneAtATime(async () => {
+    running++; most = Math.max(most, running);
+    await new Promise(r => setTimeout(r, 20));
+    order.push(n); running--;
+    if (fail) throw new Error("failed");
+    return n;
+  });
+  const results = await Promise.allSettled([send(1), send(2, true), send(3)]);
+  assert.equal(most, 1);
+  assert.deepEqual(order, [1, 2, 3]);
+  assert.equal(results[2]!.status, "fulfilled");
 });
