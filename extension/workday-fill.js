@@ -71,9 +71,14 @@
   // ("United States of America (+1)" in Country Phone Code) the same
   // way: chosen values and anything inside another field are skipped,
   // or that field's value is read as this list (GitHub issue #3).
-  const promptOptions = async (ms, field = null) => {
+  // Options already showing before this field's list opened (another
+  // field's list left open, e.g. Country) are skipped too: the picker
+  // once read the Country list as "How did you hear" options.
+  const shownOptions = () => new Set([...document.querySelectorAll('[data-automation-id="promptOption"], [role="option"]')].filter(visible));
+  const promptOptions = async (ms, field = null, stale = null) => {
     for (let waited = 0; waited < ms; waited += 100) {
       const options = [...document.querySelectorAll('[data-automation-id="promptOption"], [role="option"]')].filter(o => {
+        if (stale?.has(o)) return false;
         if (!visible(o) || o.closest('[data-automation-id="selectedItem"], [data-automation-id="selectedItemList"]')) return false;
         const owner = o.closest('[data-automation-id^="formField-"]');
         return !owner || owner === field?.container;
@@ -93,12 +98,13 @@
   // Types the value into a prompt's search and picks the best match,
   // or the first result when firstResult is set
   async function searchPrompt(field, input, value, firstResult) {
+    const stale = shownOptions();
     input.focus();
     input.click();
     setValue(input, value);
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true }));
     await sleep(300);
-    const options = (await promptOptions(2500, field)).filter(o => !/^no items|^back$/i.test(text(o)));
+    const options = (await promptOptions(2500, field, stale)).filter(o => !/^no items|^back$/i.test(text(o)));
     const option = pickBest(options, value) || (firstResult ? options[0] : null);
     if (option) { option.click(); await sleep(700); }
     escape();
@@ -113,9 +119,10 @@
     if (!input || !value) return false;
 
     if (!search) {
+      const stale = shownOptions();
       input.focus();
       input.click();
-      let options = await promptOptions(1000, field);
+      let options = await promptOptions(1000, field, stale);
       for (let level = 0; level < 3 && isEmpty(field) && options.length; level++) {
         const option = pickBest(options, value) ||
           categories.map(c => options.find(o => c.test(text(o)))).find(Boolean);
@@ -127,7 +134,7 @@
         }
         option.click();
         await sleep(700);
-        options = await promptOptions(1500, field);
+        options = await promptOptions(1500, field, stale);
       }
       escape();
       await sleep(200);
@@ -456,8 +463,8 @@
   // Fields inside the Education section of "My Experience"
   // By section ID, or by the nearest section heading above the field
   // ("Education 1" vs "Work Experience 1")
-  function inEducation(field) {
-    if (/ducation/i.test(field.id) || field.container.closest('[data-automation-id*="ducation"]')) return true;
+  // The nearest section heading above a field, e.g. "Work Experience 1"
+  function sectionHeading(field) {
     let heading = null;
     for (const h of document.querySelectorAll("h2, h3, h4, legend, [role='heading']")) {
       if (h.compareDocumentPosition(field.container) & Node.DOCUMENT_POSITION_FOLLOWING && visible(h) &&
@@ -465,7 +472,37 @@
         heading = h;
       }
     }
-    return /education/i.test(text(heading));
+    return text(heading);
+  }
+
+  function inEducation(field) {
+    if (/ducation/i.test(field.id) || field.container.closest('[data-automation-id*="ducation"]')) return true;
+    return /education/i.test(sectionHeading(field));
+  }
+
+  // Fields of the first "Work Experience" block (the profile has the
+  // latest job only; "Work Experience 2" and later are left alone)
+  function inWorkExperience(field) {
+    const heading = sectionHeading(field);
+    const section = field.container.closest('[data-automation-id*="workExperience"]');
+    if (!section && !/work experience/i.test(heading)) return false;
+    const number = /work experience\s*(\d+)/i.exec(heading)?.[1];
+    return !number || number === "1";
+  }
+
+  // The latest job from the profile for one Work Experience field
+  function workValue(field, e) {
+    if (!e?.company) return null;
+    const label = field.label;
+    if (field.type === "date") {
+      if (/^from|start/i.test(label)) return { month: month(e.startMonth), year: e.startYear };
+      if (/^to\b|end/i.test(label) && !e.current) return { month: month(e.endMonth), year: e.endYear };
+      return null;
+    }
+    if (field.type === "checkbox") return /currently work/i.test(label + " " + text(field.container)) && e.current ? "check" : null;
+    if (/job title|position|^title/i.test(label)) return e.title;
+    if (/company|employer/i.test(label)) return e.company;
+    return null;
   }
 
   function educationValue(field, e) {
@@ -516,6 +553,7 @@
       let ok = false;
       let handled = true;
       let education = null;
+      let work = null;
 
       if (/hispanic|latin[oa]/i.test(field.label) && eeo.hispanicEthnicity) {
         ok = field.type === "select" ? await fillSelect(field.control, eeo.hispanicEthnicity, true) : fillRadio(field.container, eeo.hispanicEthnicity);
@@ -543,6 +581,11 @@
         ok = fillDate(field, { month: today.getMonth() + 1, day: today.getDate(), year: today.getFullYear() });
       } else if (HEARD.test(field.label) && profile.heardAbout && (field.type === "select" || field.type === "prompt")) {
         ok = await fillHeardAbout(field, profile.heardAbout);
+      } else if (inWorkExperience(field) && (work = workValue(field, profile.employment))) {
+        if (field.type === "date") ok = fillDate(field, work);
+        else if (field.type === "checkbox") { const box = field.container.querySelector('input[type="checkbox"]'); clickChoice(box); ok = box.checked; }
+        else if (field.type === "text") ok = fillText(field.control, work);
+        else handled = false;
       } else if (inEducation(field) && (education = educationValue(field, profile.education))) {
         ok = field.type === "date" ? fillDate(field, education)
           : field.type === "prompt" ? await fillPrompt(field, education, [], { search: true, firstResult: /field of study|major|discipline/i.test(field.label) })

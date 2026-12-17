@@ -679,3 +679,74 @@ test("Handshake's submitted message records the job", async () => {
     await browser.close();
   }
 });
+
+// Workday (workday-fill.js): "How did you hear" is a popup picker whose
+// list opens at the end of the page. Another field's list left open
+// (Country) must never be read as its options (myhrabc, Dec 2026). The
+// first Work Experience block is filled from the profile's latest job.
+const workdayFill = await readFile(new URL("../../extension/workday-fill.js", import.meta.url), "utf8");
+const WD_PAGE = `<h2 data-automation-id="pageHeaderTitleText">My Experience</h2>
+<ul role="listbox" id="stale"><li role="option">Afghanistan</li><li role="option">Albania</li></ul>
+<div data-automation-id="formField-source"><label>How Did You Hear About Us?*</label>
+ <div data-automation-id="multiselectInputContainer"><input id="src"></div></div>
+<h3>Work Experience 1</h3>
+<div data-automation-id="formField-jobTitle"><label>Job Title*</label><input id="jt"></div>
+<div data-automation-id="formField-companyName"><label>Company*</label><input id="co"></div>
+<div data-automation-id="formField-currentlyWorkHere"><label>I currently work here</label><input type="checkbox" id="cur"></div>
+<div data-automation-id="formField-startDate"><label>From*</label><input data-automation-id="dateSectionMonth-input" id="fm"><input data-automation-id="dateSectionYear-input" id="fy"></div>
+<div data-automation-id="formField-endDate"><label>To*</label><input data-automation-id="dateSectionMonth-input" id="tm"><input data-automation-id="dateSectionYear-input" id="ty"></div>
+<h3>Work Experience 2</h3>
+<div data-automation-id="formField-jobTitle2"><label>Job Title</label><input id="jt2"></div>
+<script>
+ // The picker's list loads a moment after the click, at the end of the
+ // page, outside the field. Clicking a stale country is recorded.
+ const field = document.querySelector('[data-automation-id="formField-source"]');
+ window.wrongClick = "";
+ for (const o of document.querySelectorAll("#stale li")) o.addEventListener("click", () => window.wrongClick = o.textContent);
+ document.getElementById("src").addEventListener("click", () => setTimeout(() => {
+   if (document.getElementById("pop")) return;
+   const pop = document.createElement("div"); pop.id = "pop";
+   for (const name of ["Job Board", "LinkedIn", "Referral"]) {
+     const o = document.createElement("div"); o.setAttribute("data-automation-id", "promptOption"); o.textContent = name;
+     o.addEventListener("click", () => {
+       field.querySelector('[data-automation-id="multiselectInputContainer"]').insertAdjacentHTML("beforeend", '<div data-automation-id="selectedItem">' + name + "</div>");
+       pop.remove();
+     });
+     pop.append(o);
+   }
+   document.body.append(pop);
+ }, 400));
+ // Auto Next off, so the test stays on this step
+ window.chrome = { storage: { local: { get: async () => ({ workdayAutoNext: false, workdayAutoSubmit: false }), set: async () => {} } },
+  runtime: { sendMessage: (m, cb) => setTimeout(() => cb?.(
+   m.type === "wd-managed" ? { managed: false } :
+   m.type === "wd-profile" ? { firstName: "J", lastName: "D", email: "j@x.com", phone: "3125550100", address: {}, linkedin: "", heardAbout: "LinkedIn",
+     education: {}, eeo: {},
+     employment: { company: "Initech", title: "Software Intern", startMonth: "June", startYear: "2025", endMonth: "August", endYear: "2025", current: false } } :
+   m.type === "wd-resume" ? { error: "none" } :
+   m.type === "wd-answers" ? { answers: [], unanswered: [] } : { ok: true }), 10) } };
+</script>`;
+
+test("Workday: How did you hear ignores another open list; work experience is filled", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route("https://acme.wd5.myworkdayjobs.com/**", r => r.fulfill({ contentType: "text/html", body: WD_PAGE }));
+    await page.goto("https://acme.wd5.myworkdayjobs.com/en-US/careers/job/apply");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: workdayFill });
+    await page.waitForFunction(() => document.querySelector('[data-automation-id="selectedItem"]') && document.getElementById("ty").value, null, { timeout: 20000 });
+    const state = await page.evaluate(() => ({
+      heard: document.querySelector('[data-automation-id="selectedItem"]').textContent,
+      title: document.getElementById("jt").value, company: document.getElementById("co").value,
+      current: document.getElementById("cur").checked,
+      from: document.getElementById("fm").value + "/" + document.getElementById("fy").value,
+      to: document.getElementById("tm").value + "/" + document.getElementById("ty").value,
+      second: document.getElementById("jt2").value,
+      wrongClick: window.wrongClick
+    }));
+    assert.deepEqual(state, { heard: "LinkedIn", title: "Software Intern", company: "Initech", current: false, from: "06/2025", to: "08/2025", second: "", wrongClick: "" });
+  } finally {
+    await browser.close();
+  }
+});
