@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CS Basher Autofill",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Fills job applications (Greenhouse, Lever, Workday, any company site) in your own browser.",
   "permissions": [
     "storage",
@@ -24,7 +24,8 @@
     "https://boards.eu.greenhouse.io/*"
   ],
   "optional_host_permissions": [
-    "https://*.joinhandshake.com/*"
+    "https://*.joinhandshake.com/*",
+    "https://*/*"
   ],
   "background": {
     "service_worker": "background.js"

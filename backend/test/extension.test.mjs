@@ -750,3 +750,35 @@ test("Workday: How did you hear ignores another open list; work experience is fi
     await browser.close();
   }
 });
+
+// "Fill this page" runs in every frame (Tesla, Dec 2026: "No fields
+// found: 2 frame(s)"). The form in an iCIMS-style frame is filled; the
+// ad frame and the page around it show no box.
+test("Fill this page fills a form inside a frame from another site", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const fake = `<script>window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb?.({ ok: true }), 10) } };</script>`;
+    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body:
+      `<h1>Software Intern</h1><iframe src="https://ads.example.net/ad" width="300" height="100"></iframe>
+       <iframe src="https://acme.icims.com/jobs/1/apply" width="900" height="1400"></iframe>${fake}` }));
+    await page.route("https://ads.example.net/**", r => r.fulfill({ contentType: "text/html", body: `<a href="#">Ad</a><input type="hidden">${fake}` }));
+    await page.route("https://acme.icims.com/**", r => r.fulfill({ contentType: "text/html", body: FORM }));
+    await page.goto("https://careers.acme.com/apply");
+    await page.waitForLoadState("load");
+    // As chrome.scripting with allFrames: true
+    for (const frame of page.frames()) {
+      await frame.addScriptTag({ content: common });
+      await frame.addScriptTag({ content: pageFill });
+    }
+    const form = page.frames().find(f => f.url().includes("icims"));
+    await form.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    assert.equal(await form.evaluate(() => document.getElementById("fn").value), "J");
+    await page.waitForTimeout(4500);
+    const box = f => f.evaluate(() => Boolean(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')));
+    assert.equal(await box(page.mainFrame()), false, "the page around the frame shows no box");
+    assert.equal(await box(page.frames().find(f => f.url().includes("ads"))), false, "the ad frame shows no box");
+  } finally {
+    await browser.close();
+  }
+});

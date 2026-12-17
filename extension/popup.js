@@ -50,7 +50,13 @@ $("fillPage").addEventListener("click", async () => {
     return say("Filling in a new tab…");
   }
   try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["demo-guard.js", "common.js", "page-fill.js"] });
+    // The form is in a frame from another site: Chrome asks the user
+    // once for exactly that site
+    if (frameSites.length && !(await chrome.permissions.contains({ origins: frameSites }))) {
+      await chrome.permissions.request({ origins: frameSites }).catch(() => false);
+    }
+    // Every frame: a frame shows the panel only when it holds the form
+    await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["demo-guard.js", "common.js", "page-fill.js"] });
     window.close();
   } catch (error) {
     say(`Can't fill this page: ${error.message}`);
@@ -130,6 +136,7 @@ const showNothing = () => { $("nothing").hidden = !$("openNewWorkday").hidden ||
     describePage();
   });
   readPageJob();
+  readFrameSites();
   showHandshake();
   load();
 })();
@@ -147,6 +154,25 @@ async function readPageJob() {
     describePage();
   } catch {
     // A page the extension may not read (Chrome's own pages)
+  }
+}
+
+// Sites of large frames on this page (the application form is often in
+// one, e.g. iCIMS inside the company's page). Read when the popup opens,
+// so the click can ask Chrome for them at once (Chrome asks only during
+// a click).
+let frameSites = [];
+async function readFrameSites() {
+  if (kind(tab?.url) !== "site") return;
+  try {
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () =>
+      [...new Set([...document.querySelectorAll("iframe")]
+        .filter(f => { const r = f.getBoundingClientRect(); return r.width > 250 && r.height > 150; })
+        .map(f => { try { return new URL(f.src, location.href).origin; } catch { return ""; } })
+        .filter(o => /^https:/.test(o) && o !== location.origin))] });
+    frameSites = (result || []).map(origin => `${origin}/*`);
+  } catch {
+    // A page the extension may not read
   }
 }
 

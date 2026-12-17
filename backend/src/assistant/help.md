@@ -96,7 +96,11 @@ first. "Lowest match score I apply to" skips jobs below that score.
   setting is on). CAPTCHAs are always for the user.
 - **Other company sites**: press Apply, then in the extension press
   "Fill this page", check, press the site's Submit, then the extension's
-  "I submitted this". On company sites the AI drafts more (written
+  "I submitted this". When the form sits in a frame from another site
+  (iCIMS, Jobvite and similar inside the company's page), Chrome first
+  asks once to allow the extension on that one site; allow it, or the
+  form can't be filled. The extension's box then shows inside the form.
+  On company sites the AI drafts more (written
   answers, skill self-ratings from the resume, the closest "how did you
   hear" choice) because you check everything there; its drafts are
   outlined in yellow until you change them. Work permission, citizenship,

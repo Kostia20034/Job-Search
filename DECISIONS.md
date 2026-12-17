@@ -369,3 +369,28 @@ on) waits 1 minute on Today with Cancel, then goes out.
 **Why:** the user found 10 minutes too slow: Apply should send soon.
 One minute still leaves a Cancel for a mis-tap; Pause and Test mode stay
 for anything longer.
+
+## "Fill this page" works inside frames
+
+"Fill this page" runs in every frame of the tab. A frame shows the
+CS Basher box only when it holds a form (2+ fields or a file box); the
+page around it then hides its own box. When a large frame comes from
+another site, the click asks Chrome for that one site (the extension
+lists "https://*/*" as an optional permission, so nothing is granted
+until the user allows a site). Greenhouse frames are left to
+greenhouse-fill.js.
+
+**Why:** many company sites show the application form in a frame
+(Tesla, iCIMS, Jobvite), and the extension only looked at the top page,
+so it said "No fields found". Asking per site keeps the extension away
+from every other website.
+
+## Workday fills Work Experience
+
+The first "Work Experience" block on Workday is filled from the
+profile's latest job (title, company, from, to, "I currently work
+here"); later blocks are left to the user. Popup pickers skip lists that
+were already open before they opened.
+
+**Why:** these fields were left empty on every Workday site, and "How
+did you hear" read the Country list left open by another field.

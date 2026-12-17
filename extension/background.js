@@ -413,7 +413,7 @@ function fillWhenLoaded(tabId) {
     clearTimeout(timer);
     chrome.tabs.onUpdated.removeListener(listener);
     // Ashby draws the form after load
-    setTimeout(() => chrome.scripting.executeScript({ target: { tabId }, files: ["demo-guard.js", "common.js", "page-fill.js"] })
+    setTimeout(() => chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["demo-guard.js", "common.js", "page-fill.js"] })
       .catch(error => console.warn("Fill this page failed:", error.message)), 2500);
   }
   chrome.tabs.onUpdated.addListener(listener);

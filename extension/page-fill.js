@@ -6,6 +6,9 @@
 // submits, then presses "I submitted this".
 
 (() => {
+  // Greenhouse's form in a frame has its own filler (greenhouse-fill.js)
+  if (window !== window.top && /(^|\.)greenhouse\.io$/.test(location.hostname)) return;
+
   // Injected again by a second click: just fill again
   if (window.__jobHunterPage) {
     window.__jobHunterPage.run();
@@ -32,7 +35,6 @@
     '<button data-jh="fill" style="flex:1;padding:6px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer">Fill again</button>' +
     '<button data-jh="done" style="flex:1;padding:6px;border:0;border-radius:6px;background:#16a34a;color:#fff;font-weight:600;cursor:pointer">I submitted this</button>' +
     '</div>';
-  window.__jobHunterCommon.mountPanel(panel);
 
   const status = message => { panel.querySelector('[data-jh="status"]').textContent = message; };
 
@@ -680,6 +682,14 @@
     const finalFields = readFields();
     const missing = outlineMissing(finalFields);
 
+    // No form here but frames on the page: a frame may hold it (it tells
+    // this page, which then hides its box)
+    if (!finalFields.length && window === window.top && document.querySelector("iframe")) {
+      status("Looking for the form inside this page's frames…");
+      for (let waited = 0; waited < 4000 && !frameHasForm; waited += 250) await sleep(250);
+      if (frameHasForm) return;
+    }
+
     // Field structure (labels and types, never values) for the bot log
     send({
       type: "pg-log",
@@ -725,6 +735,8 @@
   }
 
   let busy = false;
+  // A frame on this page reported that it holds the form
+  let frameHasForm = false;
 
   async function run() {
     if (busy) return;
@@ -742,6 +754,29 @@
   panel.querySelector('[data-jh="fill"]').addEventListener("click", run);
 
   window.__jobHunterPage = { run };
-  setInterval(() => { if (!busy) outlineMissing(); }, 2000);
-  run();
+
+  // A form in a frame tells the page around it, which then hides its
+  // own "no fields" box
+  window.addEventListener("message", event => {
+    if (event.data?.jhFrameForm && window === window.top && !readFields().length) {
+      panel.remove();
+      frameHasForm = true;
+    }
+  });
+
+  // Started in every frame of the tab: a frame (ads, captcha, chat)
+  // shows the panel only when it holds a form (2+ fields or a file box)
+  const holdsForm = () => { const f = readFields(); return f.length >= 2 || f.some(x => x.type === "file"); };
+  (async () => {
+    if (window !== window.top) {
+      for (let waited = 0; !holdsForm(); waited += 500) {
+        if (waited >= 3000) return;
+        await sleep(500);
+      }
+      window.top.postMessage({ jhFrameForm: true }, "*");
+    }
+    window.__jobHunterCommon.mountPanel(panel);
+    setInterval(() => { if (!busy && panel.isConnected) outlineMissing(); }, 2000);
+    run();
+  })();
 })();
