@@ -10,7 +10,7 @@ import { readFile } from "node:fs/promises";
 import { pool } from "../database/connection.js";
 import { loadProfile } from "../auto_apply/profile.js";
 import { validSettings, saveSettings, type AppSettings } from "../settings.js";
-import { loadLearning, forgetLesson, recordChoice } from "../filters/learning.js";
+import { recordChoice } from "../database/jobChoices.js";
 import { queueChosenJob } from "../database/applicationRepository.js";
 import { todayJobs, savedJobs, restoreJob, jobDetails } from "./todayJobs.js";
 import { fillStats } from "../database/fillScore.js";
@@ -107,8 +107,7 @@ async function today() {
     issues: await openIssues() };
 }
 
-// A job the user does not want: never queued or shown again (and
-// the app learns from it)
+// A job the user does not want: never queued or shown again
 async function skipJob(jobId: number) {
   await recordChoice(jobId, "skip");
   const result = await pool.query(`
@@ -120,7 +119,7 @@ async function skipJob(jobId: number) {
   return { ok: result.rowCount === 1 };
 }
 
-// Apply on Today: the app learns from it; a Greenhouse or Lever job
+// Apply on Today: a Greenhouse or Lever job
 // is prepared now (Workday and company sites open in the browser)
 async function chooseJob(jobId: number) {
   await recordChoice(jobId, "apply");
@@ -328,8 +327,6 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
     const job = await jobDetails(Number(details[1]));
     json(res, job ? 200 : 404, job ?? { error: "Not found" });
   }
-  else if (route === "GET /learning") json(res, 200, { learned: await loadLearning() });
-  else if (route === "POST /learning/forget") json(res, 200, { learned: await forgetLesson((await body(req)).key) });
   else if (route === "GET /applications") json(res, 200, await applications());
   else if (req.method === "GET" && letter) json(res, 200, await coverLetterText(Number(letter[1])));
   else if (req.method === "POST" && act && actions.application) {

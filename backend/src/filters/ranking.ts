@@ -2,11 +2,9 @@ import { readFile } from "node:fs/promises";
 import { loadProfile } from "../auto_apply/profile.js";
 import { matchJob, type Match, type MatchContext } from "./matchScore.js";
 import { skillsIn } from "./skills.js";
-import { loadLearning, adjustFor, type Learned } from "./learning.js";
 
 // One score for a job, used by Today and by the daily run: the match
-// score (src/filters/matchScore.ts) moved by what the app learned
-// from the user's choices (src/filters/learning.ts).
+// score (src/filters/matchScore.ts).
 
 export type JobRow = {
   id: number | string;
@@ -19,20 +17,17 @@ export type JobRow = {
   description: string | null;
 };
 
-export type RankContext = MatchContext & { learned: Learned[] };
-
-export async function rankContext(): Promise<RankContext> {
+export async function rankContext(): Promise<MatchContext> {
   const profile = await loadProfile();
   return {
     resumeText: await readFile("resume.txt", "utf8").catch(() => ""),
     preferredLocations: profile.applicationInfo.dailyRun?.preferredLocations ?? ["Chicago", "Remote"],
-    relocation: profile.preferences?.relocation === true,
-    learned: await loadLearning()
+    relocation: profile.preferences?.relocation === true
   };
 }
 
-export function rankJob(row: JobRow, context: RankContext): Match {
-  const match = matchJob({
+export function rankJob(row: JobRow, context: MatchContext): Match {
+  return matchJob({
     title: row.title,
     locations: Array.isArray(row.locations) ? row.locations : [],
     isNew: row.is_new === true,
@@ -41,12 +36,6 @@ export function rankJob(row: JobRow, context: RankContext): Match {
       ? row.required_skills
       : row.description ? skillsIn(row.description) : null
   }, context);
-  const learned = adjustFor({ company: row.company_name, title: row.title }, context.learned);
-  return {
-    score: Math.max(0, Math.min(100, match.score + learned.points)),
-    reasons: [...learned.reasons, ...match.reasons],
-    newSkills: match.newSkills
-  };
 }
 
 // The same job listed twice (other link or Workday site) counts once;

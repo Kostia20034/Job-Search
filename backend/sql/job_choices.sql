@@ -1,6 +1,5 @@
 -- The user's choices on the Today screen: apply, later (saved, shown
--- again; nothing learned) and skip ("Not for me": hidden, restorable).
--- The app learns from apply and skip (src/filters/learning.ts).
+-- again) and skip ("Not for me": hidden, restorable).
 -- Safe to run more than once.
 
 CREATE TABLE IF NOT EXISTS job_choices (

@@ -122,9 +122,6 @@ tbody tr:hover { background: var(--row-hover); }
 .small-button { padding: 4px 12px; font-size: 13px; margin-left: 4px; }
 .search { flex: 1; min-width: 200px; border-radius: 999px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.lessons { list-style: none; padding: 0; margin: 8px 0 0; }
-.lessons li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.lessons .pts { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
 .chip { padding: 6px 14px; text-transform: capitalize; font-size: 14px; }
 .chip.active { background: var(--text); border-color: var(--text); color: var(--on-ink); }
 .segmented { background: var(--soft); border-radius: 999px; padding: 4px; width: fit-content; gap: 2px; }
@@ -245,11 +242,8 @@ code { font-size: 13px; background: var(--soft); padding: 1px 6px; border-radius
 .next-list li.clickable:hover { background: var(--soft); }
 .small-button { margin-top: 10px; padding: 6px 12px; font-size: 13px; }
 
-/* Pause: always in the sidebar (on a phone, on Today) */
 .sending li { display: flex; align-items: center; gap: 12px; }
 .countdown { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
-@media (max-width: 760px) {
-}
 
 /* What was sent */
 .panel.wide { width: min(760px, 100%); }

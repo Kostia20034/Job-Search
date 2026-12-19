@@ -6,33 +6,6 @@ import { JobFiltersCard } from "./JobFilters";
 import { themeChoice, setTheme, type ThemeChoice } from "./theme";
 import { api, currentToken, type Settings } from "./api";
 
-type Lesson = { key: string; text: string; points: number; skips: number; applies: number };
-
-// What the app learned from Apply / Skip, with Forget
-function Learning() {
-  const [learned, setLearned] = useState<Lesson[] | null>(null);
-  useEffect(() => { api<{ learned: Lesson[] }>("/learning").then(r => setLearned(r.learned)).catch(() => {}); }, []);
-  if (!learned) return null;
-  const forget = async (key: string) =>
-    setLearned((await api<{ learned: Lesson[] }>("/learning/forget", { method: "POST", body: JSON.stringify({ key }) })).learned);
-  return (
-    <section className="card">
-      <h2>What I learned from you</h2>
-      <p className="muted small">From your Apply and Skip choices and the jobs you sent yourself. It moves jobs up or down; Forget removes a line.</p>
-      {learned.length ? (
-        <ul className="lessons">
-          {learned.map(l => (
-            <li key={l.key}>
-              <span>{l.text} <span className="pts">({l.points > 0 ? "+" : ""}{l.points} points · {l.applies} applied, {l.skips} skipped)</span></span>
-              <button className="ghost" onClick={() => forget(l.key)}>Forget</button>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="muted">Nothing yet. Skip jobs you don't want on Today and I'll learn.</p>}
-    </section>
-  );
-}
-
 type Result = { ok?: boolean; started?: boolean; message: string };
 // Buttons that control the bot: run now, restart
 function BotControls() {
@@ -143,7 +116,6 @@ export default function SettingsScreen() {
 
   return (
     <div className="settings">
-      <Learning />
       <BotControls />
       <AppUpdate />
       <PhoneAccess />

@@ -28,8 +28,7 @@ export async function dailyCandidates(maxAgeDays = 0): Promise<any[]> {
 
 // Every new job (posted today or yesterday) first, even beyond the
 // limit (at most 30); then up to the limit by score (favourite places
-// raise the match score). The score is the match score moved by what the app
-// learned from the user's choices; jobs below minScore are not
+// raise the match score). Jobs below minScore are not
 // picked (src/filters/ranking.ts). Only eligible jobs
 // (src/filters/eligibility.ts).
 export async function enqueueJobs(

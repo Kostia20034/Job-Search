@@ -3,7 +3,7 @@ import { pool } from "./connection.js";
 // "Got a reply" on a sent application (Applications), for users who
 // don't connect Gmail or got the answer another way (a call, LinkedIn).
 // Saved like a Gmail reply (email_replies, id "manual:<submission>") so
-// Today, Stats and learning count it; "applied" clears it.
+// Today and Applications show it; "applied" clears it.
 
 export const MANUAL_OUTCOMES = ["applied", "next_step", "assessment", "interview", "rejected", "offer"] as const;
 export type ManualOutcome = typeof MANUAL_OUTCOMES[number];

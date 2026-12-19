@@ -248,7 +248,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
 
   const job = data?.jobs[index];
 
-  // Apply: the app learns from it. Greenhouse and Lever jobs are
+  // Apply: Greenhouse and Lever jobs are
   // filled by the app; others open for the extension (on the PC).
   // On a phone without the extension, "Later" keeps the job.
   // A job leaves the cards (and the later list) once decided

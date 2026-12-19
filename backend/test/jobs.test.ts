@@ -7,7 +7,6 @@ import { jobKey } from "../src/database/manualApplications.js";
 import { cleanTitle } from "../src/api/pageApplications.js";
 import { skillsIn } from "../src/filters/skills.js";
 import { cleanJobFilters } from "../src/filters/jobFilters.js";
-import { learnFrom, adjustFor, titleWords } from "../src/filters/learning.js";
 import { pickJobs } from "../src/filters/ranking.js";
 import { validSettings, DEFAULT_SETTINGS } from "../src/settings.js";
 import { payIn } from "../src/api/todayJobs.js";
@@ -102,47 +101,3 @@ test("oldest job setting: 14 days unless changed, 0 = any age", () => {
   assert.deepEqual([age(), age(0), age(30), age(-5), age("x")], [14, 0, 30, 0, 14]);
 });
 
-// Learning from Apply / Skip: needs repeated choices, never one click
-test("learning from choices", () => {
-  assert.deepEqual(titleWords("Software Engineer Intern, QA Automation (Summer 2027)"), ["qa", "automation"]);
-  // Words from the application page, not the job
-  assert.deepEqual(titleWords("Easy apply - New Application | Backend Intern"), ["backend"]);
-
-  const skip = (title: string, company = "Acme") => ({ choice: "skip" as const, company, title });
-  const apply = (title: string, company = "Beta") => ({ choice: "apply" as const, company, title });
-
-  // Two QA skips teach nothing; three do
-  assert.equal(learnFrom([skip("QA Intern"), skip("QA Engineer Intern", "B")]).some(l => l.key === "word:qa"), false);
-  const learned = learnFrom([
-    skip("QA Intern", "A"), skip("QA Engineer Intern", "B"), skip("Intern - QA Automation", "C"),
-    apply("Backend Engineer Intern"), apply("Backend Developer Intern", "Gamma"), apply("Backend Intern", "Delta"),
-    skip("Sales Engineer Intern", "Initech"), skip("Data Intern", "Initech")
-  ]);
-  assert.deepEqual(learned.map(l => [l.key, l.points]), [
-    ["company:initech", -15], ["word:qa", -10], ["word:backend", 5]
-  ]);
-
-  assert.deepEqual(adjustFor({ company: "Initech", title: "QA Intern" }, learned), {
-    points: -25, reasons: ["You skip Initech", 'You skip "qa" jobs']
-  });
-  assert.equal(adjustFor({ company: "Zed", title: "Backend Intern" }, learned).points, 5);
-  assert.equal(adjustFor({ company: "Zed", title: "Frontend Intern" }, learned).points, 0);
-
-  // Applies outweigh skips: no lesson against the word
-  assert.equal(learnFrom([skip("ML Intern"), skip("ML Intern", "B"), skip("ML Intern", "C"), apply("ML Intern")]).some(l => l.key === "word:ml"), true);
-  assert.equal(learnFrom([skip("ML Intern"), skip("ML Intern", "B"), skip("ML Intern", "C"), apply("ML Intern"), apply("ML Eng", "Q")]).some(l => l.key === "word:ml"), false);
-
-  // Forgotten lessons stay forgotten
-  assert.equal(learnFrom([skip("QA Intern", "A"), skip("QA", "B"), skip("QA", "C")], ["word:qa"]).length, 0);
-});
-
-test("learning from company answers", () => {
-  const r = (title: string, good: boolean) => ({ company: "X", title, good });
-  const learned = learnFrom([], [], [
-    r("Backend Intern", true), r("Backend Engineer Intern", true),
-    r("QA Intern", false), r("QA Automation Intern", false), r("QA Intern II", false), r("Intern - QA", false),
-    r("Data Intern", false)
-  ]);
-  assert.deepEqual(learned.map(l => [l.key, l.points]), [["reply:qa", -5], ["reply:backend", 5]]);
-  assert.equal(adjustFor({ company: "Y", title: "Backend QA Intern" }, learned).points, 0);
-});

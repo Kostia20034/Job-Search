@@ -98,7 +98,7 @@ export default function Applications() {
     return () => clearInterval(timer);
   }, [load]);
 
-  // "Got a reply": saved like a Gmail reply (Today, Stats, learning)
+  // "Got a reply": saved like a Gmail reply (shown on Today)
   const markReply = async (id: number, outcome: string) => {
     setList(l => l?.map(x => x.id === id ? { ...x, outcome } : x) ?? l);
     await api(`/applications/${id}/reply`, { method: "POST", body: JSON.stringify({ outcome }) }).catch(() => {});
