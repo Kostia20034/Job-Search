@@ -7,7 +7,7 @@
 <p align="center">Finds internship and new-grad software jobs every morning, fills in the applications for you, and sends only the ones you allow.<br>Runs on your own computer. Free.</p>
 
 <p align="center">
-  <img src="docs/today.png" width="49%" alt="Today: one job at a time with its match score and reasons">
+  <img src="docs/today.png" width="49%" alt="Today: one job at a time with the share of its skills on the resume">
   <img src="docs/extension.png" width="49%" alt="The Chrome extension fills a company's form and outlines the one required field it left for you">
 </p>
 
@@ -15,10 +15,10 @@
 
 | | |
 |---|---|
-| **Backend** | TypeScript on Node.js, about 13.5k lines in 93 modules: job sync, ranking, a shared answer pipeline, send queue, scheduler, local HTTP API |
+| **Backend** | TypeScript on Node.js, about 13k lines in 87 modules: job sync, ranking, a shared answer pipeline, send queue, scheduler, local HTTP API |
 | **Database** | PostgreSQL: JSONB for each application's questions, answers, sources and checks; a trigger keeps a permanent history of what was sent; `FOR UPDATE SKIP LOCKED` so parallel workers never take the same job |
 | **Browser automation** | Playwright, one child process and one browser per application; one adapter per platform (Greenhouse, Lever) behind the same fill, verify and submit steps |
-| **Chrome extension** | Manifest V3, plain JavaScript: fills Workday, Lever, Ashby and any company career site in the user's own browser, and learns the answers the user types |
+| **Chrome extension** | Manifest V3, plain JavaScript: fills Greenhouse, Lever, Workday, Ashby and other company career sites in the user's own browser, and learns the answers the user types |
 | **AI** | Groq and Gemini free models tried in order with fallback; questions batched into one prompt, every answer checked against the real options and the user's facts; rate limits shared across processes with Postgres advisory locks |
 | **Web UI** | React and Vite, light and dark themes, swipe cards |
 | **Integrations** | Gmail API (OAuth, read-only) for codes and company replies; Web Push to the phone over the user's own Tailscale network |
@@ -107,10 +107,11 @@ Optional, any time later in **More → Settings**:
 
 ## What it does
 
-- **Finds jobs** (Greenhouse, Lever, Ashby, Workday, company sites) with a match score and plain reasons.
+- **Finds jobs** (Greenhouse, Lever, Ashby, Workday, company sites) and shows how many of each job's skills are on your resume.
 - **Fills applications** from your own profile and resume. Never makes up experience, never guesses your work permission.
 - **You stay in control:** it sends by itself only when you turn on **Send finished applications for me** (at most 10 a day on Greenhouse and 10 on Workday), and each Greenhouse one waits a minute with **Cancel**.
-- **Your filters:** internships or new grad, fields, title words, places, degree, visa sponsorship.
+- **Your filters:** internships or new grad, fields, title words, places, degree, visa sponsorship, U.S. only, security clearance.
+- **Reads company replies** (optional, Gmail, read-only) every 2 hours: tests with their deadline, interviews, answers.
 - **Remembers the answers you type** and reuses them when the question means the same.
 - **Updates in the app:** Settings → Updates gets the newest version; your personal files are kept.
 
