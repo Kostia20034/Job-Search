@@ -18,6 +18,7 @@
   const {
     send, sleep, visible, text, setValue, fillText, rootOf, deepAll,
     bestOption, chooseInDropdown, dropdownOptions, dropdownValue,
+    drawnClosest, drawnQuestion, drawnChoiceText, drawnGroup, pageStructure,
     pickBest, clickChoice, labelOf, uploadFile, notEligible, learnWhenSent, flushLearn
   } = window.__jobHunterCommon;
 
@@ -35,7 +36,8 @@
     '<div style="display:flex;gap:6px;margin-top:6px">' +
     '<button data-jh="fill" style="flex:1;padding:6px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer">Fill again</button>' +
     '<button data-jh="done" style="flex:1;padding:6px;border:0;border-radius:6px;background:#16a34a;color:#fff;font-weight:600;cursor:pointer">I submitted this</button>' +
-    '</div>';
+    '</div>' +
+    '<button data-jh="missed" title="Saves how this form is built on your computer, without your answers" style="width:100%;margin-top:6px;padding:4px;border:0;background:none;color:#555;font-weight:400;text-decoration:underline;cursor:pointer">A field was missed? Save this form</button>';
 
   const status = message => { panel.querySelector('[data-jh="status"]').textContent = message; };
 
@@ -47,6 +49,16 @@
       : "The app has no application for this page. After you submit, press \"I submitted this\" in the extension.");
   });
 
+  // For fixing missed fields: how the form is built, saved by the app in
+  // backend/logs/forms (on this computer only, never the answers)
+  panel.querySelector('[data-jh="missed"]').addEventListener("click", async () => {
+    const p = profile || {};
+    const structure = pageStructure([p.firstName, p.lastName, p.email, p.phone, p.address?.street, p.address?.zipCode, p.linkedin, p.github]);
+    const fields = readFields().map(f => `${f.required ? "* " : ""}${f.label} (${f.type})`);
+    const result = await send({ type: "pg-structure", url: location.href, structure, fields });
+    status(result.ok ? "✅ Saved on your computer. This form can now be used to fix the missed fields." : `❌ Not saved: ${result.error || "try again"}`);
+  });
+
   // ---------- reading the form ----------
 
   const isOurs = el => panel.contains(el);
@@ -56,10 +68,12 @@
 
   // The form with the most fields (or the whole page)
   function formRoot() {
-    const forms = [...document.querySelectorAll("form")]
-      .map(form => [form, deepAll(form, "input, textarea, select").length])
-      .sort((a, b) => b[1] - a[1]);
-    return forms[0]?.[1] >= 3 ? forms[0][0] : document.body;
+    // Counted by what is on screen: a hidden step or a newsletter box is
+    // not the form, and some sites keep their questions outside any <form>
+    const count = box => deepAll(box, "input, textarea, select")
+      .filter(el => el.type !== "hidden" && (visible(el) || visible(el.parentElement))).length;
+    const forms = deepAll(document, "form").map(form => [form, count(form)]).sort((a, b) => b[1] - a[1]);
+    return forms[0]?.[1] >= 3 && forms[0][1] >= count(document.body) / 2 ? forms[0][0] : document.body;
   }
 
   // Label of a single control
@@ -71,6 +85,11 @@
     // Ashby and others point the label at the field's name, not its id
     const byName = !byFor && el.name && root.querySelector(`label[for="${CSS.escape(el.name)}"]`);
     const named = text(byFor) || text(byName) || labelledBy || el.getAttribute("aria-label") || text(el.closest("label"));
+    if (named && !GENERIC_HINT.test(named)) return named;
+    if (root instanceof ShadowRoot) {
+      const asked = drawnQuestion([el], notAQuestion);
+      if (asked) return asked;
+    }
     if (named) return named;
     // A hint like "Please enter" or "YYYY-MM" is not the question: the
     // text above the field is (with a format hint kept after it)
@@ -100,6 +119,11 @@
     const target = label && (label.control || label.querySelector("input"));
     return Boolean(target) && /^(?:radio|checkbox)$/i.test(target.type);
   }
+
+  // Texts drawn before a field that don't ask anything: a character
+  // counter, a step heading, a choice ("Yes") of the question before
+  const notAQuestion = t => !t || t.length > 600 || /^\d+\s*\/\s*\d+$/.test(t) || /^(?:yes|no|optional|required|error)$/i.test(t) ||
+    STEP_HEADING.test(t) || GENERIC_HINT.test(t) || ICON_TEXT.test(t) || !/[a-z]{2}/i.test(t);
 
   // The closest question text above the field (text further up the
   // page, like a resume box's "or drag and drop here", is not it)
@@ -142,15 +166,21 @@
 
   function groupLabel(inputs) {
     const first = inputs[0];
-    const fieldset = first.closest("fieldset, [role='radiogroup'], [role='group']");
+    const fieldset = drawnClosest(first, "fieldset, [role='radiogroup'], [role='group']");
     const legend = fieldset?.querySelector("legend");
-    if (legend) return text(legend);
+    if (legend && text(legend)) return text(legend);
     const caption = labelledParts(fieldset).join(" ");
     if (caption) return caption;
     // Some forms name every radio with both the question and its option.
     const shared = labelledParts(first).filter(t => inputs.every(i => labelledParts(i).includes(t)));
     if (inputs.length > 1 && shared.length) return shared.join(" ");
     if (fieldset?.getAttribute("aria-label")) return fieldset.getAttribute("aria-label");
+    if (inputs.length === 1 && first.type !== "radio") return (rootOf(first) instanceof ShadowRoot && drawnChoiceText(first)) || controlLabel(first);
+    if (rootOf(first) instanceof ShadowRoot) {
+      const choices = inputs.map(optionText);
+      const asked = drawnQuestion(inputs, t => notAQuestion(t) || choices.includes(t));
+      if (asked) return asked;
+    }
     if (inputs.length === 1) return controlLabel(first);
     return nearbyText(fieldset || first.parentElement);
   }
@@ -160,7 +190,7 @@
     ? el.checked
     : el.getAttribute("aria-checked") === "true" || el.getAttribute("aria-pressed") === "true";
   const optionText = el => (el.tagName === "INPUT" ? labelOf(el) : (text(el) || el.getAttribute("aria-label"))) ||
-    labelledParts(el).at(-1) || "";
+    labelledParts(el).at(-1) || drawnChoiceText(el) || "";
 
   const isRequired = (els, label) =>
     els.some(el => el.required || el.getAttribute("aria-required") === "true") ||
@@ -223,9 +253,15 @@
         // Hidden box behind styled Yes/No buttons (Ashby): the buttons count
         if (el.parentElement?.querySelector(":scope > [aria-pressed]")) continue;
         if (!visible(el) && !visible(el.closest("label")) && !visible(el.parentElement)) continue;
-        const group = el.closest('[role="radiogroup"]');
-        const key = type === "radio" && !el.name && group
-          ? "radio:group:" + groupId(group) : `${type}:${el.name || el.id}`;
+        // Same-named choices in one shadow root (or the page) are one
+        // question. A choice alone in its own root, or without a name,
+        // goes with the choices drawn around it.
+        const home = rootOf(el);
+        const named = el.name ? [...home.querySelectorAll(`input[type="${type}"][name="${CSS.escape(el.name)}"]`)] : [];
+        const inShadow = home instanceof ShadowRoot;
+        const group = drawnClosest(el, '[role="radiogroup"]') || (type === "radio" ? drawnGroup(el) : null);
+        const key = type === "radio" && named.length < 2 && group ? "radio:group:" + groupId(group)
+          : `${type}:${el.name || el.id || "box-" + groupId(el)}${inShadow ? `@${groupId(home)}` : ""}`;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(el);
         continue;
@@ -265,9 +301,9 @@
     // (SAP SuccessFactors and others) and Yes/No toggle buttons
     // (aria-pressed), grouped by their radiogroup or parent
     const styled = deepAll(root, '[role="radio"], button[aria-pressed], [role="button"][aria-pressed]')
-      .filter(el => el.tagName !== "INPUT" && !el.querySelector("input") && !isOurs(el) && visible(el));
+      .filter(el => el.tagName !== "INPUT" && !deepAll(el, "input").length && !(el.shadowRoot && deepAll(el.shadowRoot, "input").length) && !isOurs(el) && visible(el));
     for (const el of styled) {
-      const group = el.closest('[role="radiogroup"]') || el.parentElement;
+      const group = drawnClosest(el, '[role="radiogroup"]') || el.parentElement;
       const key = "aria:" + groupId(group);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(el);
@@ -278,8 +314,18 @@
       const raw = groupLabel(inputs);
       const label = cleanLabel(raw);
       if (!label) continue;
-      fields.push({ inputs, id: key, label, type, required: isRequired(inputs, raw) || inputs[0].closest('[role="radiogroup"]')?.getAttribute("aria-required") === "true",
-        box: inputs[0].closest("fieldset, [role='radiogroup'], [role='group']") || inputs[0].parentElement });
+      fields.push({ inputs, id: key, label, type, required: isRequired(inputs, raw) || drawnClosest(inputs[0], '[role="radiogroup"]')?.getAttribute("aria-required") === "true",
+        box: drawnClosest(inputs[0], "fieldset, [role='radiogroup'], [role='group']") || (inputs.length > 1 && drawnGroup(inputs[0])) || inputs[0].parentElement });
+    }
+
+    // Components repeat the same id in each shadow root: told apart by
+    // their order, or an answer would go to the wrong question
+    const ids = new Map();
+    for (const field of fields) {
+      const key = `${field.type}:${field.id}`;
+      const times = (ids.get(key) ?? 0) + 1;
+      ids.set(key, times);
+      if (times > 1) field.id = `${field.id}~${times}`;
     }
 
     // A styled dropdown shows a search box in front of the hidden list

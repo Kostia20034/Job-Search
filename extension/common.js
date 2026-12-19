@@ -139,6 +139,125 @@
     return found;
   }
 
+  // ---------- reading the page as the user sees it ----------
+  // Sites built from web components (SmartRecruiters, Tesla and others)
+  // keep a question's text, its box and its choices in separate shadow
+  // roots. These walk the page in drawn order, through roots and slots.
+
+  const drawnParent = el => el?.assignedSlot || el?.parentElement ||
+    (el && rootOf(el) instanceof ShadowRoot ? rootOf(el).host : null);
+
+  function drawnChildren(node) {
+    if (node.shadowRoot) return node.shadowRoot.childNodes;
+    if (node.tagName === "SLOT") {
+      const given = node.assignedNodes({ flatten: true });
+      if (given.length) return given;
+    }
+    return node.childNodes;
+  }
+
+  // Like closest(), but also looks outside the element's shadow root
+  function drawnClosest(el, selector) {
+    for (let node = el; node; node = drawnParent(node)) if (node.matches?.(selector)) return node;
+    return null;
+  }
+
+  const CONTROL = 'input:not([type="hidden"]), textarea, select, [role="radio"], [role="checkbox"], [role="combobox"], button[aria-pressed], button[aria-haspopup="listbox"]';
+
+  // [{ text }] and [{ control }] in drawn order; text of one block is one entry
+  function drawnParts(node, parts = [], block = node) {
+    for (const child of drawnChildren(node)) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const t = child.data.replace(/\s+/g, " ");
+        if (!t.trim()) continue;
+        const last = parts[parts.length - 1];
+        if (last?.block === block) last.text += t;
+        else parts.push({ text: t, block });
+      } else if (child.nodeType === Node.ELEMENT_NODE && child.id !== "jh-host" && !/^(?:script|style|svg|template|noscript|option)$/i.test(child.tagName)) {
+        if (child.matches(CONTROL)) { parts.push({ control: child }); continue; }
+        const style = getComputedStyle(child);
+        if (style.display === "none" || style.visibility === "hidden") continue;
+        drawnParts(child, parts, /^(?:inline|contents)$/.test(style.display) ? block : child);
+      }
+    }
+    return parts;
+  }
+
+  // The closest text drawn before these controls, with no other field in
+  // between; `skip` says which texts are not a question
+  function drawnQuestion(controls, skip) {
+    for (let node = drawnParent(controls[0]), i = 0; node && node !== document.documentElement && i < 14; node = drawnParent(node), i++) {
+      if (!controls.every(c => { for (let n = c; n; n = drawnParent(n)) if (n === node) return true; return false; })) continue;
+      // <x-radio-group label="...">: the component is told the question
+      const told = node.tagName.includes("-") && (node.getAttribute("label") || node.getAttribute("aria-label"));
+      const parts = drawnParts(node);
+      const others = parts.some(p => p.control && !controls.includes(p.control));
+      if (told && !others && !skip(told.trim())) return told.trim();
+      let star = "";
+      for (let at = parts.findIndex(p => p.control === controls[0]) - 1; at >= 0; at--) {
+        if (parts[at].control) return "";
+        const t = parts[at].text.trim();
+        if (/^\*$/.test(t)) { star = " *"; continue; }
+        if (!skip(t)) return t + star;
+      }
+    }
+    return "";
+  }
+
+  // The text that belongs to one choice alone ("Yes")
+  function drawnChoiceText(input) {
+    let found = "";
+    for (let node = drawnParent(input), i = 0; node && i < 8; node = drawnParent(node), i++) {
+      const parts = drawnParts(node);
+      if (parts.filter(p => p.control).length > 1) break;
+      const told = node.tagName.includes("-") && node.getAttribute("label");
+      const t = parts.filter(p => p.text).map(p => p.text.trim()).join(" ").trim();
+      if (t || told) { found = t || told; break; }
+    }
+    return found.length < 200 ? found : "";
+  }
+
+  // The smallest box around a choice that holds at least one more of its kind
+  function drawnGroup(input) {
+    for (let node = drawnParent(input), i = 0; node && i < 12; node = drawnParent(node), i++) {
+      const same = drawnParts(node).filter(p => p.control &&
+        (p.control.type === input.type || p.control.getAttribute("role") === input.type));
+      if (same.length > 1) return node;
+    }
+    return drawnParent(input);
+  }
+
+  // The form's structure for the developer: tags, attributes and the
+  // page's own text. Never what is typed or chosen, and the user's own
+  // details (`secrets`) are blanked.
+  function pageStructure(secrets = []) {
+    const hide = t => secrets.filter(s => s && String(s).length > 2)
+      .reduce((out, s) => out.replace(new RegExp(String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "•••"), t)
+      .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "•••").replace(/\+?\d[\d ().-]{8,}\d/g, "•••");
+    const keep = /^(?:id|name|type|role|for|label|slot|placeholder|autocomplete|required|disabled|readonly|multiple|tabindex|hidden|class|aria-(?!valuetext|valuenow).*|data-(?:test|qa|automation).*)$/;
+    let out = "";
+    const walk = (node, depth) => {
+      if (out.length > 240000) return;
+      if (node.nodeType === Node.TEXT_NODE) {
+        const t = node.data.replace(/\s+/g, " ").trim();
+        if (t) out += `${" ".repeat(depth)}"${hide(t.slice(0, 160))}"\n`;
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE || node.id === "jh-host" || /^(?:script|style|svg|link|meta|noscript|header|footer|nav)$/i.test(node.tagName)) return;
+      const attributes = [...node.attributes].filter(a => keep.test(a.name)).map(a => ` ${a.name}="${hide(a.value.slice(0, 100))}"`).join("");
+      const seen = visible(node) ? "" : " (not visible)";
+      out += `${" ".repeat(depth)}<${node.tagName.toLowerCase()}${attributes}>${seen}\n`;
+      if (node.tagName === "TEXTAREA") return;
+      if (node.shadowRoot) {
+        out += `${" ".repeat(depth + 1)}#shadow\n`;
+        for (const child of node.shadowRoot.childNodes) walk(child, depth + 2);
+      }
+      for (const child of node.childNodes) walk(child, depth + 1);
+    };
+    walk(document.body, 0);
+    return out;
+  }
+
   const OPTION = '[role="option"], [role="menuitem"], [role="menuitemradio"], [role="gridcell"]';
   const NOT_AN_OPTION = /^(?:no selection|select|choose|please select|no (?:results|options|matches|items)|loading|searching|-+$)/i;
   const usable = o => visible(o) && o.getAttribute("aria-disabled") !== "true" && text(o) && !NOT_AN_OPTION.test(text(o)) &&
@@ -346,7 +465,7 @@
     const before = input.checked;
     input.click();
     if (input.checked === before) {
-      const label = (input.id && document.querySelector(`label[for="${CSS.escape(input.id)}"]`)) ||
+      const label = (input.id && rootOf(input).querySelector(`label[for="${CSS.escape(input.id)}"]`)) ||
         input.closest("label") || input.parentElement;
       label?.click();
     }
@@ -509,6 +628,7 @@
     send, sleep, visible, text, setValue, fillText, openListbox, closeListbox,
     pick, pickBest, clickChoice, press, labelOf, humanCheck, uploadFile, notEligible, mountPanel,
     learnWhenSent, flushLearn, goTo, showMissing,
+    drawnClosest, drawnQuestion, drawnChoiceText, drawnGroup, pageStructure,
     rootOf, deepAll, bestOption, chooseInDropdown, dropdownOptions, dropdownValue
   };
 })();

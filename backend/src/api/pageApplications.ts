@@ -66,11 +66,21 @@ async function findByKey(table: "jobs" | "applications", url: string) {
   return result.rows.filter(row => jobKey(row.application_url) === page.key);
 }
 
+// SmartRecruiters' address names the company: ".../company/Intuitive/..."
+// or "jobs.smartrecruiters.com/NorthwesternMedicine/744..."
+export function smartRecruitersCompany(url: string): string | null {
+  const name = url.match(/^https:\/\/jobs\.smartrecruiters\.com\/(?:oneclick-ui\/company\/)?([A-Za-z0-9_-]+)\//)?.[1];
+  return name ? name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[-_]+/g, " ") : null;
+}
+
 // A company name for a page the job list does not know. Hosted career
 // sites (Oracle Cloud "eeho.fa.us2.oraclecloud.com") have meaningless
 // hosts: the job list's company on the same host, else the page
 // title's "... - Oracle Careers", else the host's first word.
-async function companyFor(host: string, pageTitle: string): Promise<string> {
+async function companyFor(host: string, pageTitle: string, url: string): Promise<string> {
+  const named = smartRecruitersCompany(url);
+  if (named) return named;
+
   const known = await pool.query(
     `SELECT DISTINCT company_name FROM jobs WHERE lower(application_url) LIKE $1 LIMIT 2`,
     [`https://${host}/%`]
@@ -101,7 +111,7 @@ async function applicationFor(url: string, pageTitle: string) {
 
   const page = pageKey(url)!;
   const [job] = await findByKey("jobs", url);
-  const company = job?.company_name ?? await companyFor(page.host, pageTitle);
+  const company = job?.company_name ?? await companyFor(page.host, pageTitle, url);
 
   await pool.query(`
     INSERT INTO applications (job_id, company_name, title, application_url, status, form_data)

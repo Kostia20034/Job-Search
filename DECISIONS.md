@@ -428,3 +428,17 @@ filled.
 without choosing looked filled while the site threw the text away. "Country
 of citizenship" was filled with the address country, which is a guess about
 legal status, and a reference's email with the user's own.
+
+## Forms are read as they are drawn, and missed ones can be saved
+
+On sites built from web components the extension follows the page in the
+order it is drawn, through the components, to find a question's text and
+which choices belong together. "A field was missed? Save this form" in the
+extension's box saves how the form is built to backend/logs/forms on the
+user's computer: tags and the page's own text, with the user's name, email,
+phone, address and links blanked, and never what was typed or chosen.
+
+**Why:** on SmartRecruiters every Yes/No is its own component with repeated
+names, so questions were merged, mislabelled or lost. Sites like Tesla and
+SmartRecruiters refuse automated browsers, and we don't disguise one, so
+the user's own browser is the only honest place to see the real form.

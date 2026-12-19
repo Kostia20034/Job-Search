@@ -395,7 +395,7 @@ test("Fill this page reads the real question and marks AI drafts", async () => {
 
     // Yellow on the two AI drafts, not on the answer from the profile
     const yellow = "rgb(234, 179, 8) solid 2px";
-    const outlines = () => page.evaluate(`[${[".w", 'label:has(input[name="dl"])', "#grad"].map(s => `document.querySelector(${JSON.stringify(s)}).style.outline`)}]`);
+    const outlines = () => page.evaluate(`[${[".w", 'div:has(> label > input[name="dl"])', "#grad"].map(s => `document.querySelector(${JSON.stringify(s)}).style.outline`)}]`);
     assert.deepEqual(await outlines(), [yellow, yellow, ""]);
 
     // Changed by the user: no longer a draft
@@ -819,6 +819,83 @@ ${search("shift", "Which shift suits you?", "Morning|Evening")}
       smonth: "August", syear: "2023", wmonth: "June",
       vet: "", shift: "Evening", rs: "Docker", dd: "Chicago office", shiftOptions: ["Morning", "Evening"]
     });
+  } finally {
+    await browser.close();
+  }
+});
+
+// SmartRecruiters / Tesla style: every question, choice and box in its own
+// shadow root with the same ids and names, question text outside, and a
+// bigger form of an earlier step still hidden on the page
+test("Fill this page keeps questions apart when every choice is its own component", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const yesNo = (id, question, kind) => `<div class="q" id="${id}"><p>${question} <b>*</b></p>${kind === "split"
+      ? '<x-choice label="Yes"></x-choice><x-choice label="No"></x-choice>' : "<x-yesno></x-yesno>"}</div>`;
+    const body = `<form style="display:none">${'<input name="old">'.repeat(30)}</form><main>
+${yesNo("auth", "Are you legally authorized to work in the country where the job is located?", "split")}
+${yesNo("spon", "Will you now or in the future require sponsorship?", "split")}
+${yesNo("prev", "Have you previously worked for Intuitive?", "whole")}
+<div class="q"><p>What is your State or Province? *</p><x-list data-items="Indiana|Illinois"></x-list></div>
+<div class="q"><p>What is your postal code? *</p><x-text id="zip"></x-text><p>0/200</p></div>
+${yesNo("enr", "Are you currently enrolled in a degree program?", "whole")}
+<div class="q"><p>What is your gender? *</p><x-list data-items="Female|Male|Prefer not to answer"></x-list></div>
+<x-check id="cert"><p>I certify that my answers are complete. *</p></x-check>
+<x-check id="priv"><p>I agree to the privacy notice. *</p></x-check>
+</main><script>
+ const make = (name, html, after) => customElements.define(name, class extends HTMLElement { connectedCallback() { const r = this.attachShadow({ mode: "open" }); r.innerHTML = html(this); after?.(this, r); } });
+ make("x-choice", el => '<span><input type="radio" id="radio" name="' + Math.random() + '"></span><span>' + el.getAttribute("label") + "</span>",
+   (el, r) => r.querySelector("input").addEventListener("change", () => { el.parentElement.dataset.chosen = el.getAttribute("label"); }));
+ make("x-yesno", () => '<label><input type="radio" name="group" value="Yes">Yes</label><label><input type="radio" name="group" value="No">No</label>',
+   (el, r) => r.addEventListener("change", e => { el.parentElement.dataset.chosen = e.target.value; }));
+ make("x-text", () => '<input id="input">');
+ make("x-check", () => '<input type="checkbox" id="box"><slot></slot>');
+ make("x-list", () => '<input id="input" role="combobox" readonly><div id="pop"></div>', (el, r) => { const i = r.querySelector("input"), p = r.querySelector("#pop");
+   i.addEventListener("click", () => { p.innerHTML = el.dataset.items.split("|").map(t => '<div role="option">' + t + "</div>").join(""); });
+   p.addEventListener("click", e => { i.value = e.target.textContent; p.innerHTML = ""; }); });
+ const answers = { "legally authorized": "Yes", "sponsorship": "No", "previously worked": "No", "enrolled": "Yes", "I certify": "I certify that my answers are complete." };
+ window.sent = []; window.saved = null;
+ window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(
+  m.type === "pg-profile" ? ${JSON.stringify({ ...PROFILE, address: { state: "Illinois", zipCode: "60015", country: "United States" } })} :
+  m.type === "pg-structure" ? (saved = m, { ok: true }) :
+  m.type === "pg-answers" ? (sent = m.questions, { answers: m.questions.flatMap(q => { const k = Object.keys(answers).find(k => q.label.includes(k)); return k ? [{ id: q.id, value: answers[k] }] : []; }), unanswered: [] }) : { ok: true }), 5) } };
+</script>`;
+    await page.route("https://jobs.acme.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://jobs.acme.com/screening/1");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 30000 });
+    const state = await page.evaluate(() => ({
+      chosen: Object.fromEntries(["auth", "spon", "prev", "enr"].map(id => [id, document.getElementById(id).dataset.chosen])),
+      lists: [...document.querySelectorAll("x-list")].map(l => l.shadowRoot.querySelector("input").value),
+      zip: document.getElementById("zip").shadowRoot.querySelector("input").value,
+      checks: ["cert", "priv"].map(id => document.getElementById(id).shadowRoot.querySelector("input").checked),
+      asked: sent.map(q => `${q.label} [${q.options.join("/")}]`),
+      missing: [...document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').children].map(d => d.textContent)
+    }));
+    assert.deepEqual(state, {
+      chosen: { auth: "Yes", spon: "No", prev: "No", enr: "Yes" },
+      lists: ["Illinois", "Male"], zip: "60015", checks: [true, false],
+      asked: [
+        "Are you legally authorized to work in the country where the job is located? [Yes/No]",
+        "Will you now or in the future require sponsorship? [Yes/No]",
+        "Have you previously worked for Intuitive? [Yes/No]",
+        "Are you currently enrolled in a degree program? [Yes/No]",
+        "I certify that my answers are complete. [I certify that my answers are complete.]",
+        "I agree to the privacy notice. [I agree to the privacy notice.]"
+      ],
+      missing: ["Still empty (1): go to the first ↓", "• I agree to the privacy notice."]
+    });
+
+    // "A field was missed?" saves how the form is built, never the answers
+    await page.evaluate(() => document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missed"]').click());
+    await page.waitForFunction(() => saved);
+    const saved = await page.evaluate(() => saved);
+    assert.match(saved.structure, /#shadow[\s\S]*type="radio"/);
+    assert.match(saved.structure, /What is your postal code/);
+    assert.doesNotMatch(saved.structure, /60015/);
+    assert.equal(saved.fields.length, 9);
   } finally {
     await browser.close();
   }

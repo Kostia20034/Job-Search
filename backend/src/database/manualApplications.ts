@@ -13,7 +13,9 @@ export function jobKey(url: string): string | null {
     const parsed = new URL(url.trim());
     if (!/^https?:$/.test(parsed.protocol)) return null;
     // Form steps are the same job: ".../job/123/apply/section/1" (Oracle)
-    const path = parsed.pathname.toLowerCase().replace(/(\/apply(\/[a-z-]+(\/\d+)?)?)*\/*$/, "").replace(/\/+$/, "");
+    const path = parsed.pathname.toLowerCase().replace(/(\/apply(\/[a-z-]+(\/\d+)?)?)*\/*$/, "").replace(/\/+$/, "")
+      // SmartRecruiters' second step
+      .replace(/^(\/oneclick-ui\/.*)\/screening$/, "$1");
 
     // Embed links (/embed/job_app?token=...) identify the job only in
     // the query string, so their paths are the same for every job
@@ -26,7 +28,7 @@ export function jobKey(url: string): string | null {
 }
 
 // SQL expression giving the same key for a stored URL
-const KEY_SQL = `regexp_replace(regexp_replace(lower(split_part(split_part(application_url, '?', 1), '#', 1)), '^https?://[^/]+', ''), '(/apply(/[a-z-]+(/[0-9]+)?)?)*/*$', '')`;
+const KEY_SQL = `regexp_replace(regexp_replace(regexp_replace(lower(split_part(split_part(application_url, '?', 1), '#', 1)), '^https?://[^/]+', ''), '(/apply(/[a-z-]+(/[0-9]+)?)?)*/*$', ''), '^(/oneclick-ui/.*)/screening$', '\\1')`;
 
 // "jobs.lever.co/ivo/..." -> "Ivo"; "job-boards.greenhouse.io/atoms/..." -> "Atoms"
 function companyFromKey(key: string): string {

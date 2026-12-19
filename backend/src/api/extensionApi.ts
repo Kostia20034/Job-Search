@@ -3,7 +3,7 @@ import { currentCompanyValue } from "../auto_apply/profileAnswers.js";
 import http from "node:http";
 import { markTabSubmitted } from "../database/manualApplications.js";
 import { isPhoneHost, loadPhoneHost } from "../services/phoneAccess.js";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { timingSafeEqual } from "node:crypto";
 
@@ -301,6 +301,21 @@ export function startExtensionApi(): void {
             `${f.empty ? (f.required ? "❌" : "◻") : "✅"} ${String(f.label).slice(0, 60)} (${String(f.type)})`
           ).join("; ")
         );
+        return json(res, 200, { ok: true });
+      }
+
+      // "A field was missed? Save this form": how the form is built, for
+      // fixing it (no answers; logs/ is never in git)
+      if (req.method === "POST" && url.pathname === "/api/page/structure") {
+        const body = await readBody(req) as { url?: string; structure?: unknown; fields?: unknown };
+        const host = new URL(String(body.url)).hostname.replace(/[^a-z0-9.-]/gi, "");
+        if (typeof body.structure !== "string" || !host) return json(res, 400, { error: "Bad form" });
+        const fields = Array.isArray(body.fields) ? body.fields.map(String) : [];
+        const folder = path.resolve("logs", "forms");
+        await mkdir(folder, { recursive: true });
+        const name = `${host}-${new Date().toISOString().replace(/[:.]/g, "-")}.txt`;
+        await writeFile(path.join(folder, name), `${String(body.url).split(/[?#]/)[0]}\n\nFields the app sees:\n${fields.join("\n")}\n\n${body.structure}`, "utf8");
+        console.log(`Form saved for fixing: logs/forms/${name}`);
         return json(res, 200, { ok: true });
       }
 

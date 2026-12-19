@@ -292,6 +292,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       method: "POST",
       body: JSON.stringify({ url: message.url, fields: message.fields, ref })
     })).then(() => ({ ok: true })),
+    "pg-structure": () => api("/api/page/structure", {
+      method: "POST",
+      body: JSON.stringify({ url: message.url, structure: message.structure, fields: message.fields })
+    }).then(r => r.json()),
     "pg-submitted": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/submitted", {
       method: "POST",
       body: JSON.stringify({ url: message.url, ref })
