@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CS Basher Autofill",
-  "version": "1.7.2",
+  "version": "1.7.3",
   "description": "Fills job applications (Greenhouse, Lever, Workday, any company site) in your own browser.",
   "permissions": [
     "storage",

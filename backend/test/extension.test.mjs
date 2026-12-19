@@ -42,6 +42,32 @@ const FORM = `<form>
   m.type === "pg-answers" ? (sent = m.questions, { answers: [{ id: "pw", value: "No" }, { id: "auth", value: "Yes" }], unanswered: [] }) : { ok: true }), 10) } };
 </script>`;
 
+// Greenhouse and Workday pages get common.js when they open, page-fill.js
+// on the click: after an update the helpers on the page can be older
+test("Fill this page replaces older helpers left on the page", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body: FORM }));
+    await page.goto("https://careers.acme.com/apply");
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await page.addScriptTag({ content: common.replace("text, labelText, setValue", "text, setValue") + "\n// an older version" });
+    await page.evaluate(() => { delete window.__jobHunterCommon.code; });
+    await page.addScriptTag({ content: common });
+    await page.evaluate(() => { window.first = window.__jobHunterCommon; });
+    // The same version again keeps what it already remembers
+    await page.addScriptTag({ content: common });
+    assert.equal(await page.evaluate(() => window.first === window.__jobHunterCommon), true);
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => document.getElementById("fn").value === "J", null, { timeout: 8000 }).catch(() => {});
+    assert.deepEqual(errors, []);
+    assert.equal(await page.evaluate(() => document.getElementById("fn").value), "J");
+  } finally {
+    await browser.close();
+  }
+});
+
 test("Fill this page on a company form", async () => {
   const browser = await chromium.launch();
   try {

@@ -3,8 +3,12 @@
 // and matching options. Loaded first into the same content-script
 // world; everything is on window.__jobHunterCommon.
 
-(() => {
-  if (window.__jobHunterCommon) return;
+(function helpers() {
+  // Already on the page: kept, unless it is another version. Chrome puts
+  // this file on Greenhouse and Workday pages as it was when the extension
+  // was loaded, but reads page-fill.js fresh on each click.
+  const code = helpers.toString();
+  if (window.__jobHunterCommon?.code === code) return;
 
   const send = message => new Promise(resolve =>
     chrome.runtime.sendMessage(message, response => resolve(response || { error: "No response from the extension" }))
@@ -703,7 +707,7 @@
   }
 
   window.__jobHunterCommon = {
-    send, sleep, visible, text, labelText, setValue, fillText, fillEditor, openListbox, closeListbox,
+    code, send, sleep, visible, text, labelText, setValue, fillText, fillEditor, openListbox, closeListbox,
     pick, pickBest, clickChoice, press, labelOf, humanCheck, uploadFile, notEligible, mountPanel,
     learnWhenSent, flushLearn, onSent, hidePersonal, goTo, showMissing,
     drawnClosest, drawnQuestion, drawnChoiceText, drawnGroup, pageStructure,
