@@ -24,7 +24,9 @@ const COMMON = new Set([
   "university", "entry", "level", "junior", "jr", "associate", "program", "team", "position", "role", "the", "and",
   "of", "for", "to", "in", "a", "an", "at", "with", "on", "co", "op", "coop", "us", "usa", "remote", "hybrid", "i", "ii",
   "iii", "1", "2", "student", "students", "campus", "full", "time", "part", "year", "months", "month", "start",
-  "tech", "technology", "technical", "conversion", "internal", "general", "opportunity", "opportunities"
+  "tech", "technology", "technical", "conversion", "internal", "general", "opportunity", "opportunities",
+  // From page titles ("Easy apply - ...", "New Application | ...")
+  "apply", "application", "applications", "easy"
 ]);
 
 export function titleWords(title: string): string[] {

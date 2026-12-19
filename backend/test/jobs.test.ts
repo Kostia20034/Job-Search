@@ -105,6 +105,8 @@ test("oldest job setting: 14 days unless changed, 0 = any age", () => {
 // Learning from Apply / Skip: needs repeated choices, never one click
 test("learning from choices", () => {
   assert.deepEqual(titleWords("Software Engineer Intern, QA Automation (Summer 2027)"), ["qa", "automation"]);
+  // Words from the application page, not the job
+  assert.deepEqual(titleWords("Easy apply - New Application | Backend Intern"), ["backend"]);
 
   const skip = (title: string, company = "Acme") => ({ choice: "skip" as const, company, title });
   const apply = (title: string, company = "Beta") => ({ choice: "apply" as const, company, title });
