@@ -81,27 +81,11 @@ It connects to the app by itself the next time you open the app.
 ## Every day
 
 - In the morning the app finds new jobs and prepares applications.
-- **Today** shows the next step and the jobs picked for you: **Apply** or
-  **Skip**.
+- **Today** shows the next step and the jobs picked for you: **Apply**,
+  **Later** or **Not for me**.
 - **Applications** shows what needs you.
 - **More → Settings**: the morning time, how many jobs, whether the app
-  may send by itself, light or dark look, and your phone.
-
-## Showing the app to someone (Demo account)
-
-In the sidebar, **Account → Demo** opens a second window for a made-up
-person, Alex Rivera, with the real job list. Use the app as usual:
-Apply, Read more, "Fill this page" in Chrome. Forms are filled but
-nothing is ever submitted (Submit is blocked and an orange bar says
-so), and none of your own data is shown. **Account → Me** goes back.
-The extension follows the window you opened last: open your own window
-again before filling your real applications. After updating, reload the
-extension once in chrome://extensions.
-
-## Updating
-
-Get the new version of the folder (or `git pull`), then double-click
-**install.cmd** again. It keeps your settings, profile and data.
+  may send by itself (off at first), light or dark look, and your phone.
 
 ## Updating
 
@@ -113,8 +97,8 @@ by itself. (A copy made with git is updated with git pull.)
 ## Something wrong?
 
 - Press **Ask** in the app.
-- More → Settings → "Something not working?": write down each problem,
-  press **Report on GitHub**: a new issue opens filled in; press Create.
+- More → Settings → "Something not working?": write what happened and
+  press **Send** (or **Copy**, and send it to whoever shared the app).
 - "Can't reach the app": double-click the desktop icon; it starts it.
 - The app's log: `backend\logs\bot.log`.
 - Gmail: the app is not verified by Google yet, so Google shows "hasn't

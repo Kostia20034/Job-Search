@@ -18,8 +18,8 @@ Greenhouse is filled and sent by the app's Playwright browser. Lever,
 Workday, Ashby and company sites are filled by a Chrome extension in the
 user's own browser. On Lever, Ashby and company sites the user always
 presses Submit. On Workday the extension presses Submit itself only with
-the user's approval: the user pressed Apply on that job, or turned on
-"send Workday by myself" (with a daily cap), and only when no required
+the user's approval (the switch "Send finished applications for me", at
+most 10 a day plus jobs the user pressed Apply on), and only when no required
 field is empty and Workday shows no error. It stops at any CAPTCHA or
 human check and hands it to the user.
 
@@ -70,7 +70,7 @@ suits them, not answer questions one by one.
 An application is sent only after an Apply press, a review, or a standing
 setting the user turned on (fully verified Greenhouse forms, with a daily
 cap). Every required field is checked again right before sending. Undo
-send (1 minute), Pause everything and Test mode are always available.
+send (1 minute) and the one sending switch are always available.
 
 **Why:** the user's name is on every application.
 
@@ -102,24 +102,31 @@ applications are copied by a trigger into a permanent history table.
 **Why:** one flexible record per application without a table per form
 shape, and a history that cleanup can never delete.
 
-## Two modes: Autopilot and Manual
+## One switch for sending
 
-Autopilot picks, fills and sends fully verified Greenhouse forms by
-itself; Manual only finds jobs, and the user presses Apply on each.
-Pressing Submit on Workday is a separate switch that no mode turns on.
+"Send finished applications for me" is the only sending setting. On, the
+app sends fully checked Greenhouse applications and presses Submit on
+Workday, at most 10 a day on each; jobs the user pressed Apply on don't
+count against the 10. Off, it sends nothing by itself, also not after
+Apply, and waiting sends are held. Autopilot / Manual, a switch per
+platform, Test mode and Pause are gone. New installs start with it off; an
+update turns it on only where Greenhouse and Workday sending were both on
+and the copy was not in Manual, Test mode or Pause.
 
-**Why:** some people want hands-off volume, others want to choose every
-job. A mode is just a preset of the same switches. Workday's Submit is
-clicked in the user's own browser under their name, so only the user
-turns it on, knowingly.
+**Why:** five overlapping settings did nearly the same thing and were hard
+to explain. One switch answers "can it send without me?". An update must
+never allow more than the user had already allowed.
 
-## Learning from the user, not from guesses
+## Apply and Not for me don't change the scores
 
-Skipped and chosen jobs, answers the user typed, and company replies
-become small, visible score adjustments the user can forget.
+A job's match score comes only from the job, the resume and the settings.
+The app no longer learns title words or companies from the user's choices
+or from replies. Answers the user types are still remembered, behind a
+button on Profile.
 
-**Why:** the ranking should get closer to what the user actually wants,
-in a way they can see and undo.
+**Why:** the lessons were hard to follow and picked up words from page
+titles ("apply"). The filters in Settings already say which jobs the user
+wants, in plain sight.
 
 ## The user decides which jobs count
 
@@ -131,11 +138,10 @@ are picked. Hidden jobs are never deleted.
 software, QA), which hid three quarters of the jobs. Every user should
 get the jobs they want, and the defaults keep the original behavior.
 
-## The phone is for notifications and stats
+## The phone is for notifications
 
 On a phone the app shows only notifications (morning summary, company
-replies, what was sent, code requests) and stats, with real phone
-notifications.
+replies, what was sent, code requests), with real phone notifications.
 
 **Why:** applying needs the PC anyway (the Chrome extension fills
 Lever, Workday and company sites, and the user presses Submit), so the
@@ -151,27 +157,15 @@ replies by hand.
 **Why:** it saves a lot of manual work for those who want it, without
 making anyone hand over their inbox.
 
-## A demo that never submits
+## No demo and no Stats screen
 
-A Demo account with a made-up person (its own database and port) lets
-the app be shown on real job forms; Submit is blocked there at several
-levels.
+The Demo account, the online demo and the Stats screen were removed. Today
+shows what was sent and the good replies; the history of sent applications
+stays in the database.
 
-**Why:** showing the app should never send fake applications to real
-companies.
-
-## The online demo is a website, not a server
-
-People try the app at kostia20034.github.io/demo before downloading:
-the real screens with a made-up student, a tutorial, and the extension
-filling a sample form, all scripted in the browser.
-
-**Why:** a hosted copy of the app (for example on Railway) could not
-show the main thing anyway, because the extension fills forms in the
-visitor's own browser on their own PC. It would also cost money, use
-the owner's free AI quota for strangers, and fill real companies' forms
-from a server. Static files on GitHub Pages are free, need no upkeep and
-can be removed by deleting one folder.
+**Why:** the demo was a second copy of every screen and safety rule to
+keep working, and Stats didn't help anyone apply. Public numbers fit a
+separate static website better than the app.
 
 ## One way to talk to the app: the web UI
 
@@ -194,16 +188,17 @@ just for its city. One score, with plain reasons, is easy to follow.
 ## Updates and problem reports stay simple
 
 Settings → Updates installs the newest version and keeps personal files.
-"Something not working?" only collects what the user writes. "Report on
-GitHub" opens a new issue already filled in with it, and the user presses
-Create; "Save as a file" downloads the same text. Nothing is sent
-automatically. The owner's copy asks GitHub for open issues every hour
-and shows new ones as a notification and on Today (number, title, link
-and date only).
+Settings → "Something not working?" is one text box and Send: the text, an
+optional job link, the app version and Windows or Mac go from the page
+through a form service (web3forms.com) to the owner's email. The form's key
+is public by design; the owner's address is not in the code. The text is
+cleared only when the service says it was sent. Without a key the card
+offers Copy.
 
-**Why:** friends aren't expected to use git, and a problem report should
-never carry personal data the user didn't type. The owner shouldn't have
-to watch GitHub to learn about a problem.
+**Why:** friends aren't expected to use git or have a GitHub account, and a
+report should never carry personal data the user didn't type. A mailbox is
+where the owner already looks. A form service needs no server and keeps
+the address out of a public repository.
 
 ## Simple to install
 
@@ -270,15 +265,15 @@ could not record the application any more.
 ## Each automatic send is checked again right before it goes out
 
 A Greenhouse application waiting to be sent keeps its send time and who
-approved it (Apply or Autopilot) until the moment it is sent. Then the
-app checks again: Pause and Test mode hold it; Autopilot's switch and
-daily limit apply only to Autopilot's own sends, never to a job the user
-pressed Apply on. If Autopilot is off or the limit is reached, the job
-stays ready for the user to send. All sends go one at a time (see
+approved it (Apply or the morning routine) until the moment it is sent.
+Then the app checks again: with the sending switch off it is held; the
+daily limit applies only to jobs the routine picked, never to a job the
+user pressed Apply on. If the limit is reached, the job stays ready for
+the user to send. All sends go one at a time (see
 "Greenhouse sends go one at a time again").
 
 **Why:** the app used to forget who approved a send before reading it,
-so jobs the user chose with Apply counted against Autopilot's limit and
+so jobs the user chose with Apply counted against the daily limit and
 could be held back. Checking at the last moment also makes Cancel and a
 changed setting work while other sends are still running.
 
@@ -363,12 +358,12 @@ one send that is waiting, which is what worked before.
 
 ## Undo send waits 1 minute, not 10
 
-What the app sends by itself (Autopilot, or a job the user pressed Apply
+What the app sends by itself (the routine's, or a job the user pressed Apply
 on) waits 1 minute on Today with Cancel, then goes out.
 
 **Why:** the user found 10 minutes too slow: Apply should send soon.
-One minute still leaves a Cancel for a mis-tap; Pause and Test mode stay
-for anything longer.
+One minute still leaves a Cancel for a mis-tap; the sending switch is
+there for anything longer.
 
 ## "Fill this page" works inside frames
 
@@ -397,7 +392,7 @@ did you hear" read the Country list left open by another field.
 
 ## The morning routine doesn't pick old jobs
 
-The routine picks only jobs posted in the last 14 days (Settings →
+The routine and Today's list show only jobs posted in the last 14 days (Settings →
 Morning routine, "Oldest job I pick"; 0 = any age). On a day with few
 new jobs it prepares fewer than the daily number.
 
@@ -405,3 +400,14 @@ new jobs it prepares fewer than the daily number.
 new, and it filled the rest of the day's number with postings that were
 months old. New jobs are mostly on company sites, where the user applies
 with the extension.
+
+## Restart works like reloading a page
+
+"Restart app" asks nothing: the app exits with its own code (75), the start
+loop starts it again at once, and the page reloads as soon as the new app
+answers. After a crash the loop still waits 10 seconds. It is refused while
+an application is being filled or sent.
+
+**Why:** a question, a 10-second pause and a 5-second wait made a restart
+feel like something was wrong. The wait only matters after a crash, so a
+broken app doesn't restart in a tight loop.

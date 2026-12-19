@@ -6,8 +6,6 @@
 
 <p align="center">Finds internship and new-grad software jobs every morning, fills in the applications for you, and sends only the ones you allow.<br>Runs on your own computer. Free.</p>
 
-<p align="center"><a href="https://kostia20034.github.io/demo/"><b>▶ Try the demo in your browser</b></a> · a 1-minute tutorial, nothing to install</p>
-
 <p align="center">
   <img src="docs/today.png" width="49%" alt="Today: one job at a time with its match score and reasons">
   <img src="docs/extension.png" width="49%" alt="The Chrome extension fills a company's form and outlines the one required field it left for you">
@@ -17,12 +15,12 @@
 
 | | |
 |---|---|
-| **Backend** | TypeScript on Node.js, about 13.5k lines in 96 modules: job sync, ranking, a shared answer pipeline, send queue, scheduler, local HTTP API |
+| **Backend** | TypeScript on Node.js, about 13.5k lines in 93 modules: job sync, ranking, a shared answer pipeline, send queue, scheduler, local HTTP API |
 | **Database** | PostgreSQL: JSONB for each application's questions, answers, sources and checks; a trigger keeps a permanent history of what was sent; `FOR UPDATE SKIP LOCKED` so parallel workers never take the same job |
 | **Browser automation** | Playwright, one child process and one browser per application; one adapter per platform (Greenhouse, Lever) behind the same fill, verify and submit steps |
 | **Chrome extension** | Manifest V3, plain JavaScript: fills Workday, Lever, Ashby and any company career site in the user's own browser, and learns the answers the user types |
 | **AI** | Groq and Gemini free models tried in order with fallback; questions batched into one prompt, every answer checked against the real options and the user's facts; rate limits shared across processes with Postgres advisory locks |
-| **Web UI** | React and Vite, light and dark themes, swipe cards; the same build runs the [online demo](https://kostia20034.github.io/demo/) with sample data |
+| **Web UI** | React and Vite, light and dark themes, swipe cards |
 | **Integrations** | Gmail API (OAuth, read-only) for codes and company replies; Web Push to the phone over the user's own Tailscale network |
 | **Security** | Server listens on 127.0.0.1 only behind a token; site passwords encrypted with AES-256-GCM; job pages treated as untrusted input |
 | **Tests** | Node's test runner, run by GitHub Actions on every push: answer rules, job picking, the database rules in a real PostgreSQL, and the extension's form filler in real Chromium |
@@ -87,7 +85,7 @@ The app shows a **Set up** screen. Follow it:
 
 Optional, any time later in **More → Settings**:
 - **Connect Gmail**: the app reads verification codes and company replies by itself (read-only). Google may say *"hasn't verified this app"*: press **Advanced → Go to CS Basher**.
-- **Phone**: notifications (morning summary, replies, what was sent) and stats: Settings → Use it on your phone.
+- **Phone**: notifications (morning summary, replies, what was sent): Settings → Use it on your phone.
 
 **Next time:** open **CS Basher** from your desktop (Mac: Launchpad or Desktop). It also starts by itself when you turn on your computer.
 
@@ -103,7 +101,7 @@ Optional, any time later in **More → Settings**:
 | The app doesn't open | Double-click the **CS Basher** icon again and wait 30 seconds. |
 | The extension says it can't reach the app | Open the app once (it connects the extension by itself). |
 | Anything else | Press **Ask** (bottom-right in the app): the assistant knows every step. |
-| Still broken | More → Settings → "Something not working?": write down the problems and press **Report on GitHub**: a [new issue](https://github.com/Kostia20034/Job-Search/issues/new?template=problem.yml) opens filled in; press Create. |
+| Still broken | More → Settings → **"Something not working?"**: write what happened and press **Send** (or **Copy**, and paste it into a message to whoever shared the app). |
 
 ---
 
@@ -111,15 +109,13 @@ Optional, any time later in **More → Settings**:
 
 - **Finds jobs** (Greenhouse, Lever, Ashby, Workday, company sites) with a match score and plain reasons.
 - **Fills applications** from your own profile and resume. Never makes up experience, never guesses your work permission.
-- **You stay in control:** *Manual* mode (you press Apply on each job) or *Autopilot*, plus **Pause everything**, **Undo send** (10 minutes) and **Test mode** (fills but never sends).
+- **You stay in control:** it sends by itself only when you turn on **Send finished applications for me** (at most 10 a day on Greenhouse and 10 on Workday), and each Greenhouse one waits a minute with **Cancel**.
 - **Your filters:** internships or new grad, fields, title words, places, degree, visa sponsorship.
-- **Learns** from the jobs you pick or skip and the answers you type.
-- **Demo account:** switch to a made-up person to show the app. Nothing is ever sent there.
+- **Remembers the answers you type** and reuses them when the question means the same.
 - **Updates in the app:** Settings → Updates gets the newest version; your personal files are kept.
-- **[Online demo](https://kostia20034.github.io/demo/):** the app's screens with a made-up student and a step-by-step tutorial, before you download anything.
 
 Your data stays on your computer. [Privacy policy](https://kostia20034.github.io/privacy.html) · Full guide: [SETUP.md](SETUP.md) · How it works: [ARCHITECTURE.md](ARCHITECTURE.md) · Why it works this way: [DECISIONS.md](DECISIONS.md)
 
-**Needs:** Windows 10/11 or a Mac (macOS 12+), and Google Chrome. Doesn't run on phones, but your phone can get its notifications and stats while your computer is on (Settings → Use it on your phone).
+**Needs:** Windows 10/11 or a Mac (macOS 12+), and Google Chrome. Doesn't run on phones, but your phone can get its notifications while your computer is on (Settings → Use it on your phone).
 
 License: [MIT](LICENSE)

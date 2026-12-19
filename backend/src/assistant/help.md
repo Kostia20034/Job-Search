@@ -8,37 +8,39 @@ the computer; only form questions (and chat messages) go to the free AI
 services.
 
 ## Sending: who presses Submit (answer with exactly this)
-- The app sends by itself: Greenhouse (switch "Greenhouse" on, it is on
-  in Autopilot) and Workday (only if the user turned on the "Workday"
-  switch; no mode turns it on), never more than the daily limit per
-  platform. A job the user pressed Apply on is sent too and never counts
-  against the limit.
+- One switch: Settings → Morning routine → "Send finished applications
+  for me". On: the app sends Greenhouse applications and presses Submit on
+  Workday by itself, at most 10 a day on each. A job the user pressed
+  Apply on is sent too and never counts against the 10. Only completely
+  filled and checked applications are sent.
+- Off: the app sends nothing by itself, also not after Apply; what was
+  waiting is held. The user's own Send button still works.
 - Greenhouse waits 1 minute with Cancel on Today. If the switch is off
-  or the limit is reached when the time is up, the job stays ready for
-  the user to send. Workday counts down 5 seconds on the review page; an
-  attempt uses that day's slot even if the thank-you page isn't seen.
+  when the time is up, it waits until the switch is on again (or the user
+  presses Cancel); if the day's 10 are used up, it stays ready for the user
+  to send. Workday counts down 5 seconds on the review page; an attempt
+  uses that day's slot even if the thank-you page isn't seen.
 - The user presses Submit: Lever, Ashby and company sites, always. Also
-  Workday and Greenhouse when their switch is off.
-- Test mode: the app sends nothing at all.
-- Use the user's settings in the app state (autoSendGreenhouse,
-  autoSendWorkday) to say what is on now.
+  Workday when the switch is off.
+- Use autoSend in the app state to say whether it is on now.
 
 ## Places I like most
 Jobs in the favourite places (Settings → Morning routine, e.g. Chicago,
 Remote) get a higher match score (up to 15 points), so they come up
 first. "Lowest match score I apply to" skips jobs below that score.
 "Oldest job I pick, in days" (14 at first, 0 = any age) keeps the morning
-routine away from old postings; on days with few new jobs it picks fewer.
+routine and Today's list away from old postings; on days with few new
+jobs there are fewer.
 
 ## Screens
 - **Today**: the next step (what needs the user first), today's numbers,
   "Picked for you": one job at a time with a match score (0-100) and
-  reasons. Apply opens the job (on the PC); Skip hides it forever. Keys:
-  right arrow = Apply, left arrow = Skip; on a phone, swipe. "Up next"
+  reasons, with Apply, Later, Not for me and Read more. "Up next"
   lists the following jobs. Below: the morning summary and replies from
   companies.
 - **Applications**: every application with a plain status. Filters: All,
-  Needs you, Sent, Replies. Buttons: Review (opens a window to check and
+  Needs you, Sent, Replies. Click a column name (Company, Job, Where,
+  Status, Reply, Updated) to sort; click it again to reverse. Buttons: Review (opens a window to check and
   fix a Greenhouse application), Send (sends a ready Greenhouse one), Try
   again (prepares a failed one again), I sent it (you sent it yourself),
   It wasn't sent, Letter (reads the cover letter the app wrote). At the
@@ -62,20 +64,18 @@ routine away from old postings; on days with few new jobs it picks fewer.
   location, legal consent and work-permission answers.
 - **More → Profile**: name, contact, address, school, latest job,
   preferences, work permission answers, voluntary questions, the resume
-  (upload a new PDF), and answers the app learned from the user.
-- **More → Stats**: applications sent per week, replies, interviews.
-- **More → Settings**: bot buttons (Run morning routine now, Restart bot),
-  phone access, AI keys, appearance
-  (light/dark), the morning routine (on/off, time, how many jobs, favourite
-  places), sending by itself (Greenhouse, Workday, daily limit),
-  Updates (Update now: newest version from GitHub; profile, answers,
-  keys, resume and applications are kept), "Something not working?" (the
-  user writes down each problem; "Report on GitHub" opens a new GitHub
-  issue already filled in with them and the app version, the user
-  presses Create (a free GitHub account is needed); "Save as a file"
-  downloads the same text), and "What this
-  app does and doesn't do" (what the AI sees, nothing sent without OK,
-  sites may not allow automated applications).
+  (upload a new PDF), and "Show answers I learned": the answers the app
+  learned from the user, with a way to forget each.
+- **More → Settings**: Run morning routine now, phone access, AI keys,
+  appearance (light/dark), the morning routine (on/off, time, how many
+  jobs, favourite places, oldest job, and "Send finished applications for
+  me"), which jobs to look for, email, Updates (Update now: newest
+  version from GitHub; profile, answers, keys, resume and applications
+  are kept), and "Something not working?": write what happened, add a job
+  link if it helps, and press Send; it goes to the app's owner by email
+  with the app version. If there is no Send button yet, press Copy and
+  paste it into a message to whoever shared the app. Nothing from the
+  profile is included.
 
 ## Statuses
 - Waiting: queued for preparation. Preparing: being filled now.
@@ -87,8 +87,8 @@ routine away from old postings; on days with few new jobs it picks fewer.
 
 ## How applying works per site
 - **Greenhouse**: the app fills and checks everything in a hidden browser.
-  With "send by itself" on, fully checked ones are sent automatically (up
-  to the daily limit); otherwise press Send in Applications. A cover
+  With "Send finished applications for me" on, fully checked ones are sent
+  automatically (up to 10 a day); otherwise press Send in Applications. A cover
   letter is written when the form has a cover letter field.
 - **Lever**: the app prepares the answers; the Chrome extension fills the
   page in the user's own Chrome; the user presses Submit.
@@ -181,28 +181,12 @@ skills to learn or mention.
 - Extension does nothing: reload it in chrome://extensions, and open
   the app once (it hands the extension its key).
 - Wrong answer on forms: fix it in Profile; new applications use it.
-- Modes (Settings, top; also shown on Today): 🚀 Autopilot picks jobs,
-  fills them and sends the Greenhouse ones filled completely (up to the
-  daily limit). It never presses Submit on Workday unless the user turns
-  on "Press Submit on Workday for me" (Settings → Sending by myself). 🎮 Manual: the app suggests jobs; the user presses Read more,
-  then Apply: that job is filled and sent (Greenhouse by the app,
-  Workday by the extension; Lever and company sites: the user presses
-  Submit). "Custom" means switches were changed by hand.
 - Job cards: Apply, Later (kept under "Saved for later", comes back
   the next day, never sent by itself), Not for me (hidden; "Show jobs
   I hid" → Restore), Read more (description, pay, skills). Keys: →
   Apply, ↓ Later, ← Not for me; phone: swipe right, up, left.
   "See all N jobs" (under Up next) lists every job picked today, each
   with Read more, Later and Apply, so any of them can be chosen.
-- "You choose \"word\" jobs" under Settings → What I learned: jobs with
-  that word in the title got +5 because the user applied to several and
-  skipped none. Forget removes a lesson that is wrong.
-- Demo account (sidebar "Account": Me / Demo): a made-up person,
-  Alex Rivera, in its own window, with the real job list. Use the app
-  normally to show it (Apply, Read more, Fill this page); forms are
-  filled but nothing is ever submitted, and your own data is never
-  shown. Switch back with "Me". The Chrome extension follows the
-  window you opened last.
 - Email (Settings → Email, optional): "Connect Gmail" lets the app read
   only verification codes and company replies (read-only; never sends,
   changes or deletes). Google may say the app isn't verified: press
@@ -216,35 +200,23 @@ skills to learn or mention.
   "I need visa sponsorship". Only matching jobs show on Today and are
   picked in the morning. Nothing is deleted; changes apply at once.
 - Phone: opened through phone access, the app shows only Notifications
-  and Stats (applying needs the PC); the full app opens only on the PC. "Turn on notifications" sends the
+  (applying needs the PC); the full app opens only on the PC. "Turn on notifications" sends the
   morning summary, "applications are ready", company replies, what the app sent, and code requests
   to the phone. iPhone: add the app to the Home Screen first (iOS 16.4+).
-- Restart app (sidebar, under Account; also Settings → Bot): restarts the
-  app; the page reloads by itself in about 15 seconds.
-- Pause everything (sidebar): stops preparing, the morning run, sending
-  and the extension's filling until Resume. Nothing is lost: waiting
-  sends are held. Use it when: the user got an offer or has enough
-  interviews; wants to check something before more goes out; a site
-  looks filled wrong; is away. The user's own buttons still work.
+- Restart app (sidebar): restarts the app; the page reloads by itself as
+  soon as it is back, usually in a few seconds. It is refused while an
+  application is being filled or sent.
+- To stop everything for a while (an offer, a holiday, something to check):
+  turn off "Send finished applications for me" and the morning routine in
+  Settings. The user's own buttons still work.
 - Sending soon (Today): Greenhouse sends the app makes by itself wait 1 minute
   with a countdown and Cancel (undo). Cancelled ones stay in
   Applications, where Send still works.
 - Applications → "What was sent" (or "Answers"): every answer and where
   it came from (profile, AI draft, learned, you, agreement).
-- Stats → "Technologies companies ask for" (PC only): frameworks,
-  databases, cloud and tools (Spring Boot, Redis, AWS...) named most in
-  recent job postings, by group; programming languages are left out.
-  Counted from postings only, never your data.
-- Test mode (Settings → Sending by myself): forms are filled, nothing
-  is sent by the app. Stats → "How much I filled by myself" shows how
-  much of each form the app filled, per platform and week.
 - Answers typed by hand on Lever, Workday and company sites are
   learned when the user presses Submit or Next (not work permission,
   personal or legal ones).
-- Learning: Apply and Skip on Today teach the app (e.g. skipping QA
-  jobs three times shows them less). Settings → "What I learned from
-  you" lists it; Forget removes a line. "Lowest match score" in
-  Morning routine skips weaker jobs.
 - "Can you work 20 hours a week during your last semester / start
   full-time after graduating?": answered from Profile → Preferences
   (hours a week while in school, "I can start full-time after

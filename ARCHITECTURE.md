@@ -10,14 +10,14 @@ runs their own copy with their own database, profile and API keys.
  Public job lists                    ┌──────────────── Your computer ────────────────┐
  (SimplifyJobs, Greenhouse,  ─sync─► │  Bot process (Node.js, one per install)       │
   Lever, Ashby, Workday)             │   ├─ Scheduler: morning routine               │
-                                     │   ├─ Ranking: match score + learned lessons   │
+                                     │   ├─ Ranking: match score                     │
                                      │   ├─ Worker ─spawn─► one process + one        │
                                      │   │              Playwright browser per app   │
                                      │   ├─ Local HTTP server 127.0.0.1:4317         │
                                      │   │    ├─ Web UI (React)                      │
                                      │   │    ├─ API for the UI                      │
                                      │   │    └─ API for the Chrome extension        │
-                                     │   ├─ Send queue (10-minute undo)              │
+                                     │   ├─ Send queue (1-minute undo)               │
                                      │   ├─ Gmail reader (optional, read-only)       │
                                      │   └─ Phone notifications (Web Push)           │
                                      │                                               │
@@ -40,7 +40,7 @@ The six responsibilities are kept apart:
 | Module | What it does | Main files |
 |---|---|---|
 | Discovery | Syncs public job lists into PostgreSQL, dedupes reposts, fetches descriptions | `services/jobSyncService.ts`, `services/candidateDescriptions.ts` |
-| Filtering and ranking | The user's job filters (type, field, title words, places, degree, sponsorship) applied in SQL, eligibility (no clearance / citizenship-only jobs), match score 0-100 with plain reasons, lessons learned from the user's choices | `filters/jobFilters.ts`, `sql/job_filters.sql`, `filters/eligibility.ts`, `filters/matchScore.ts`, `filters/learning.ts` |
+| Filtering and ranking | The user's job filters (type, field, title words, places, degree, sponsorship) applied in SQL, eligibility (no clearance / citizenship-only jobs), match score 0-100 with plain reasons | `filters/jobFilters.ts`, `sql/job_filters.sql`, `filters/eligibility.ts`, `filters/matchScore.ts` |
 | Preparation | Opens the form, fills standard fields, extracts questions, resolves answers, verifies, saves | `auto_apply/applyPipeline.ts`, `auto_apply/resolveAnswers.ts`, `auto_apply/answerMapper.ts` |
 | Storage | Applications with all answers, sources and verification in JSONB; permanent submission history kept by a trigger | `sql/`, `database/` |
 | Review | Reopens a prepared form with saved answers so the user can correct and approve | `applyPipeline.ts --review`, web UI |
@@ -96,13 +96,14 @@ attachment and submits.
 
 ## Safety
 
-- Nothing is sent without approval: an Apply press, the Send button, a
-  review, or a platform's standing approval with a daily limit.
-- Undo send (10 minutes), Pause everything, Test mode (fill, never send).
+- Nothing is sent without approval: the Send button, a review, or the one
+  switch "Send finished applications for me" (also needed after Apply),
+  with at most 10 a day per platform.
+- Undo send: what the app sends by itself waits 1 minute with Cancel.
 - Greenhouse: a waiting send is checked again just before it goes out
-  (`submitOne`, `database/sendQueue.ts claimSend`): Pause and Test mode
-  hold it, and Autopilot's switch and limit apply only to Autopilot's own
-  sends. The check and the "this one is being sent" mark happen in one
+  (`submitOne`, `database/sendQueue.ts claimSend`): with the switch off
+  it is held, and the daily limit applies only to jobs the app picked, not
+  to ones the user pressed Apply on. The check and the "this one is being sent" mark happen in one
   database step, so nothing is sent twice and Cancel works until then.
 - Workday: the extension asks before its countdown and again right before
   clicking (`api/workday.ts reserveWorkdaySend`). The second ask saves the
@@ -113,9 +114,6 @@ attachment and submits.
   stored.
 - Passwords for Workday accounts are encrypted (AES-256-GCM).
 - The local server answers only 127.0.0.1 and needs the app key.
-- A Demo account (separate database and port) can never submit.
-- The online demo runs only in the visitor's browser, from sample data:
-  no server, no AI, nothing sent.
 
 ## Technologies
 
@@ -125,7 +123,7 @@ attachment and submits.
 | Database | PostgreSQL (JSONB, triggers, `FOR UPDATE SKIP LOCKED` job claiming, advisory locks), node-postgres |
 | Browser automation | Playwright (Chromium), one browser per application in its own process |
 | AI | Groq and Google Gemini free models; batched prompts, answer validation, shared rate limiting |
-| Web UI | React, Vite, plain CSS with light and dark themes; a phone view (notifications and stats) installable on the home screen |
+| Web UI | React, Vite, plain CSS with light and dark themes; a phone view (notifications) installable on the home screen |
 | Notifications | Web Push (VAPID, service worker, `web-push`) |
 | Chrome extension | Manifest V3, plain JavaScript, content scripts and a service worker |
 | Email | Gmail API with OAuth 2.0 (desktop app, loopback redirect), read-only |
@@ -146,15 +144,6 @@ attachment and submits.
 | `job_choices`, `field_issues`, `workday_accounts`, `settings` | the user's choices on Today, fields the app missed, encrypted site accounts, settings (including job filters) |
 | `notifications`, `push_subscriptions` | short notices for the phone, and the phones that get them |
 
-## Online demo
-
-`npm run build:demo` in `ui/` builds the same React screens into
-`ui/dist-demo` with every API call answered in the browser from sample
-data (`ui/src/demo/`: a made-up student and real public postings), a
-step-by-step tutorial, and a scripted copy of the extension filling a
-sample form. It is published as static files on the GitHub Pages site
-([demo](https://kostia20034.github.io/demo/)). The real app's build leaves all of it out.
-
 ## Updates
 
 Settings → Updates (`services/appUpdate.ts`): a downloaded copy fetches
@@ -163,12 +152,23 @@ skipping personal files (`.env`, `profile.json`, `answers.json`,
 `resume.txt`, backups, logs), then runs `npm install`, `npm run setup`
 and restarts. A git clone uses `git pull --ff-only`.
 
+Restart: the app exits with code 75 and the start loop
+(`start-bot.cmd`, `start-bot.sh`) starts it again at once; after a crash it
+waits 10 seconds.
+
+## Problem reports
+
+"Something not working?" (`ui/src/Report.tsx`) posts what the user typed,
+the job link, the app version and Windows or Mac from the page to a form
+service (web3forms.com), which emails the owner. The form's key
+(`ui/src/reportKey.ts`) is public by design; the address is not in the
+code. Without a key the card only offers Copy.
+
 ## Folders
 
 ```
-backend/     Node.js app: src/ (code), sql/ (tables), test/, demo/ (made-up person)
-ui/          React web UI (built into ui/dist, served by the bot;
-             src/demo/ is the online demo, built into ui/dist-demo)
+backend/     Node.js app: src/ (code), sql/ (tables), test/
+ui/          React web UI (built into ui/dist, served by the bot)
 extension/   Chrome extension
 site/        Home page and privacy policy (GitHub Pages)
 ```

@@ -1,6 +1,6 @@
 # Checks every push and pull request: type checks, all tests (the
 # database ones in a throwaway PostgreSQL, the extension ones in real
-# Chromium), both UI builds and the extension's scripts.
+# Chromium), the UI build and the extension's scripts.
 name: CI
 
 on:
