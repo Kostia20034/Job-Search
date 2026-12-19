@@ -4,7 +4,6 @@ import Setup, { type ProfileData } from "./Setup";
 import Today from "./Today";
 import Applications from "./Applications";
 import SettingsScreen from "./Settings";
-import Stats from "./Stats";
 import Profile from "./Profile";
 import { applyTheme, setTheme } from "./theme";
 import { RestartButton } from "./Restart";
@@ -33,7 +32,6 @@ const TABS = [
 // Inside "More"
 const MORE = [
   { id: "profile", label: "Profile" },
-  { id: "stats", label: "Stats" },
   { id: "settings", label: "Settings" }
 ] as const;
 
@@ -88,7 +86,7 @@ export default function App() {
     );
   }
 
-  // Phone: notifications and stats only (applying needs the PC)
+  // Phone: notifications only (applying needs the PC)
   if (isPhoneView()) return <PhoneApp />;
 
   if (setup) {
@@ -132,7 +130,6 @@ export default function App() {
               ))}
             </div>
             {more === "profile" && <Profile />}
-            {more === "stats" && <Stats />}
             {more === "settings" && <SettingsScreen />}
           </>
         )}

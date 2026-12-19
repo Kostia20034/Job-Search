@@ -13,10 +13,8 @@ import { validSettings, saveSettings, type AppSettings } from "../settings.js";
 import { recordChoice } from "../database/jobChoices.js";
 import { queueChosenJob } from "../database/applicationRepository.js";
 import { todayJobs, savedJobs, restoreJob, jobDetails } from "./todayJobs.js";
-import { fillStats } from "../database/fillScore.js";
 import { cancelSend, sendsWaiting } from "../database/sendQueue.js";
 import { sentDetails } from "./sentDetails.js";
-import { skillTrends } from "./skillTrends.js";
 import { gmailStatus, startGmailConnect, disconnectGmail } from "../services/gmailConnect.js";
 import { pendingCodes, giveCode } from "../services/codeRequests.js";
 import { setManualReply, MANUAL_OUTCOMES, type ManualOutcome } from "../database/manualReplies.js";
@@ -193,41 +191,6 @@ async function coverLetterText(id: number) {
   return { paragraphs: Array.isArray(paragraphs) ? paragraphs.map(String) : [] };
 }
 
-async function stats() {
-  const [days, outcomes, platforms, timing, elsewhere] = await Promise.all([
-    // Sent per day, the last 60 days (or since the first one)
-    pool.query(`
-      SELECT to_char(d, 'YYYY-MM-DD') AS day, count(s.id)::int AS submitted
-      FROM generate_series(
-        GREATEST((SELECT min(submitted_at)::date FROM submissions), current_date - 59),
-        current_date, interval '1 day') AS d
-      LEFT JOIN submissions s ON s.submitted_at::date = d::date
-      GROUP BY d ORDER BY d`).then(r => r.rows),
-    pool.query(`SELECT outcome, count(*)::int AS count FROM submissions GROUP BY 1`).then(r => r.rows),
-    pool.query(`
-      SELECT platform, count(*)::int AS submitted,
-             count(*) FILTER (WHERE outcome <> 'applied')::int AS answered,
-             count(*) FILTER (WHERE outcome IN ('next_step', 'interview', 'assessment', 'offer'))::int AS positive
-      FROM submissions GROUP BY 1 ORDER BY 2 DESC`).then(r => r.rows),
-    // Days from sending to the company's first real answer
-    pool.query(`
-      SELECT round(percentile_cont(0.5) WITHIN GROUP (ORDER BY days)::numeric, 1)::float AS median_days, count(*)::int AS answered
-      FROM (
-        SELECT s.id, EXTRACT(EPOCH FROM min(r.received_at) - s.submitted_at) / 86400 AS days
-        FROM submissions s JOIN email_replies r ON r.submission_id = s.id
-        WHERE r.outcome IN ('rejected', 'next_step', 'interview', 'assessment', 'offer')
-        GROUP BY s.id, s.submitted_at
-      ) t`).then(r => r.rows[0]).catch(() => ({ median_days: null, answered: 0 })),
-    // Interviews, tests and offers for jobs applied to outside the app
-    // (no submission to match): counted once per company
-    pool.query(`
-      SELECT count(DISTINCT lower(COALESCE(company_hint, sender_domain)))::int AS positive
-      FROM email_replies
-      WHERE submission_id IS NULL AND outcome IN ('next_step', 'interview', 'assessment', 'offer')`).then(r => r.rows[0].positive).catch(() => 0)
-  ]);
-  return { days, outcomes, platforms, timing, elsewhere, fill: await fillStats(), skills: await skillTrends() };
-}
-
 async function currentSettings(): Promise<AppSettings> {
   const info = (await loadProfile()).applicationInfo;
   return { dailyRun: info.dailyRun!, autoSend: info.autoSend === true } as AppSettings;
@@ -332,7 +295,6 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   else if (req.method === "POST" && act && actions.application) {
     json(res, 200, await actions.application(act[2] as "review", Number(act[1])));
   }
-  else if (route === "GET /stats") json(res, 200, await stats());
   else if (route === "GET /settings") json(res, 200, await currentSettings());
   else if (route === "GET /profile") json(res, 200, await getProfile());
   else if (route === "PUT /profile") json(res, 200, await updateProfile(await body(req)));

@@ -74,7 +74,7 @@ test("pay in a posting", () => {
   assert.equal(payIn("Competitive pay"), null);
 });
 
-test("skill trends count postings only", async () => {
+test("technologies named in a posting", async () => {
   const { skillsIn } = await import("../src/filters/skills.js");
   assert.deepEqual(skillsIn("We use Python, React and AWS. Experience with Docker is a plus."), ["Python", "React", "AWS", "Docker"]);
 });

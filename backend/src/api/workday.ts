@@ -163,12 +163,6 @@ export async function workdayAccount(host: string): Promise<WorkdayAccount> {
   return { ...await workdayAccount(host), isNew: true };
 }
 
-// The application for a Workday URL, if the app has one (fill score)
-export async function workdayApplicationId(url: string): Promise<number | null> {
-  const [app] = await findByKey("applications", url);
-  return app ? Number(app.id) : null;
-}
-
 // Approval for the extension to click Submit on this job: the user
 // pressed Apply on it ("choice"), or the standing approval under the
 // daily cap ("auto"). Neither while automatic sending is off.

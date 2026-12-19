@@ -128,13 +128,6 @@ export async function pageAnswers(url: string, pageTitle: string, input: Extensi
   return answerForApplication(app, input, "page", job?.description);
 }
 
-// The application for a page, if the app has one (for the fill score)
-export async function pageApplicationId(url: string): Promise<number | null> {
-  if (!isOtherSite(url)) return null;
-  const [app] = await findByKey("applications", url);
-  return app ? Number(app.id) : null;
-}
-
 // The user submitted the page and pressed "I submitted this"
 export async function markPageSubmitted(url: string): Promise<{ ok: boolean; company?: string }> {
   if (!isOtherSite(url)) return { ok: false };

@@ -1,4 +1,3 @@
-import { saveFill } from "../database/fillScore.js";
 import { learnTyped } from "./learnAnswers.js";
 import { currentCompanyValue } from "../auto_apply/profileAnswers.js";
 import http from "node:http";
@@ -20,10 +19,9 @@ import {
   nextWorkdayJobs,
   workdayVerificationLinkFor,
   workdayAutoSubmit,
-  workdayApplicationId,
   type ExtensionQuestion
 } from "./workday.js";
-import { pageAnswers, markPageSubmitted, isOtherSite, pageApplicationId, pageUrl, type PageRef } from "./pageApplications.js";
+import { pageAnswers, markPageSubmitted, isOtherSite, pageUrl, type PageRef } from "./pageApplications.js";
 import { todayJobs } from "./todayJobs.js";
 import { greenhouseFillData, greenhouseApplicationId } from "./greenhouseExtension.js";
 import { handleUiApi, serveUi } from "./uiApi.js";
@@ -190,7 +188,7 @@ export function startExtensionApi(): void {
 
   // What the phone view may use (ui/src/Phone.tsx)
   const PHONE_ROUTES = new Set([
-    "GET /api/ui/notifications", "GET /api/ui/stats",
+    "GET /api/ui/notifications",
     "GET /api/ui/push/key", "POST /api/ui/push/subscribe", "POST /api/ui/push/unsubscribe"
   ]);
 
@@ -208,7 +206,7 @@ export function startExtensionApi(): void {
 
       if (!authorized(req, token)) return json(res, 401, { error: "Unauthorized" });
 
-      // The phone gets notifications and stats only, never the full app
+      // The phone gets notifications only, never the full app
       // or the extension's routes
       if (isPhoneHost(host) && !PHONE_ROUTES.has(`${req.method} ${url.pathname}`)) {
         return json(res, 403, { error: "Not on the phone: open the app on your PC" });
@@ -297,8 +295,6 @@ export function startExtensionApi(): void {
         const pageAddress = pageUrl(String(body.url ?? ""), refOf(body.ref));
         if (!isOtherSite(pageAddress) || !Array.isArray(body.fields)) return json(res, 400, { error: "Bad log" });
         await recordFieldIssues(emptyRequired(body.fields, "site", pageAddress));
-        const pageApp = await pageApplicationId(pageAddress);
-        if (pageApp) await saveFill(pageApp, "page", body.fields);
         console.log(
           `Page fields ${new URL(String(body.url)).hostname}: ` +
           body.fields.slice(0, 80).map(f =>
@@ -348,8 +344,6 @@ export function startExtensionApi(): void {
         };
         if (!isWorkdayUrl(String(body.url ?? "")) || !Array.isArray(body.fields)) return json(res, 400, { error: "Bad log" });
         await recordFieldIssues(emptyRequired(body.fields, "workday", String(body.url)));
-        const workdayApp = await workdayApplicationId(String(body.url));
-        if (workdayApp) await saveFill(workdayApp, String(body.step ?? "step"), body.fields);
         console.log(
           `Workday page ${new URL(String(body.url)).hostname} [${String(body.step ?? "").slice(0, 40)}]: ` +
           body.fields.slice(0, 60).map(f =>

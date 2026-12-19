@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import Stats from "./Stats";
 
-// The phone view: notifications and stats only (applying needs the PC
+// The phone view: notifications only (applying needs the PC
 // and its Chrome extension). Opened through phone access, not on the PC.
 // (On the PC, ?phone shows this view for a check.)
 export const isPhoneView = () =>
@@ -98,17 +97,12 @@ function Notifications() {
 }
 
 export function PhoneApp() {
-  const [tab, setTab] = useState<"notifications" | "stats">("notifications");
   return (
     <div className="phone-app">
       <header className="phone-top">
         <div className="logo">CS<span>Basher</span></div>
-        <div className="chips segmented">
-          <button className={tab === "notifications" ? "chip active" : "chip"} onClick={() => setTab("notifications")}>Notifications</button>
-          <button className={tab === "stats" ? "chip active" : "chip"} onClick={() => setTab("stats")}>Stats</button>
-        </div>
       </header>
-      <main>{tab === "notifications" ? <Notifications /> : <Stats phone />}</main>
+      <main><Notifications /></main>
       <p className="muted small phone-foot">Applying happens on your PC.</p>
     </div>
   );

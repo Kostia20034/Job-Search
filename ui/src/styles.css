@@ -131,23 +131,6 @@ tbody tr:hover { background: var(--row-hover); }
 .letter b, .letter .small { font-family: var(--sans); }
 .letter p { margin: 10px 0; }
 
-/* Stats */
-.cards { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.stat { padding: 16px; color: var(--muted); font-size: 13px; }
-.stat + .stat { border-left: 1px solid var(--line); }
-.stat .big { font-family: var(--serif); font-size: 36px; font-weight: 600; color: var(--text); line-height: 1.15; }
-.chart { position: relative; margin: 34px 0 10px; }
-.chart svg { width: 100%; height: auto; display: block; }
-.chart .grid { stroke: var(--line); stroke-width: 1; }
-.chart .axis { fill: var(--muted); font-size: 11px; }
-.chart .bar { fill: var(--bar); }
-.chart .bar.active { fill: var(--accent); }
-.chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.chart .area { fill: var(--accent); opacity: .08; }
-.chart .crosshair { stroke: var(--line-strong); stroke-width: 1; }
-.chart .dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
-.chart svg { cursor: crosshair; }
-.tooltip { position: absolute; top: 0; transform: translate(-50%, calc(-100% - 4px)); background: var(--text); color: var(--bg); padding: 6px 10px; border-radius: 8px; font-size: 13px; pointer-events: none; white-space: nowrap; }
 
 /* Profile, Settings, Setup */
 .settings { display: grid; gap: 22px; }
@@ -175,8 +158,7 @@ input[type="range"] { accent-color: var(--accent); padding: 0; border: 0; backgr
   .hero { flex-direction: column; align-items: stretch; }
   .display { font-size: 32px; }
   .lede { font-size: 16px; }
-  .figures, .cards { grid-template-columns: repeat(2, 1fr); }
-  .figures div:nth-child(3), .stat:nth-child(3) { border-left: 0; }
+  .figures,   .figures div:nth-child(3) { border-left: 0; }
   .figures div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .figures b { font-size: 30px; }
   .feed, .columns { grid-template-columns: 1fr; gap: 24px; }
@@ -237,7 +219,6 @@ code { font-size: 13px; background: var(--soft); padding: 1px 6px; border-radius
 .row-buttons { display: flex; gap: 6px; }
 .panel label { display: block; margin: 10px 0; }
 .panel input, .panel textarea { width: 100%; }
-.fill-grid { display: grid; gap: 8px 12px; align-items: center; font-variant-numeric: tabular-nums; }
 .next-list li.clickable { cursor: pointer; border-radius: 8px; }
 .next-list li.clickable:hover { background: var(--soft); }
 .small-button { margin-top: 10px; padding: 6px 12px; font-size: 13px; }
@@ -254,9 +235,6 @@ code { font-size: 13px; background: var(--soft); padding: 1px 6px; border-radius
 .source.src-learned { border-color: var(--purple); }
 .source.src-you { border-color: var(--green); }
 .source.src-agree { border-color: var(--orange); }
-.chart .axis-strong { fill: var(--text); font-size: 12px; }
-.skills-chart { margin-top: 12px; }
-.skills-chart .tooltip { transform: translate(-50%, calc(-100% - 2px)); }
 .restart-problem { display: block; padding: 0 10px; }
 .theme-switch.side-action { margin-top: auto; }
 .side-action ~ .theme-switch { margin-top: 4px; }
@@ -274,7 +252,6 @@ code { font-size: 13px; background: var(--soft); padding: 1px 6px; border-radius
 .note-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .phone-push { margin-bottom: 12px; }
 .phone-foot { text-align: center; margin-top: 24px; }
-.tech-group h3 { font-size: 15px; margin: 18px 0 6px; }
 .applied-elsewhere { margin-top: 18px; border-top: 1px solid var(--line, #ddd); padding-top: 12px; }
 .applied-elsewhere textarea { width: 100%; margin: 6px 0; }
 .about-app h3 { font-size: 15px; margin: 14px 0 4px; }
