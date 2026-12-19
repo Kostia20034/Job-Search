@@ -1,6 +1,5 @@
 import "dotenv/config";
 import { SHARED_GOOGLE_CLIENT } from "../config/googleClient.js";
-import { isDemoAccount } from "../config/account.js";
 
 // Reads emailed verification codes and Workday account verification
 // links from the user's Gmail (read-only access), for users who
@@ -70,9 +69,9 @@ export function gmailClient(): { id: string; secret: string } | null {
   return id && secret ? { id, secret } : null;
 }
 
-// On when the user connected Gmail (never in the Demo account)
+// On when the user connected Gmail
 export function gmailConnected(): boolean {
-  return Boolean(gmailClient() && process.env.GMAIL_REFRESH_TOKEN) && !isDemoAccount();
+  return Boolean(gmailClient() && process.env.GMAIL_REFRESH_TOKEN);
 }
 
 export async function accessToken(): Promise<string> {

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-// Absolute paths: the Demo account runs from backend/demo
+// Absolute paths: work from any folder
 const PIPELINE = fileURLToPath(new URL("./applyPipeline.ts", import.meta.url));
 const TSX = import.meta.resolve("tsx");
 

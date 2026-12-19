@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { normalize } from "../auto_apply/answerMemory.js";
 import { saveResumeText } from "../resume/resumeText.js";
-import { documentsDir, isDemoAccount } from "../config/account.js";
+import { documentsDir } from "../config/account.js";
 
 // Profile screen of the web UI: reads and edits profile.json (plain
 // fields only, same types as before), replaces the resume, and lists
@@ -63,8 +63,6 @@ export async function getProfile() {
     resume: profile.documents?.resume ? path.basename(profile.documents.resume) : null,
     // A new copy: the Set up screen asks for these first
     keys: keyStatus(),
-    // Which account this window shows (sidebar "Account")
-    account: isDemoAccount() ? "demo" : "me",
     setupNeeded: !profile.personal?.firstName || !profile.documents?.resume ||
       (!keyStatus().groq && !keyStatus().gemini) ||
       Object.values(profile.workAuthorization ?? {}).some(v => typeof v !== "boolean") ||

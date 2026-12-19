@@ -12,7 +12,6 @@ type TodayData = {
   applied?: Job[];
   mode: Mode | "custom";
   testMode?: boolean;
-  demo?: boolean;
   sending: Sending[];
   // Owner only: open problem reports on GitHub
   issues?: { number: number; title: string; url: string; createdAt: string }[];
@@ -424,7 +423,7 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
         }} />
       )}
 
-      {data.testMode && !data.demo && (
+      {data.testMode && (
         <section className="notice">🧪 Test mode is on: I fill forms but send nothing by myself. Turn it off in Settings.</section>
       )}
 

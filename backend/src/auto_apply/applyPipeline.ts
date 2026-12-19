@@ -54,7 +54,6 @@ import { coverLetterInputId } from "./greenhouse.js";
 import { writeCoverLetter, saveCoverLetterPdf } from "../coverLetter/coverLetter.js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
 
 function progress(stage: string) {
   console.log(`PROGRESS: ${stage}`);
@@ -94,8 +93,6 @@ async function main() {
   if (modes.length !== 1) {
     throw new Error("Choose exactly one mode: --batch, --review or --submit");
   }
-
-  if (modes[0] === "--submit" && isDemoAccount()) throw new Error(DEMO_REFUSED);
 
   const batch = modes[0] === "--batch";
   const review = modes[0] === "--review";
@@ -434,8 +431,6 @@ async function main() {
     // Clicks submit, confirms and records the result. Used by
     // submit mode and by "Save & submit" in the review window.
     async function submitApplication(): Promise<void> {
-      // Demo account: a made-up person is never submitted
-      if (isDemoAccount()) throw new Error(DEMO_REFUSED);
       progress("Submitting application");
 
       const clickedAt = new Date().toISOString();

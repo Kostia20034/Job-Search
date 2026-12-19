@@ -1,7 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { randomBytes } from "node:crypto";
 import { writeEnv } from "../api/keysApi.js";
-import { isDemoAccount } from "../config/account.js";
 import { gmailClient, gmailConnected, accessToken, get } from "./gmailCodes.js";
 
 // Settings → "Connect Gmail": Google's own sign-in page, read-only
@@ -18,7 +17,7 @@ let waiting: Server | null = null;
 let connectedEmail: string | null = null;
 
 export async function gmailStatus() {
-  const available = Boolean(gmailClient()) && !isDemoAccount();
+  const available = Boolean(gmailClient());
   const connected = gmailConnected();
   if (connected && !connectedEmail) {
     connectedEmail = await accessToken()
@@ -32,7 +31,6 @@ export async function gmailStatus() {
 // address on this computer (127.0.0.1 only), which saves the key
 export async function startGmailConnect(): Promise<{ ok: boolean; url?: string; message?: string }> {
   const client = gmailClient();
-  if (isDemoAccount()) return { ok: false, message: "Not in the Demo account." };
   if (!client) return { ok: false, message: "Gmail sign-in isn't set up in this copy of the app." };
 
   waiting?.close();

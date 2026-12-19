@@ -5,7 +5,6 @@ import { loadProfile } from "../auto_apply/profile.js";
 import { answerForApplication, type ExtensionQuestion } from "./extensionAnswers.js";
 import { encrypt, decrypt, generatePassword } from "../services/credentials.js";
 import { gmailConnected, waitForEmailCode, workdayVerificationLink } from "../services/gmailCodes.js";
-import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
 
 // Workday is filled by the Chrome extension in the user's own
 // browser (Workday sites check for automated browsers). The
@@ -133,8 +132,6 @@ export type WorkdayAccount = {
 
 export async function workdayAccount(host: string): Promise<WorkdayAccount> {
   if (!host.endsWith(".myworkdayjobs.com")) throw new Error("Not a Workday host");
-  // No accounts on real company sites for a made-up person
-  if (isDemoAccount()) throw new Error(DEMO_REFUSED);
 
   const profile = await loadProfile();
   const existing = await pool.query(

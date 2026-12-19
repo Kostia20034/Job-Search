@@ -10,7 +10,6 @@ dist/
 # Personal data: profile, documents, learned answers, backups
 backend/profile.json
 backend/*.pdf
-backend/demo/*.pdf
 backend/resume.txt
 backend/answers.json
 backend/backups/
@@ -33,5 +32,3 @@ TASKS.md
 # Written by the Update button: the installed version
 backend/.installed-version
 
-# The demo website build (published to the GitHub Pages site)
-ui/dist-demo/

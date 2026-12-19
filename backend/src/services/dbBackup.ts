@@ -3,7 +3,6 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
 
 // Daily copy of the whole database (jobs, applications, submissions,
 // replies) in backups/db/, newest 14 kept. backups/ is outside git.
@@ -57,8 +56,6 @@ export async function backupDatabase(): Promise<string | null> {
 
 // At start and every 6 hours: today's backup if it is missing
 export function scheduleBackups(onError: (message: string) => void) {
-  // Demo account: sample activity only, nothing worth a backup
-  if (isDemoAccount()) return;
   const check = () => backupDatabase()
     .then(file => { if (file) console.log(`Database backup: ${file}`); })
     .catch(error => {

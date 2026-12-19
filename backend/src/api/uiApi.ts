@@ -18,8 +18,6 @@ import { cancelSend, sendsWaiting } from "../database/sendQueue.js";
 import { isPaused, setPaused } from "../services/pause.js";
 import { sentDetails } from "./sentDetails.js";
 import { skillTrends } from "./skillTrends.js";
-import { currentAccount, switchAccount } from "../services/demoAccountRunner.js";
-import { isDemoAccount } from "../config/account.js";
 import { gmailStatus, startGmailConnect, disconnectGmail } from "../services/gmailConnect.js";
 import { pendingCodes, giveCode } from "../services/codeRequests.js";
 import { setManualReply, MANUAL_OUTCOMES, type ManualOutcome } from "../database/manualReplies.js";
@@ -47,6 +45,9 @@ const actions: {
 } = {};
 
 let dailyRunning = false;
+
+// Changes with every start: the page knows when a restart is over
+const STARTED_AT = Date.now();
 
 export function registerUiActions(next: typeof actions) {
   Object.assign(actions, next);
@@ -104,7 +105,7 @@ async function today() {
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
   const back = later.filter(j => new Date(j.savedAt) < startOfDay);
   return { summary, counts, replies, jobs: [...back, ...jobs], later, applied, mode: settings.mode, sending: await sendsWaiting(), paused: await isPaused(),
-    testMode: settings.autoSubmit.testMode === true, demo: isDemoAccount(), issues: await openIssues() };
+    testMode: settings.autoSubmit.testMode === true, issues: await openIssues() };
 }
 
 // A job the user does not want: never queued or shown again (and
@@ -273,8 +274,7 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
     const waiting = (await pool.query(`SELECT count(*)::int AS n FROM applications WHERE status = 'queued'`)).rows[0].n;
     json(res, 200, progress(waiting, maxParallel(), await isPaused()));
   }
-  else if (route === "GET /account") json(res, 200, { account: currentAccount() });
-  else if (route === "POST /account") json(res, 200, await switchAccount((await body(req)).to === "demo" ? "demo" : "me"));
+  else if (route === "GET /status") json(res, 200, { startedAt: STARTED_AT });
   else if (route === "GET /gmail") json(res, 200, await gmailStatus());
   else if (route === "POST /gmail/connect") json(res, 200, await startGmailConnect());
   else if (route === "POST /gmail/disconnect") json(res, 200, await disconnectGmail());
@@ -394,7 +394,7 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
 }
 
 // The built web UI (ui/dist); any other path gets index.html
-// From this file, not the working folder (the demo runs in backend/demo)
+// From this file, not the working folder
 const UI_DIR = fileURLToPath(new URL("../../../ui/dist", import.meta.url)).replace(/[\\/]$/, "");
 const TYPES: Record<string, string> = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json"

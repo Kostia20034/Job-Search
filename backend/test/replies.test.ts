@@ -3,7 +3,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classify } from "../src/services/gmailResponses.js";
 import { waitForCode, giveCode, pendingCodes } from "../src/services/codeRequests.js";
-import { gmailConnected } from "../src/services/gmailCodes.js";
 
 // Company reply labels (wordings seen in real emails)
 test("reply labels", () => {
@@ -47,21 +46,6 @@ test("Verification codes: the app's code box answers each wait", async () => {
   assert.equal(giveCode(8, "ZZ99YY88"), "ok");
   assert.equal(await second, "ZZ99YY88");
   assert.equal(pendingCodes().length, 0);
-});
-
-test("Gmail is never on in the Demo account", () => {
-  const saved = { ...process.env };
-  Object.assign(process.env, { GMAIL_CLIENT_ID: "id", GMAIL_CLIENT_SECRET: "secret", GMAIL_REFRESH_TOKEN: "token" });
-  try {
-    process.env.JH_ACCOUNT = "me";
-    assert.equal(gmailConnected(), true);
-    process.env.JH_ACCOUNT = "demo";
-    assert.equal(gmailConnected(), false);
-  } finally {
-    for (const key of ["GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "JH_ACCOUNT"]) {
-      if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key];
-    }
-  }
 });
 
 // A test's deadline from its email, by fixed phrases (only the date is kept)

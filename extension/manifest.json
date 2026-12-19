@@ -12,8 +12,6 @@
   "host_permissions": [
     "http://127.0.0.1:4317/*",
     "http://localhost:4317/*",
-    "http://127.0.0.1:4318/*",
-    "http://localhost:4318/*",
     "https://jobs.lever.co/*",
     "https://jobs.eu.lever.co/*",
     "https://*.myworkdayjobs.com/*",
@@ -37,31 +35,6 @@
     "default_popup": "popup.html"
   },
   "content_scripts": [
-    {
-      "matches": [
-        "https://jobs.lever.co/*",
-        "https://jobs.eu.lever.co/*",
-        "https://*.myworkdayjobs.com/*",
-        "https://jobs.ashbyhq.com/*"
-      ],
-      "js": [
-        "demo-guard.js"
-      ],
-      "run_at": "document_start"
-    },
-    {
-      "matches": [
-        "https://job-boards.greenhouse.io/*",
-        "https://boards.greenhouse.io/*",
-        "https://job-boards.eu.greenhouse.io/*",
-        "https://boards.eu.greenhouse.io/*"
-      ],
-      "js": [
-        "demo-guard.js"
-      ],
-      "run_at": "document_start",
-      "all_frames": true
-    },
     {
       "matches": [
         "https://job-boards.greenhouse.io/*",
@@ -99,9 +72,7 @@
     {
       "matches": [
         "http://127.0.0.1:4317/*",
-        "http://localhost:4317/*",
-        "http://127.0.0.1:4318/*",
-        "http://localhost:4318/*"
+        "http://localhost:4317/*"
       ],
       "js": [
         "ui-bridge.js"

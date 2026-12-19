@@ -1,5 +1,4 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
 
 // Keys entered in the website's Set up and Settings screens. Each key
 // is tested against its service before it is saved to backend/.env;
@@ -62,8 +61,6 @@ export async function writeEnv(values: Record<string, string>): Promise<void> {
 
 // Tests and saves the keys given; tells which were wrong
 export async function saveKeys(input: Partial<Record<KeyName, string>>) {
-  // The Demo account uses the real account's keys; they are changed there
-  if (isDemoAccount()) throw new Error("Change keys in your own account (the Demo account uses the same ones).");
   const wrong: KeyName[] = [];
   const good: Record<string, string> = {};
 

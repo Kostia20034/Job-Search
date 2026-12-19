@@ -2,13 +2,7 @@
 // opens applications in background tabs and fills them. The user
 // reviews each tab and clicks Submit; nothing is submitted here.
 
-// Your account's app, or the Demo account's (the app window last
-// opened says which: ui-bridge.js); only these two addresses
-const APPS = ["http://127.0.0.1:4317", "http://127.0.0.1:4318"];
-async function appBase() {
-  const { base } = await chrome.storage.local.get("base");
-  return APPS.includes(base) ? base : APPS[0];
-}
+const APP = "http://127.0.0.1:4317";
 
 async function token() {
   const { token } = await chrome.storage.local.get("token");
@@ -17,7 +11,7 @@ async function token() {
 }
 
 async function api(path, options = {}) {
-  const response = await fetch(`${await appBase()}${path}`, {
+  const response = await fetch(`${APP}${path}`, {
     ...options,
     headers: { "x-job-hunter-token": await token(), "content-type": "application/json", ...(options.headers || {}) }
   });
@@ -116,7 +110,7 @@ async function fillApplication(id, resume) {
     chrome.tabs.onUpdated.addListener(listener);
   });
 
-  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["demo-guard.js", "common.js", "lever-fill.js"] });
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["common.js", "lever-fill.js"] });
 
   const [result] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
@@ -413,7 +407,7 @@ function fillWhenLoaded(tabId) {
     clearTimeout(timer);
     chrome.tabs.onUpdated.removeListener(listener);
     // Ashby draws the form after load
-    setTimeout(() => chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["demo-guard.js", "common.js", "page-fill.js"] })
+    setTimeout(() => chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["common.js", "page-fill.js"] })
       .catch(error => console.warn("Fill this page failed:", error.message)), 2500);
   }
   chrome.tabs.onUpdated.addListener(listener);

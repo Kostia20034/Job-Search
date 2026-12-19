@@ -1,5 +1,4 @@
 import { pool } from "./database/connection.js";
-import { isDemoAccount } from "./config/account.js";
 
 // Settings the user changes in the web UI. Stored in the settings
 // table (row "app") and laid over profile.json applicationInfo by
@@ -102,8 +101,7 @@ export function validSettings(input: any, base: AppSettings): AppSettings {
       greenhouse: typeof a.greenhouse === "boolean" ? a.greenhouse : base.autoSubmit.greenhouse,
       workday: typeof a.workday === "boolean" ? a.workday : base.autoSubmit.workday,
       dailyCap: Math.round(clamp(a.dailyCap, 0, 30, base.autoSubmit.dailyCap)),
-      // Always on in the Demo account
-      testMode: isDemoAccount() || (typeof a.testMode === "boolean" ? a.testMode : base.autoSubmit.testMode)
+      testMode: typeof a.testMode === "boolean" ? a.testMode : base.autoSubmit.testMode
     }
   };
 }

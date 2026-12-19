@@ -1,5 +1,4 @@
 import { pool } from "../database/connection.js";
-import { isDemoAccount } from "../config/account.js";
 import { notify } from "./notify.js";
 
 // The owner's install only: new problem reports (GitHub issues) on the
@@ -17,7 +16,7 @@ const repo = () => {
   return /^[\w.-]+\/[\w.-]+$/.test(value) ? value : null;
 };
 
-export const issuesEnabled = () => repo() !== null && !isDemoAccount();
+export const issuesEnabled = () => repo() !== null;
 
 async function saved(): Promise<{ seen: number[]; open: Issue[] }> {
   const row = (await pool.query(`SELECT value FROM settings WHERE name = 'github_issues'`)).rows[0]?.value;
@@ -34,7 +33,7 @@ export async function openIssues(): Promise<Issue[]> {
 // summary when there are many). Never throws.
 export async function checkIssues(): Promise<void> {
   const name = repo();
-  if (!name || isDemoAccount()) return;
+  if (!name) return;
   try {
     const headers: Record<string, string> = { Accept: "application/vnd.github+json", "User-Agent": "cs-basher" };
     if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;

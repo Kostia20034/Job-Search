@@ -253,33 +253,6 @@ button { position: absolute !important; top: 0 !important; }</style>${FORM}`;
   }
 });
 
-const demoGuard = await readFile(new URL("../../extension/demo-guard.js", import.meta.url), "utf8");
-const GUARD_PAGE = `<form id="f" onsubmit="event.preventDefault(); window.sent = (window.sent || 0) + 1">
-<input name="a"><button type="button" id="next" onclick="window.next = true">Next</button>
-<button type="submit" id="send">Submit application</button><button type="button" id="acct" onclick="window.account = true">Create Account</button></form>`;
-
-for (const account of ["demo", "me"]) {
-  test(`Demo account guard (${account})`, async () => {
-    const browser = await chromium.launch();
-    try {
-      const page = await browser.newPage();
-      await page.route("https://jobs.lever.co/**", r => r.fulfill({ contentType: "text/html", body: GUARD_PAGE }));
-      await page.goto("https://jobs.lever.co/acme/1/apply");
-      await page.addScriptTag({ content: `window.chrome = { storage: { local: { get: async () => ({ account: ${JSON.stringify(account)} }) } } };` });
-      await page.addScriptTag({ content: demoGuard });
-      await page.waitForTimeout(100);
-      await page.click("#next");
-      await page.click("#send");
-      await page.click("#acct");
-      const state = await page.evaluate(() => ({ next: !!window.next, sent: window.sent || 0, account: !!window.account, banner: /Submit is blocked|never submitted/.test(document.body.innerText) }));
-      if (account === "demo") assert.deepEqual(state, { next: true, sent: 0, account: false, banner: true });
-      else assert.deepEqual(state, { next: true, sent: 1, account: true, banner: false });
-    } finally {
-      await browser.close();
-    }
-  });
-}
-
 // Greenhouse in the user's browser (greenhouse-fill.js): a company page
 // showing Greenhouse's form in a frame (GitHub issue #1, Relay). The
 // form imitates Greenhouse's: react-select dropdowns, checkbox groups,

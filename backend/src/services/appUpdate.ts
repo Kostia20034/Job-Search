@@ -7,7 +7,6 @@ import { promisify } from "node:util";
 import { installedVersion, INSTALLED_VERSION_FILE } from "./appVersion.js";
 import { workerRunning } from "../auto_apply/applicationWorker.js";
 import { browserWindowsOpen } from "./applicationActions.js";
-import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
 
 // Settings → Update: gets the newest version from GitHub and installs it
 // over this copy. Only the code changes: the download holds only files
@@ -62,7 +61,6 @@ export async function updateStatus() {
 }
 
 function busyReason(): string | null {
-  if (isDemoAccount()) return DEMO_REFUSED;
   if (state.running) return "An update is already running.";
   if (workerRunning()) return "Applications are being prepared right now. Try again when they finish.";
   if (browserWindowsOpen()) return "A review or sending window is open. Try again when it's done.";

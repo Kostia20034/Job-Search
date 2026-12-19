@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import webpush from "web-push";
 import { pool } from "../database/connection.js";
 import { writeEnv } from "../api/keysApi.js";
-import { isDemoAccount } from "../config/account.js";
 
 // Phone notifications: each one is saved (the phone view lists them) and
 // pushed to every phone that turned notifications on. Texts are short
@@ -58,7 +57,6 @@ export async function listNotifications(limit = 50) {
 // Saves it and pushes it to the phones; never throws (a failed
 // notification never stops the work that caused it)
 export async function notify(kind: NotificationKind, title: string, body = ""): Promise<void> {
-  if (isDemoAccount()) return;
   try {
     await pool.query(`INSERT INTO notifications (kind, title, body) VALUES ($1, $2, $3)`, [kind, title.slice(0, 120), body.slice(0, 400)]);
     await pool.query(`DELETE FROM notifications WHERE created_at < NOW() - INTERVAL '60 days'`);

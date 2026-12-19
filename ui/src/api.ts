@@ -4,11 +4,6 @@
 let token = localStorage.getItem("token") ?? "";
 let extensionReady = false;
 
-// The demo website (npm run build:demo): every call is answered in the
-// browser from sample data (src/demo/), and Apply shows the extension's
-// filling on a sample form. The real app never has this flag.
-export const IS_DEMO = import.meta.env.VITE_DEMO === "1";
-
 const fromExtension = (type: string, extra: Record<string, unknown> = {}) => new Promise<any>(resolve => {
   const id = Math.random().toString(36).slice(2);
   const listener = (event: MessageEvent) => {
@@ -25,7 +20,6 @@ const fromExtension = (type: string, extra: Record<string, unknown> = {}) => new
 // Token from the extension when it is installed, else the saved one
 // (or, on the phone, from the link made in Settings: #key=..., read once and removed)
 export async function connect(): Promise<boolean> {
-  if (IS_DEMO) { extensionReady = true; return true; }
   const fromLink = new URLSearchParams(location.hash.slice(1)).get("key");
   if (fromLink) {
     setToken(fromLink);
@@ -49,7 +43,6 @@ export function setToken(value: string) {
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  if (IS_DEMO) return (await import("./demo/mockApi")).mockApi<T>(path, options);
   const response = await fetch(`/api/ui${path}`, {
     ...options,
     headers: { "x-job-hunter-token": token, "content-type": "application/json" }
@@ -65,10 +58,6 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 // when the extension doesn't confirm within 2.5 s, in a plain tab.
 // "extension" or "tab" says which.
 export async function openJob(job: { url: string; platform: string }): Promise<"extension" | "tab"> {
-  if (IS_DEMO) {
-    window.dispatchEvent(new CustomEvent("demo-open-job", { detail: job }));
-    return "extension";
-  }
   if (extensionReady) {
     const answer = await askExtension(job.platform === "workday" ? "open-workday" : "open-site", { url: job.url }, 2500);
     if (answer?.ok) return "extension";

@@ -29,7 +29,6 @@ import { todayJobs } from "./todayJobs.js";
 import { greenhouseFillData, greenhouseApplicationId } from "./greenhouseExtension.js";
 import { handleUiApi, serveUi } from "./uiApi.js";
 import { recordFieldIssues, hostOf, type FieldIssue } from "../database/fieldIssues.js";
-import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
 
 // Local API for the Chrome extension. Listens on 127.0.0.1 only and
 // requires the EXTENSION_TOKEN from .env on every request.
@@ -418,10 +417,7 @@ export function startExtensionApi(): void {
 
     } catch (error) {
       console.error("Extension API error:", error instanceof Error ? error.message : error);
-      // Demo account refusals and key changes there say why
-      const message = error instanceof Error ? error.message : "";
-      if (isDemoAccount() && (message === DEMO_REFUSED || message.startsWith("Change keys"))) json(res, 403, { error: message });
-      else json(res, 500, { error: "Server error" });
+      json(res, 500, { error: "Server error" });
     }
   });
 

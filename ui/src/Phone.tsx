@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import { api, IS_DEMO } from "./api";
+import { api } from "./api";
 import Stats from "./Stats";
 
 // The phone view: notifications and stats only (applying needs the PC
 // and its Chrome extension). Opened through phone access, not on the PC.
 // (On the PC, ?phone shows this view for a check.)
-// (The demo website runs on any web address and shows the full app)
-export const isPhoneView = () => !IS_DEMO &&
-  (!["127.0.0.1", "localhost"].includes(location.hostname) || new URLSearchParams(location.search).has("phone"));
+export const isPhoneView = () =>
+  !["127.0.0.1", "localhost"].includes(location.hostname) || new URLSearchParams(location.search).has("phone");
 
 type Note = { id: number; kind: string; title: string; body: string; createdAt: string };
 const ICON: Record<string, string> = { morning: "☀️", ready: "✅", issue: "🐞", reply: "📬", sent: "📤", code: "🔑" };

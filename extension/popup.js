@@ -56,7 +56,7 @@ $("fillPage").addEventListener("click", async () => {
       await chrome.permissions.request({ origins: frameSites }).catch(() => false);
     }
     // Every frame: a frame shows the panel only when it holds the form
-    await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["demo-guard.js", "common.js", "page-fill.js"] });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["common.js", "page-fill.js"] });
     window.close();
   } catch (error) {
     say(`Can't fill this page: ${error.message}`);
@@ -73,8 +73,7 @@ $("submitted").addEventListener("click", () => {
 });
 
 $("openApp").addEventListener("click", async () => {
-  const { base } = await chrome.storage.local.get("base");
-  chrome.tabs.create({ url: `${base === "http://127.0.0.1:4318" ? base : "http://127.0.0.1:4317"}/` });
+  chrome.tabs.create({ url: "http://127.0.0.1:4317/" });
 });
 
 $("openNewWorkday").addEventListener("click", () => {
@@ -125,9 +124,8 @@ const showNothing = () => { $("nothing").hidden = !$("openNewWorkday").hidden ||
 
 (async () => {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const { token, account } = await chrome.storage.local.get(["token", "account"]);
+  const { token } = await chrome.storage.local.get("token");
   $("settings").hidden = Boolean(token);
-  $("demo").hidden = account !== "demo";
   const { status } = await chrome.storage.session.get("status");
   if (status) say(status);
   describePage();

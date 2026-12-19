@@ -1,7 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { pool } from "../database/connection.js";
-import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
 
 // The web UI on the user's phone through Tailscale: a private network
 // of the user's own devices. "tailscale serve" passes
@@ -64,7 +63,6 @@ export async function phoneStatus(): Promise<PhoneStatus> {
 // Turns phone access on: serve the UI in the private network, remember the name
 export async function enablePhone(): Promise<PhoneStatus> {
   const status = await phoneStatus();
-  if (isDemoAccount()) return { ...status, message: DEMO_REFUSED };
   if (!status.installed) return { ...status, message: "Install Tailscale first." };
   if (!status.signedIn || !status.host) return { ...status, message: "Open Tailscale on this PC and sign in first." };
 

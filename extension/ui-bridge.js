@@ -1,19 +1,6 @@
-// Runs only on the app's own web UI (http://127.0.0.1:4317, or 4318 for
-// the Demo account). Lets the
+// Runs only on the app's own web UI (http://127.0.0.1:4317). Lets the
 // page ask the extension to open jobs (so Workday tabs are filled)
 // and shares the app token both ways, so the user never pastes it.
-
-// The extension works for the account whose window was opened last
-// (your own on port 4317, the Demo account on 4318), if it accepts the key
-async function follow(token) {
-  const info = await fetch("/api/ui/account", { headers: { "x-job-hunter-token": token } })
-    .then(r => r.ok ? r.json() : null, () => null);
-  if (!info) return;
-  await chrome.storage.local.set({
-    base: `http://127.0.0.1:${location.port}`,
-    account: info.account === "demo" ? "demo" : "me"
-  });
-}
 
 window.addEventListener("message", async event => {
   if (event.source !== window || event.data?.source !== "job-hunter-ui") return;
@@ -22,7 +9,6 @@ window.addEventListener("message", async event => {
 
   if (type === "hello") {
     const { token } = await chrome.storage.local.get("token");
-    if (token) await follow(token);
     reply({ type: "hello", token: token || null });
     return;
   }
@@ -32,10 +18,7 @@ window.addEventListener("message", async event => {
   if (type === "set-token" && typeof event.data.token === "string" && event.data.token.length >= 24) {
     const ok = await fetch("/api/ui/keys", { headers: { "x-job-hunter-token": event.data.token } })
       .then(r => r.ok, () => false);
-    if (ok) {
-      await chrome.storage.local.set({ token: event.data.token });
-      await follow(event.data.token);
-    }
+    if (ok) await chrome.storage.local.set({ token: event.data.token });
     reply({ type: "token-saved", ok });
     return;
   }

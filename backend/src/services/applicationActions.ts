@@ -6,7 +6,6 @@ import { isPaused } from "./pause.js";
 import { claimSend, dueSends, SEND_DELAY_MINUTES, waitingToSend } from "../database/sendQueue.js";
 import { gmailConnected, waitForEmailCode, GREENHOUSE_CODE } from "./gmailCodes.js";
 import { waitForCode } from "./codeRequests.js";
-import { isDemoAccount, DEMO_REFUSED } from "../config/account.js";
 import { notify } from "./notify.js";
 
 // What the app does with a prepared application when the user presses a
@@ -113,7 +112,6 @@ async function review(id: number) {
 // via: "button" (the user's Send button in the app), "auto" (standing
 // approval) or "choice" (Manual's Apply)
 async function submitOne(id: number, via: "button" | "auto" | "choice" = "button"): Promise<string> {
-  if (isDemoAccount()) return `🛑 #${id}: ${DEMO_REFUSED}`;
   let standingAllowed = false;
   if (via !== "button") {
     if (await isPaused()) return `Paused: #${id}`;

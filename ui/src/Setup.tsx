@@ -9,7 +9,7 @@ import { AboutApp } from "./About";
 
 type Value = string | number | boolean | null;
 type Sections = Record<string, Record<string, Value>>;
-export type ProfileData = { sections: Sections; resume: string | null; setupNeeded: boolean; keys?: KeyStatus; account?: "me" | "demo" };
+export type ProfileData = { sections: Sections; resume: string | null; setupNeeded: boolean; keys?: KeyStatus };
 
 const TEXT: [string, string, string, string?][] = [
   ["personal", "firstName", "First name"],

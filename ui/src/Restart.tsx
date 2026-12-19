@@ -17,7 +17,7 @@ export function RestartButton() {
     await new Promise(resolve => setTimeout(resolve, 5000));
     const until = Date.now() + 120_000;
     while (Date.now() < until) {
-      if (await api("/account").then(() => true, () => false)) { location.reload(); return; }
+      if (await api("/status").then(() => true, () => false)) { location.reload(); return; }
       await new Promise(resolve => setTimeout(resolve, 2000));
     }
     setState("problem");
