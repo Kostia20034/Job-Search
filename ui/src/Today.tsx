@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, openJob, hasExtension, fillLever, type Job, type JobDetails } from "./api";
 
 type TodayData = {
-  summary: null | { at: string; jobsFound: number | null; applying: number; newApplying: number; greenhouse: number; lever: number; extensionJobs: number };
+  summary: null | { at: string; jobsFound: number | null; applying: number; newApplying: number; greenhouse: number; lever: number; extensionJobs: number; emailProblem?: string | null };
   counts: { preparing: number; ready: number; need_you: number; submitted_today: number; submitted: number };
   replies: { company: string; title: string | null; outcome: string; received_at: string; deadline?: string | null }[];
   jobs: Job[];
@@ -345,10 +345,17 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
   }, [apply, skip, later, reading]);
 
   const run = async (what: "daily" | "replies") => {
-    setBusy(what === "daily" ? "Running the morning routine…" : "Checking your email…");
-    await api(`/run/${what}`, { method: "POST" }).catch(() => {});
-    if (what === "daily") setKick(k => k + 1);
-    setTimeout(() => { setBusy(""); load(); }, what === "daily" ? 4000 : 500);
+    if (what === "replies") {
+      setBusy("Checking your email… (with many new emails this takes a few minutes)");
+      const r = await api<{ ok: boolean; message: string }>("/run/replies", { method: "POST" })
+        .catch(() => ({ ok: false, message: "The app didn't answer. Try again." }));
+      setBusy(`${r.ok ? "✅" : "⚠️"} ${r.message}`);
+      return load();
+    }
+    setBusy("Running the morning routine…");
+    await api("/run/daily", { method: "POST" }).catch(() => {});
+    setKick(k => k + 1);
+    setTimeout(() => { setBusy(""); load(); }, 4000);
   };
 
   if (error) return <div className="card error">{error} <button onClick={load}>Try again</button></div>;
@@ -536,6 +543,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
               {summary.greenhouse > 0 && <li><b>{summary.greenhouse}</b> on Greenhouse</li>}
               {summary.lever > 0 && <li><b>{summary.lever}</b> on Lever, filled for you to submit</li>}
               <li><b>{summary.extensionJobs}</b> on Workday and company sites, above</li>
+              {summary.emailProblem && <li>⚠️ I couldn't check your email: {summary.emailProblem}. Press Check email.</li>}
             </ul>
           ) : <p className="muted">The morning routine hasn't run yet.</p>}
           <div className="row">

@@ -1,5 +1,5 @@
 import { pool } from "../database/connection.js";
-import { accessToken, get, emailContent, type Part } from "./gmailCodes.js";
+import { accessToken, get, emailContent, GmailQuotaError, type Part } from "./gmailCodes.js";
 import { notify } from "./notify.js";
 
 // Admin-only, read-only: finds company replies to submitted
@@ -225,10 +225,17 @@ export async function findReplies(since?: Date, limit = 400, skip = new Set<stri
 
   const replies: Reply[] = [];
 
-  for (const id of ids.filter(id => !skip.has(id)).slice(0, limit)) {
-    // Stays under Gmail's per-minute quota
-    await new Promise(resolve => setTimeout(resolve, 250));
-    const message = await get<{ internalDate: string; payload: Part }>(token, `/messages/${id}?format=full`);
+  // Oldest first: when Google's limit stops the reading, what was read is
+  // kept and the next check goes on from there
+  for (const id of ids.filter(id => !skip.has(id)).slice(0, limit).reverse()) {
+    let message: { internalDate: string; payload: Part };
+    try {
+      message = await get(token, `/messages/${id}?format=full`);
+    } catch (error) {
+      // After a rules change every email must be read (no skip list)
+      if (error instanceof GmailQuotaError && replies.length && skip.size) break;
+      throw error;
+    }
     const from = header(message.payload, "from");
     const domain = (/@([^>\s]+)/.exec(from)?.[1] ?? "").toLowerCase();
     // Display name, else the part before @ ("Rakuten@myworkday.com")
@@ -262,7 +269,7 @@ export async function findReplies(since?: Date, limit = 400, skip = new Set<stri
     });
   }
 
-  return replies;
+  return replies.reverse();
 }
 
 // Strength of a submission's outcome: a label only replaces a weaker
@@ -300,8 +307,15 @@ async function markSentFromEmail(applicationId: number, receivedAt: Date): Promi
 }
 
 // Reads emails not checked before, saves one row per email in
-// email_replies and updates submissions.outcome
-export async function checkReplies(): Promise<CheckResult> {
+// email_replies and updates submissions.outcome. One check at a time: the
+// button during the morning routine's check waits for that one.
+let checking: Promise<CheckResult> | null = null;
+export function checkReplies(): Promise<CheckResult> {
+  checking ??= readReplies().finally(() => { checking = null; });
+  return checking;
+}
+
+async function readReplies(): Promise<CheckResult> {
   // Added after the table: an install updated without setup gets it here
   await pool.query(`ALTER TABLE email_replies ADD COLUMN IF NOT EXISTS deadline TIMESTAMPTZ`);
   const last = (await pool.query(

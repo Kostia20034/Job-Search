@@ -15,6 +15,7 @@ import { queueChosenJob } from "../database/applicationRepository.js";
 import { todayJobs, savedJobs, restoreJob, jobDetails } from "./todayJobs.js";
 import { cancelSend, sendsWaiting } from "../database/sendQueue.js";
 import { sentDetails } from "./sentDetails.js";
+import { gmailConnected } from "../services/gmailCodes.js";
 import { gmailStatus, startGmailConnect, disconnectGmail } from "../services/gmailConnect.js";
 import { pendingCodes, giveCode } from "../services/codeRequests.js";
 import { setManualReply, MANUAL_OUTCOMES, type ManualOutcome } from "../database/manualReplies.js";
@@ -36,7 +37,7 @@ const actions: {
   daily?: () => Promise<void>;
   prepare?: () => void;
   countdown?: (go: boolean) => boolean;
-  replies?: () => Promise<unknown>;
+  replies?: () => Promise<{ checked: number; changed: unknown[] }>;
   restart?: () => Promise<{ ok: boolean; message: string }>;
   application?: (action: "review" | "submit" | "retry" | "not-sent" | "sent", id: number) => Promise<{ ok: boolean; message: string }>;
 } = {};
@@ -60,6 +61,8 @@ export type DailySummary = {
   lever: number;
   extensionJobs: number;
   replies: { company: string; outcome: string }[] | null;
+  // Why the email check failed, in plain words
+  emailProblem?: string | null;
 };
 
 export async function saveDailySummary(summary: DailySummary) {
@@ -337,7 +340,10 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   } else if (route === "POST /phone") {
     json(res, 200, await enablePhone());
   } else if (route === "POST /run/replies" && actions.replies) {
-    json(res, 200, await actions.replies());
+    if (!gmailConnected()) return json(res, 200, { ok: false, message: "Gmail isn't connected: Settings → Email." }), true;
+    json(res, 200, await actions.replies().then(
+      r => ({ ok: true, message: `Checked: ${r.checked} new email${r.checked === 1 ? "" : "s"} read, ${r.changed.length} update${r.changed.length === 1 ? "" : "s"}.` }),
+      error => ({ ok: false, message: `I couldn't check your email: ${error instanceof Error ? error.message : "unknown error"}.` })));
   } else json(res, 404, { error: "Not found" });
 
   return true;

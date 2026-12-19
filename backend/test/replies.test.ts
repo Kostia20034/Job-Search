@@ -4,6 +4,28 @@ import assert from "node:assert/strict";
 import { classify } from "../src/services/gmailResponses.js";
 import { waitForCode, giveCode, pendingCodes } from "../src/services/codeRequests.js";
 
+// Gmail's per-minute limit: wait and go on; other refusals stop at once
+test("Gmail reading limit", async () => {
+  const { get, GmailQuotaError } = await import("../src/services/gmailCodes.js");
+  const real = globalThis.fetch;
+  let answers: Response[] = [];
+  let asked = 0;
+  globalThis.fetch = (async () => { asked++; return answers.shift()!; }) as typeof fetch;
+  const refused = (status: number, reason: string) => new Response(JSON.stringify({ error: { errors: [{ reason }] } }), { status });
+  try {
+    answers = [refused(403, "rateLimitExceeded"), refused(429, ""), new Response('{"id":"1"}')];
+    assert.deepEqual(await get("t", "/x", [1, 1]), { id: "1" });
+    answers = [refused(403, "rateLimitExceeded"), refused(403, "userRateLimitExceeded")];
+    await assert.rejects(get("t", "/x", [1]), GmailQuotaError);
+    asked = 0;
+    answers = [refused(403, "insufficientPermissions")];
+    await assert.rejects(get("t", "/x", [1, 1]), /Gmail request failed \(403\)/);
+    assert.equal(asked, 1);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 // Company reply labels (wordings seen in real emails)
 test("reply labels", () => {
   const cases: [string, string][] = [

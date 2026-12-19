@@ -63,13 +63,15 @@ async function routineSteps() {
 
   // Company replies (Gmail, when connected)
   let replyList: { company: string; outcome: string }[] | null = null;
+  let emailProblem: string | null = null;
   if (gmailConnected()) {
     routineStep("replies");
     try {
       const { changed } = await checkReplies();
       replyList = changed.map(c => ({ company: c.company, outcome: c.outcome }));
     } catch (error) {
-      console.error("Reply check failed:", error instanceof Error ? error.message : error);
+      emailProblem = error instanceof Error ? error.message : String(error);
+      console.error("Reply check failed:", emailProblem);
     }
   }
 
@@ -91,7 +93,8 @@ async function routineSteps() {
     greenhouse,
     lever: rows.length - greenhouse,
     extensionJobs,
-    replies: replyList
+    replies: replyList,
+    emailProblem
   });
 
   // The phone: one short summary
@@ -101,6 +104,7 @@ async function routineSteps() {
       rows.length ? `Applying to ${rows.length} job(s) for you.` : "",
       extensionJobs ? `${extensionJobs} job(s) wait for you on the PC (Workday and company sites).` : "",
       replyList?.length ? `${replyList.length} new company repl${replyList.length === 1 ? "y" : "ies"}.` : "",
+      emailProblem ? "I couldn't check your email for replies." : "",
       testsDue.length ? `Test due soon: ${testsDue.join(", ")}.` : ""
     ].filter(Boolean).join(" "));
 }

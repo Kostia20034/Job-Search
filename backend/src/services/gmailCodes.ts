@@ -100,15 +100,28 @@ export async function accessToken(): Promise<string> {
   return body.access_token;
 }
 
-export async function get<T>(token: string, path: string): Promise<T> {
-  const response = await fetch(`${API}${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(15000)
-  });
+// Google allows a fixed amount of reading per minute and answers 403 or
+// 429 above it: wait (a little over a minute in all) and go on
+const QUOTA_WAITS_MS = [5000, 10000, 20000, 30000];
 
-  if (!response.ok) throw new Error(`Gmail request failed (${response.status})`);
+export class GmailQuotaError extends Error {}
 
-  return await response.json() as T;
+export async function get<T>(token: string, path: string, waits = QUOTA_WAITS_MS): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(`${API}${path}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (response.ok) return await response.json() as T;
+
+    // Only the kind of refusal is read, e.g. "rateLimitExceeded"
+    const reason = await response.json().then((b: any) => String(b?.error?.errors?.[0]?.reason ?? ""), () => "");
+    const quota = response.status === 429 || (response.status === 403 && /rateLimitExceeded/i.test(reason));
+    if (!quota) throw new Error(`Gmail request failed (${response.status})`);
+    const wait = waits[attempt];
+    if (wait === undefined) throw new GmailQuotaError("Google's limit for reading email was reached; the rest is read at the next check");
+    await new Promise(resolve => setTimeout(resolve, wait));
+  }
 }
 
 export type Part = {

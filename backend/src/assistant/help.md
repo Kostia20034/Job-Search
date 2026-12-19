@@ -239,6 +239,9 @@ as naming three. "Not on your resume" lists the skills to learn or mention.
   full-time after graduating?": answered from Profile → Preferences
   (hours a week while in school, "I can start full-time after
   graduating"). Empty or off: the question stays for the user.
+- No new replies showing: press Check email on Today; it says how many
+  emails were read or why it failed. Many emails take a few minutes
+  (Google limits reading per minute).
 - A company replied: replies are read from Gmail (only if Gmail was set
   up by the owner) and shown on Today. For a test (HackerRank, CodeSignal,
   take-home), the deadline is read from the email when it says one

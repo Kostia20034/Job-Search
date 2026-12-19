@@ -157,6 +157,15 @@ replies by hand.
 **Why:** it saves a lot of manual work for those who want it, without
 making anyone hand over their inbox.
 
+## The email check waits for Google's limit and reports problems
+
+Google allows a fixed amount of email reading per minute. At the limit the
+app waits and goes on; if it must stop, it keeps what it read. A failed check
+is shown on Today and in the morning note.
+
+**Why:** three morning checks failed on this limit, saved nothing and said
+nothing, so the list of replies just looked empty of news.
+
 ## No demo and no Stats screen
 
 The Demo account, the online demo and the Stats screen were removed. Today
