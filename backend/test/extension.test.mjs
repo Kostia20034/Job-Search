@@ -774,7 +774,7 @@ test("Fill this page chooses in searchable dropdowns and reads the field's own h
 <label for="n3">Postal Code Extension</label><input id="n3"><label for="n4">Other contact</label><input id="n4" name="emergency_phone">
 ${search("city", "City", "Deerfield|Deer Park|Chicago", 'data-after="state" data-slow="400"')}
 ${search("state", "State", "Idaho|Illinois|Indiana")}
-${search("school", "School", "University of Illinois|University of Illinois at Chicago|University of Chicago", 'data-typed="1" data-slow="400"')}
+${search("school", "School", "University of Illinois|University of Illinois Springfield|University of Illinois - Chicago|University of Chicago", 'data-typed="1" data-phrase="1" data-slow="400"')}
 ${search("smonth", "Start Date Month", "July|August|September")}${search("syear", "Start Date Year", "2022|2023|2024")}
 <label for="emp">Employer Name</label><input id="emp"><label for="jt">Job Title</label><input id="jt">
 ${search("wmonth", "Start Date Month", "May|June|July")}
@@ -789,7 +789,7 @@ ${search("shift", "Which shift suits you?", "Morning|Evening")}
    for (const t of items) { const o = document.createElement("div"); o.setAttribute("role", "gridcell"); o.textContent = t; o.addEventListener("mousedown", e => e.preventDefault()); o.addEventListener("click", () => { choose(t); close(); }); p.append(o); } document.body.append(p); };
  for (const i of document.querySelectorAll(".search")) { i.chosen = "";
    const list = () => { const after = i.dataset.after && document.getElementById(i.dataset.after); if (after && !after.chosen) return; if (i.dataset.typed && !i.value) return;
-     setTimeout(() => { if (document.activeElement === i) open(i.dataset.items.split("|").filter(t => !i.value || i.value.toLowerCase().split(" ").every(w => t.toLowerCase().includes(w))), t => { i.value = i.chosen = t; }); }, +(i.dataset.slow || 0)); };
+     setTimeout(() => { if (document.activeElement === i) open(i.dataset.items.split("|").filter(t => !i.value || (i.dataset.phrase ? [i.value.toLowerCase()] : i.value.toLowerCase().split(" ")).every(w => t.toLowerCase().includes(w))), t => { i.value = i.chosen = t; }); }, +(i.dataset.slow || 0)); };
    i.addEventListener("mousedown", list); i.addEventListener("input", () => { if (i.value !== i.chosen) i.chosen = ""; list(); });
    i.addEventListener("blur", e => { if (!e.isTrusted) return; if (!i.chosen) i.value = ""; close(); }); }
  const rs = document.getElementById("rs"); rs.addEventListener("mousedown", () => open(["Git", "Docker"], t => { rs.value = ""; document.querySelector(".rs__value").innerHTML = '<div class="rs__single-value">' + t + "</div>"; }));
@@ -815,7 +815,7 @@ ${search("shift", "Which shift suits you?", "Morning|Evening")}
       // Never guessed from the address or the user's own contact details
       n1: "", n2: "", n3: "", n4: "",
       emp: "Initech", jt: "Software Intern", emp2: "",
-      city: "Deerfield", state: "Illinois", school: "University of Illinois at Chicago",
+      city: "Deerfield", state: "Illinois", school: "University of Illinois - Chicago",
       smonth: "August", syear: "2023", wmonth: "June",
       vet: "", shift: "Evening", rs: "Docker", dd: "Chicago office", shiftOptions: ["Morning", "Evening"]
     });
@@ -963,6 +963,60 @@ ${pick("gender", "Gender", "Male|Female|Decline To Self Identify")}
 
     await page.click("#submit");
     await page.waitForFunction(() => messages.some(m => m.type === "gh-submitted"), null, { timeout: 8000 });
+  } finally {
+    await browser.close();
+  }
+});
+
+// A Lever job the app never prepared: heavy stars, the resume reader that
+// writes the name itself, the location list, and race shown only after
+// "Hispanic or Latino?" is answered
+test("Fill this page fills a Lever job the app did not prepare", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const q = (label, field) => `<li class="application-question"><label><div class="application-label">${label}</div><div class="application-field">${field}</div></label></li>`;
+    const body = `<title>Acme - Intern</title><form id="application-form"><ul>
+${q('Resume/CV<span class="required">✱</span>', '<a>ATTACH RESUME/CV</a><span id="state"></span><input type="file" name="resume" id="resume-upload-input" style="opacity:0">')}
+${q('Full name<span class="required">✱</span>', '<input type="text" name="name" required>')}
+${q('Email<span class="required">✱</span>', '<input type="email" name="email" required>')}
+${q("Current location", '<input type="text" id="location-input" name="location"><input type="hidden" id="selected-location" name="selectedLocation"><div id="places"></div>')}
+${q("Current company", '<input type="text" name="org">')}
+${q("LinkedIn URL", '<input type="text" name="urls[LinkedIn]">')}</ul>
+<li class="application-question custom-question"><div class="application-label"><div class="text">Are you authorized to work in the US?<span class="required">✱</span></div></div>
+<div class="application-field"><ul><li><label><input type="radio" name="cards[a][field0]" value="Yes" required><span>Yes</span></label></li><li><label><input type="radio" name="cards[a][field0]" value="No" required><span>No</span></label></li></ul></div></li>
+<label for="hisp">Are you Hispanic or Latino?</label><select id="hisp"><option value="">Select ...</option><option>Yes</option><option>No</option></select><div id="more"></div>
+</form><script>
+ document.getElementById("resume-upload-input").addEventListener("change", () => setTimeout(() => { document.querySelector("[name=name]").value = "Wrong Name"; document.getElementById("state").textContent = "Success!"; setTimeout(() => { document.querySelector("[name=name]").value = ""; }, 1500); }, 800));
+ const loc = document.getElementById("location-input"), places = document.getElementById("places");
+ loc.addEventListener("input", () => { places.innerHTML = loc.value.length > 2 ? '<div class="dropdown-location">Chicago, ON, Canada</div><div class="dropdown-location">Chicago, IL, USA</div>' : ""; });
+ places.addEventListener("mousedown", e => { loc.value = e.target.textContent; document.getElementById("selected-location").value = JSON.stringify({ name: e.target.textContent }); places.innerHTML = ""; });
+ document.getElementById("hisp").addEventListener("change", () => { document.getElementById("more").innerHTML = '<label for="race">Please identify your race</label><select id="race"><option value="">Select ...</option><option>Asian</option><option>White</option></select>'; });
+ window.messages = [];
+ window.chrome = { runtime: { sendMessage: (m, cb) => { messages.push(m); setTimeout(() => cb?.(
+  m.type === "pg-profile" ? ${JSON.stringify({ ...PROFILE, address: { city: "Chicago", state: "IL", country: "United States" }, eeo: { hispanicEthnicity: "No", race: "White" } })} :
+  m.type === "pg-resume" ? { base64: btoa("%PDF-1.4"), name: "resume.pdf" } :
+  m.type === "pg-answers" ? { id: 9, answers: m.questions.filter(q => /authorized/.test(q.label)).map(q => ({ id: q.id, value: "Yes" })), unanswered: [] } : { ok: true }), 5); } } };
+</script>`;
+    await page.route("https://jobs.lever.co/**", r => r.fulfill({ contentType: "text/html; charset=utf-8", body }));
+    await page.goto("https://jobs.lever.co/acme/1b2c/apply");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 40000 });
+    const state = await page.evaluate(() => {
+      const v = name => document.querySelector(`[name="${name}"]`).value;
+      return {
+        name: v("name"), email: v("email"), org: v("org"), linkedin: v("urls[LinkedIn]"), location: JSON.parse(v("selectedLocation") || "{}").name,
+        resume: document.getElementById("resume-upload-input").files[0]?.name, auth: document.querySelector("input[type=radio]:checked")?.value,
+        hispanic: document.getElementById("hisp").value, race: document.getElementById("race")?.value,
+        asked: messages.find(m => m.type === "pg-answers").questions.map(q => `${q.label}${q.required ? " *" : ""}`),
+        missing: document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').textContent
+      };
+    });
+    assert.deepEqual(state, {
+      name: "J D", email: "j@x.com", org: "Initech", linkedin: "https://www.linkedin.com/in/j", location: "Chicago, IL, USA",
+      resume: "resume.pdf", auth: "Yes", hispanic: "No", race: "White", asked: ["Are you authorized to work in the US? *"], missing: ""
+    });
   } finally {
     await browser.close();
   }

@@ -25,7 +25,7 @@ function describePage() {
   const host = tab?.url && k !== "none" ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
   const text = {
     workday: "Workday: I fill each step by myself (panel on the page).",
-    lever: leverApp ? `Lever: ${leverApp.company}, prepared by the app.` : "Lever: this job was not prepared by the app.",
+    lever: leverApp ? `Lever: ${leverApp.company}, prepared by the app.` : "Lever: I fill your details, resume and the questions I can. You press Submit.",
     greenhouse: "Greenhouse: I fill your details, resume and the questions I can. You press Submit.",
     site: /(^|\.)joinhandshake\.com$/.test(host)
       ? "Handshake: apply on Handshake yourself. Check the company and title below; they're recorded so the company's emails match."
@@ -33,7 +33,7 @@ function describePage() {
     none: "Open a job application page first."
   }[k];
   $("page").textContent = text;
-  $("fillPage").disabled = k === "workday" || k === "none" || (k === "lever" && !leverApp);
+  $("fillPage").disabled = k === "workday" || k === "none";
   $("submitted").disabled = !filledHere && k === "none";
   // Company and title boxes for a page the app doesn't know yet
   $("job").hidden = k !== "site" || Boolean(filledHere) || !pageJob;
@@ -48,6 +48,12 @@ $("fillPage").addEventListener("click", async () => {
   if (k === "lever" && leverApp) {
     chrome.runtime.sendMessage({ type: "fill", ids: [leverApp.id] });
     return say("Filling in a new tab…");
+  }
+  // Lever's job page has no form: its /apply page has
+  if (k === "lever" && !/\/apply\/?$/.test(new URL(tab.url).pathname)) {
+    const page = new URL(tab.url);
+    chrome.runtime.sendMessage({ type: "fill-lever-page", tabId: tab.id, url: `${page.origin}${page.pathname.replace(/\/$/, "")}/apply${page.search}` }, () => window.close());
+    return;
   }
   try {
     // The form is in a frame from another site: Chrome asks the user

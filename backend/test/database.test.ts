@@ -171,6 +171,13 @@ test("a Greenhouse job the user opened by themselves is filled, recorded, never 
     const add = async (job: number, status: string, data: object) => (await client.query(
       `INSERT INTO applications (job_id, company_name, title, application_url, status, form_data) VALUES ($1, 'Acme', 'Intern', $2, $3, $4) RETURNING id`,
       [`gh-${job}`, `https://boards.greenhouse.io/acme/jobs/${job}`, status, JSON.stringify(data)])).rows[0].id as number;
+    // Lever the same way, found again by its thanks page
+    const { openApplicationFor } = await import("../src/database/manualApplications.js");
+    const lever = "https://jobs.lever.co/leverco/1b2c3d4e-0000-4000-8000-000000000001";
+    const sent = await fill(`${lever}/apply?lever-source=Handshake`, "Lever Co - Data Intern");
+    assert.deepEqual([(await row(sent.id)).company_name, (await row(sent.id)).title], ["Lever Co", "Data Intern"]);
+    assert.equal(await openApplicationFor(`${lever}/thanks`), Number(sent.id));
+
     // Waiting for the app: the user took it over
     const queued = await add(900002, "queued", {});
     await fill("https://job-boards.greenhouse.io/acme/jobs/900002");

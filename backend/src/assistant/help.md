@@ -95,7 +95,8 @@ jobs there are fewer.
   it is recorded by itself when Greenhouse says thanks. If you already
   applied, the extension's box says so.
 - **Lever**: the app prepares the answers; the Chrome extension fills the
-  page in the user's own Chrome; the user presses Submit.
+  page in the user's own Chrome; the user presses Submit. A Lever job you
+  opened yourself: "Fill this page" fills it too.
 - **Workday**: press Apply on Today; the extension signs in (makes an
   account if needed), fills every step and clicks Next. The user clicks
   Sign In / Create Account and Submit (or it submits by itself when that

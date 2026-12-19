@@ -50,10 +50,10 @@ export function isOtherSite(url: string): boolean {
   return Boolean(pageKey(url)) && !platformFor(url) && !isWorkdayUrl(url);
 }
 
-// Pages "Fill this page" may fill: company sites, and Greenhouse jobs
-// the user opened by themselves (from Handshake, a company's link)
+// Pages "Fill this page" may fill: company sites, and Greenhouse and
+// Lever jobs the user opened by themselves (from Handshake, a link)
 export function isFillable(url: string): boolean {
-  return isOtherSite(url) || greenhouseJob(url) !== null;
+  return isOtherSite(url) || greenhouseJob(url) !== null || (platformFor(url)?.name === "lever" && pageKey(url) !== null);
 }
 
 async function findByKey(table: "jobs" | "applications", url: string) {
@@ -123,10 +123,13 @@ export function cleanTitle(pageTitle: string, company: string): string {
     .trim();
 }
 
-// "Job Application for Software Engineer Intern at Acme" (Greenhouse)
-export function greenhouseTitle(pageTitle: string): { title: string; company: string } | null {
-  const m = pageTitle.match(/^Job Application for (.+) at (.+?)\s*$/i);
-  return m ? { title: m[1]!, company: m[2]! } : null;
+// Company and title in a form's page title: "Job Application for Software
+// Engineer Intern at Acme" (Greenhouse), "Acme - Software Engineer" (Lever)
+export function boardTitle(url: string, pageTitle: string): { title: string; company: string } | null {
+  const greenhouse = greenhouseJob(url) && pageTitle.match(/^Job Application for (.+) at (.+?)\s*$/i);
+  if (greenhouse) return { title: greenhouse[1]!, company: greenhouse[2]! };
+  const lever = platformFor(url)?.name === "lever" && pageTitle.match(/^(.+?)\s+[-–]\s+(.+?)\s*$/);
+  return lever ? { title: lever[2]!, company: lever[1]! } : null;
 }
 
 // The application for this page; created (manual_review) the first
@@ -134,9 +137,9 @@ export function greenhouseTitle(pageTitle: string): { title: string; company: st
 async function applicationFor(url: string, pageTitle: string) {
   const [existing] = await findByKey("applications", url);
   if (existing) {
-    // The user fills this Greenhouse job now: the app must not prepare
+    // The user fills this Greenhouse or Lever job now: the app must not prepare
     // and send it too
-    if (greenhouseJob(url) && ["queued", "failed", "job_closed"].includes(existing.status)) {
+    if (platformFor(url) && ["queued", "failed", "job_closed"].includes(existing.status)) {
       await pool.query(`UPDATE applications SET status = 'manual_review', last_error = NULL, updated_at = NOW()
         WHERE id = $1 AND status IN ('queued', 'failed', 'job_closed')`, [existing.id]);
     }
@@ -145,7 +148,7 @@ async function applicationFor(url: string, pageTitle: string) {
 
   const page = pageKey(url)!;
   const [job] = await findByKey("jobs", url);
-  const named = greenhouseJob(url) ? greenhouseTitle(pageTitle) : null;
+  const named = boardTitle(url, pageTitle);
   const company = job?.company_name ?? named?.company ?? await companyFor(page.host, pageTitle, url);
 
   await pool.query(`
@@ -170,9 +173,9 @@ export async function pageAnswers(url: string, pageTitle: string, input: Extensi
   if (!app) throw new Error("No application for this page");
 
   const [job] = await findByKey("jobs", url);
-  // What the app prepared for a Greenhouse job stays as it is: it may
+  // What the app prepared for a Greenhouse or Lever job stays as it is: it may
   // still be sent from there
-  const prepared = greenhouseJob(url) !== null && app.form_data?.platform !== "page" && Array.isArray(app.form_data?.answers);
+  const prepared = platformFor(url) !== null && app.form_data?.platform !== "page" && Array.isArray(app.form_data?.answers);
   return { ...await answerForApplication(app, input, "page", job?.description, !prepared), company: app.company_name };
 }
 

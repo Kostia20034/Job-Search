@@ -104,49 +104,9 @@
     // so check the typed text and the stored result, and retry once
     for (let attempt = 0; attempt < 3; attempt++) {
       if (attempt) await sleep(2000);
-      if (await typeAndPickLocation(input, contact)) return true;
+      if (await window.__jobHunterCommon.pickLeverLocation(input, contact)) return true;
     }
     return false;
-  }
-
-  async function typeAndPickLocation(input, contact) {
-    // Lever's autocomplete reacts to typing, not to a pasted value:
-    // type the city one character at a time
-    // (input events only: a "change" event clears an unselected location)
-    input.focus();
-    input.value = "";
-    for (const ch of contact.city) {
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: ch, bubbles: true }));
-      input.dispatchEvent(new KeyboardEvent("keypress", { key: ch, bubbles: true }));
-      input.value += ch;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new KeyboardEvent("keyup", { key: ch, bubbles: true }));
-      await sleep(60);
-    }
-
-    // Something else changed the box while we typed
-    if (input.value !== contact.city) return false;
-
-    const items = await waitFor(() => {
-      const found = Array.from(document.querySelectorAll(".dropdown-location"));
-      return found.length ? found : null;
-    }, 6000);
-    if (!items) return false;
-    const match = items.find(item => {
-      const text = clean(item.textContent);
-      return text.toLowerCase().startsWith(contact.city.toLowerCase() + ",") &&
-        new RegExp(`\\b${contact.stateCode}\\b`).test(text) &&
-        /\b(USA|United States)\b/.test(text);
-    });
-    if (!match) return false;
-
-    // The dropdown reacts to a mouse press, not to click() alone
-    for (const type of ["mousedown", "mouseup", "click"]) {
-      match.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
-    }
-    await sleep(300);
-    const stored = document.getElementById("selected-location")?.value || "";
-    try { return JSON.parse(stored).name === clean(match.textContent); } catch { return false; }
   }
 
   // Optional cookie banner covers form fields; decline optional cookies

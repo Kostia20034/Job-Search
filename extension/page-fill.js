@@ -14,7 +14,7 @@
 
   const {
     send, sleep, visible, text, setValue, fillText, rootOf, deepAll,
-    sameMeaning, bestOption, chooseInDropdown, dropdownOptions, dropdownValue,
+    pickLeverLocation, sameMeaning, bestOption, chooseInDropdown, dropdownOptions, dropdownValue,
     drawnClosest, drawnQuestion, drawnChoiceText, drawnGroup, pageStructure,
     pickBest, clickChoice, labelOf, uploadFile, notEligible, learnWhenSent, flushLearn
   } = window.__jobHunterCommon;
@@ -22,6 +22,7 @@
   // Greenhouse: the same address for a job on its board, in an embedded
   // form (/embed/job_app?for=acme&token=123) and after Submit
   const onGreenhouse = /^(?:job-)?boards(?:\.eu)?\.greenhouse\.io$/.test(location.hostname);
+  const onLever = /^jobs(?:\.eu)?\.lever\.co$/.test(location.hostname);
   function pageAddress() {
     if (!onGreenhouse) return location.href;
     const query = new URLSearchParams(location.search);
@@ -201,10 +202,11 @@
 
   const isRequired = (els, label) =>
     els.some(el => el.required || el.getAttribute("aria-required") === "true") ||
-    /\*|\(required\)/i.test(label);
+    /[*✱]|\(required\)/i.test(label);
 
   // "Worked here before? * Select an option" -> "Worked here before?"
   const cleanLabel = label => label
+    .replace(/✱/g, "*")
     .replace(/\s+/g, " ")
     .replace(/^\s*\*\s*/, "")
     .replace(/\s*\(required\)/gi, "")
@@ -374,9 +376,9 @@
 
   // ---------- filling ----------
 
-  function selectNative(select, value) {
+  function selectNative(select, value, strict = false) {
     const options = [...select.options].filter(o => o.value && !/^(?:select|choose|please)/i.test(o.text));
-    const option = bestOption(options, value, o => o.text);
+    const option = bestOption(options, value, o => o.text, null, strict);
     if (!option) return false;
     select.value = option.value;
     select.dispatchEvent(new Event("input", { bubbles: true }));
@@ -384,11 +386,14 @@
     return select.value === option.value;
   }
 
+  // A school's name must be exactly its own, not another campus
+  const SCHOOL = /^(?:school|university|college|institution)\b/i;
+
   // Typed text no option matched stays for the user to check (yellow)
   async function selectCustom(field, value) {
     const zip = String(profile.address?.zipCode || "").slice(0, 5);
     const prefer = /address|street/i.test(field.label) && /^\d{5}$/.test(zip) ? new RegExp(zip) : null;
-    const result = await chooseInDropdown(field.el, value, prefer);
+    const result = await chooseInDropdown(field.el, value, prefer, SCHOOL.test(field.label));
     if (result === "typed") markDraft(field);
     return Boolean(result);
   }
@@ -419,7 +424,7 @@
   async function fill(field, value) {
     if (!value) return false;
     switch (field.type) {
-      case "select": return selectNative(field.el, value);
+      case "select": return selectNative(field.el, value, SCHOOL.test(field.label));
       case "combobox": return selectCustom(field, value);
       case "radio":
       case "checkbox": return choose(field, value);
@@ -556,6 +561,8 @@
     const job = profile.employment;
     const school = profile.education;
 
+    // Lever asks everyone: the latest job, else the school (as the app does)
+    if (onLever && field.el.name === "org") return job?.company || school?.university || null;
     if (/current (?:employer|company)/i.test(label)) return job?.current ? job.company : null;
     if (/current (?:position|job|title|role)/i.test(label)) return job?.current ? job.title : null;
     if (inWork && /^(?:company|employer|organization)(?: name)?$/i.test(label)) return again() ? null : job?.company ?? null;
@@ -698,6 +705,13 @@
         if (!resume.error) {
           uploadFile(field.el, resume);
           await sleep(1000);
+          // Lever reads the resume and writes name, email and phone itself:
+          // wait, or it would overwrite what is filled next
+          if (onLever) {
+            const box = field.el.closest(".application-question") || field.el.parentElement;
+            for (let waited = 0; waited < 20000 && !/success/i.test(text(box)); waited += 250) await sleep(250);
+            await sleep(2500);
+          }
           if (!isEmpty(field)) filled++;
         }
       }
@@ -713,6 +727,12 @@
       if (/^(other|secondary|alternate|additional)\s+(?:phone|mobile)/i.test(field.label)) continue;
       // Address line 2 stays empty without an apartment (not the whole address again)
       if (/address line 2|^apt|apartment|suite/i.test(field.label) && !profile.address?.apartment) continue;
+
+      if (field.el?.id === "location-input" && onLever) {
+        const state = sameMeaning(profile.address?.state || "").find(v => /^[A-Z]{2}$/.test(v));
+        if (profile.address?.city && state && await pickLeverLocation(field.el, { city: profile.address.city, stateCode: state })) filled++;
+        continue;
+      }
 
       // Work history and dates from the profile (null: leave empty)
       const fromContext = contextValue(field, fields);
@@ -733,7 +753,9 @@
       const choices = field.inputs ? field.inputs.map(optionText)
         : field.type === "select" ? [...field.el.options].map(o => o.text) : [];
       const yesNo = choices.some(t => /^\s*yes\b/i.test(t)) && choices.some(t => /^\s*no\b/i.test(t));
-      const known = !yesNo && profileValue(field);
+      // ("Are you Hispanic or Latino?" is one the profile answers)
+      const voluntary = VOLUNTARY.test(field.label);
+      const known = (!yesNo || voluntary) && profileValue(field);
       const value = known ? known(profile) : null;
       const done = known ? await fill(field, value) : false;
       if (known && !done) {
@@ -741,7 +763,7 @@
         if (value && field.el) retry.push([field, value]);
         // A list that words it differently: asked below with its choices.
         // Never voluntary questions, addresses or a text box.
-        if (!value || VOLUNTARY.test(field.label) || LOCATION.test(plainLabel(field.label)) || !["select", "combobox"].includes(field.type)) continue;
+        if (!value || (voluntary && !yesNo) || LOCATION.test(plainLabel(field.label)) || !["select", "combobox"].includes(field.type)) continue;
       }
       if (done) {
         const into = LOCATION.test(field.label) ? await mergedInto(field, value) : null;
@@ -786,6 +808,14 @@
       });
     }
 
+    // Questions that appeared because of an answer (race, after "Hispanic
+    // or Latino?"): what the profile knows
+    const known = new Set(fields.map(keyOf));
+    for (const field of readFields().filter(f => f.type !== "file" && !known.has(keyOf(f)) && isEmpty(f))) {
+      const value = profileValue(field)?.(profile);
+      if (value && await fill(field, value)) filled++;
+    }
+
     for (const [field, value] of retry) {
       if (!field.el.isConnected || !isEmpty(field)) continue;
       if (await fill(field, value)) {
@@ -796,10 +826,10 @@
     }
 
     const answered = new Set();
-    // Greenhouse: asked even without questions, so the app knows this job
-    // and records it when Greenhouse says thanks
+    // Greenhouse and Lever: asked even without questions, so the app knows
+    // this job and records it when the site says thanks
     let alreadySent = false;
-    if (questions.length || onGreenhouse) {
+    if (questions.length || onGreenhouse || onLever) {
       if (questions.length) status(`Answering ${questions.length} question(s)…`);
       const result = await send({
         type: "pg-answers",

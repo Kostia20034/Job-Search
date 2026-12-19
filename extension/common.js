@@ -360,20 +360,26 @@
   const negative = s => /\b(?:no|not|never|non)\b|n['’]t\b/i.test(s);
   const wordsOf = s => new Set(s.toLowerCase().match(/[a-z0-9]+/g) || []);
 
+  const SMALL_WORDS = new Set(["at", "of", "the", "in", "and", "a", "an"]);
+  const mainWords = s => [...wordsOf(s)].filter(w => !SMALL_WORDS.has(w)).sort().join(" ");
+
+  // `strict`: names of schools. Only the same name counts ("University of
+  // Illinois Chicago" is "... at Chicago", never "... Springfield")
   // The option that means the value: the same words, else nearly all the
   // same words, else pickBest. One that differs by a "not" never counts.
-  function bestOption(options, value, read = text, prefer = null) {
+  function bestOption(options, value, read = text, prefer = null, strict = false) {
     const label = o => read(o).toLowerCase().trim();
     const values = sameMeaning(value);
     for (const v of values) {
       const exact = options.find(o => label(o) === v.toLowerCase());
       if (exact) return exact;
     }
+    if (strict) return options.find(o => mainWords(label(o)) === mainWords(value)) ?? null;
     const wanted = wordsOf(values[0]);
     const close = options.map(o => {
       const have = wordsOf(label(o));
       return [o, [...wanted].filter(w => have.has(w)).length / Math.max(wanted.size, have.size, 1)];
-    }).filter(([o, score]) => score >= 0.75 && negative(label(o)) === negative(value)).sort((a, b) => b[1] - a[1]);
+    }).filter(([o, score]) => score >= 0.8 && negative(label(o)) === negative(value)).sort((a, b) => b[1] - a[1]);
     if (close.length && close[0][1] !== close[1]?.[1]) return close[0][0];
 
     // Two letters ("IL", "US") are only ever a whole option, never part of one
@@ -405,10 +411,10 @@
 
   // "chosen", "typed" (the text is in the box but no option matched: the
   // user should look) or false (left empty)
-  async function chooseInDropdown(control, value, prefer = null) {
+  async function chooseInDropdown(control, value, prefer = null, strict = false) {
     const before = shownNow(control);
     const isInput = control.tagName === "INPUT";
-    const match = () => bestOption(optionsOf(control, before), value, text, prefer);
+    const match = () => bestOption(optionsOf(control, before), value, text, prefer, strict);
 
     async function take(option) {
       option.scrollIntoView?.({ block: "nearest" });
@@ -430,7 +436,9 @@
     let listSeen = listed.length > 0;
     const searches = [...new Set([
       ...sameMeaning(value).slice(0, 2).filter(v => v.length > 2 || /^\d+$/.test(v)),
-      String(value).split(",")[0].trim()
+      String(value).split(",")[0].trim(),
+      // A school list may write the end another way ("... - Chicago")
+      ...(strict && value.trim().split(/\s+/).length > 2 ? [value.trim().split(/\s+/).slice(0, -1).join(" ")] : [])
     ])].filter(Boolean);
     for (const search of searches) {
       typeInto(control, search);
@@ -456,6 +464,49 @@
     closeDropdown(control, before);
     await sleep(150);
     return dropdownValue(control) ? "typed" : false;
+  }
+
+  // Lever's "Current location": typed like a person, picked from its list.
+  // Used by lever-fill.js and page-fill.js.
+  const plain = el => (el.textContent || "").replace(/\s+/g, " ").trim();
+  async function pickLeverLocation(input, contact) {
+    // Lever's autocomplete reacts to typing, not to a pasted value:
+    // type the city one character at a time
+    // (input events only: a "change" event clears an unselected location)
+    input.focus();
+    input.value = "";
+    for (const ch of contact.city) {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: ch, bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keypress", { key: ch, bubbles: true }));
+      input.value += ch;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keyup", { key: ch, bubbles: true }));
+      await sleep(60);
+    }
+
+    // Something else changed the box while we typed
+    if (input.value !== contact.city) return false;
+
+    const items = await until(() => {
+      const found = Array.from(document.querySelectorAll(".dropdown-location"));
+      return found.length ? found : null;
+    }, 6000);
+    if (!items) return false;
+    const match = items.find(item => {
+      const place = plain(item);
+      return place.toLowerCase().startsWith(contact.city.toLowerCase() + ",") &&
+        new RegExp(`\\b${contact.stateCode}\\b`).test(place) &&
+        /\b(USA|United States)\b/.test(place);
+    });
+    if (!match) return false;
+
+    // The dropdown reacts to a mouse press, not to click() alone
+    for (const type of ["mousedown", "mouseup", "click"]) {
+      match.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+    }
+    await sleep(300);
+    const stored = document.getElementById("selected-location")?.value || "";
+    try { return JSON.parse(stored).name === plain(match); } catch { return false; }
   }
 
   // Styled checkboxes and radios (Workday and others) may ignore a click on
@@ -628,6 +679,6 @@
     pick, pickBest, clickChoice, press, labelOf, humanCheck, uploadFile, notEligible, mountPanel,
     learnWhenSent, flushLearn, goTo, showMissing,
     drawnClosest, drawnQuestion, drawnChoiceText, drawnGroup, pageStructure,
-    rootOf, deepAll, sameMeaning, bestOption, chooseInDropdown, dropdownOptions, dropdownValue
+    pickLeverLocation, rootOf, deepAll, sameMeaning, bestOption, chooseInDropdown, dropdownOptions, dropdownValue
   };
 })();

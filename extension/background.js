@@ -207,6 +207,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  // Popup: a Lever job page; its form is one page further
+  if (message.type === "fill-lever-page" && Number.isInteger(message.tabId) && /^https:\/\/jobs(?:\.eu)?\.lever\.co\//.test(String(message.url))) {
+    fillWhenLoaded(message.tabId);
+    chrome.tabs.update(message.tabId, { url: message.url })
+      .then(() => sendResponse({ ok: true }), error => sendResponse({ error: error.message }));
+    return true;
+  }
+
   // The web UI: a Lever job the user chose is prepared; fill it now
   if (message.type === "fill-lever" && Number.isInteger(message.id)) {
     fillMany([message.id]).catch(error => setStatus(`Error: ${error.message}`));
@@ -289,7 +297,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       body: JSON.stringify({ url: message.url, title: message.title, questions: message.questions, ref })
     })).then(r => r.json()).then(async result => {
       // "I submitted this" then means this job, not the page that led here
-      if (result.id && /^https:\/\/(?:job-)?boards(?:\.eu)?\.greenhouse\.io\//.test(message.url)) {
+      if (result.id && /^https:\/\/(?:(?:job-)?boards(?:\.eu)?\.greenhouse\.io|jobs(?:\.eu)?\.lever\.co)\//.test(message.url)) {
         await rememberTab(sender.tab.id, { url: message.url, id: result.id, company: result.company });
       }
       return result;
