@@ -13,7 +13,7 @@
   }
 
   const {
-    send, sleep, visible, text, setValue, fillText, rootOf, deepAll,
+    send, sleep, visible, text, labelText, setValue, fillText, fillEditor, rootOf, deepAll,
     pickLeverLocation, sameMeaning, bestOption, chooseInDropdown, dropdownOptions, dropdownValue,
     drawnClosest, drawnQuestion, drawnChoiceText, drawnGroup, pageStructure,
     pickBest, clickChoice, labelOf, uploadFile, notEligible, learnWhenSent, flushLearn, onSent, hidePersonal
@@ -90,12 +90,15 @@
     const root = rootOf(el);
     const byFor = el.id && root.querySelector(`label[for="${CSS.escape(el.id)}"]`);
     const labelledBy = (el.getAttribute("aria-labelledby") || "").split(/\s+/)
-      .map(id => text(id && root.getElementById?.(id))).filter(Boolean).join(" ");
+      .map(id => labelText(id && root.getElementById?.(id))).filter(Boolean).join(" ");
     // Ashby and others point the label at the field's name, not its id
     const byName = !byFor && el.name && root.querySelector(`label[for="${CSS.escape(el.name)}"]`);
-    const named = text(byFor) || text(byName) || labelledBy || el.getAttribute("aria-label") || text(el.closest("label"));
+    const names = [labelText(byFor), labelText(byName), labelledBy, el.getAttribute("aria-label"), labelText(el.closest("label"))].filter(Boolean);
+    // A dropdown named only "Select" (Rippling) says nothing: the question
+    // is the text drawn before it
+    const named = names.find(n => cleanLabel(n)) || "";
     if (named && !GENERIC_HINT.test(named)) return named;
-    if (root instanceof ShadowRoot) {
+    if (root instanceof ShadowRoot || (names.length && !named)) {
       const asked = drawnQuestion([el], notAQuestion);
       if (asked) return asked;
     }
@@ -148,7 +151,7 @@
     for (let i = 0; i < 5 && node && node !== document.body; i++, node = parentOf(node)) {
       for (let s = node.previousElementSibling; s; s = s.previousElementSibling) {
         if (isOurs(s) || !visible(s)) continue;
-        if (s.matches("input, textarea, select") || s.querySelector('input:not([type="hidden"]), textarea, select, [role="radio"], button[aria-pressed]')) break;
+        if (s.matches('input, textarea, select, [role="textbox"]') || s.querySelector('input:not([type="hidden"]), textarea, select, [role="textbox"], [role="radio"], button[aria-pressed]')) break;
         const t = text(s);
         if (t && t.length < 400 && !isChoice(s) && !STEP_HEADING.test(t) && !GENERIC_HINT.test(t) && !ICON_TEXT.test(t)) return t;
       }
@@ -170,7 +173,7 @@
 
   function labelledParts(el) {
     return (el?.getAttribute("aria-labelledby") || "").split(/\s+/)
-      .map(id => text(id && rootOf(el).getElementById?.(id))).filter(Boolean);
+      .map(id => labelText(id && rootOf(el).getElementById?.(id))).filter(Boolean);
   }
 
   function groupLabel(inputs) {
@@ -179,7 +182,7 @@
     const legend = fieldset?.querySelector("legend");
     if (legend && text(legend)) return text(legend);
     const caption = labelledParts(fieldset).join(" ");
-    if (caption) return caption;
+    if (cleanLabel(caption)) return caption;
     // Some forms name every radio with both the question and its option.
     const shared = labelledParts(first).filter(t => inputs.every(i => labelledParts(i).includes(t)));
     if (inputs.length > 1 && shared.length) return shared.join(" ");
@@ -198,7 +201,7 @@
   const isChecked = el => el.tagName === "INPUT"
     ? el.checked
     : el.getAttribute("aria-checked") === "true" || el.getAttribute("aria-pressed") === "true";
-  const optionText = el => (el.tagName === "INPUT" ? labelOf(el) : (text(el) || el.getAttribute("aria-label"))) ||
+  const optionText = el => (el.tagName === "INPUT" ? labelOf(el) : (labelText(el) || el.getAttribute("aria-label"))) ||
     labelledParts(el).at(-1) || drawnChoiceText(el) || "";
 
   const isRequired = (els, label) =>
@@ -243,6 +246,9 @@
     return value && label !== value && label.endsWith(value) ? label.slice(0, -value.length).trim() : label;
   }
 
+  // Rich text boxes (Airtable's long answers) hold text, not a value
+  const boxText = el => ("value" in el ? el.value : text(el)).trim();
+
   // One entry per question: radios and checkboxes grouped by name
   function readFields() {
     const root = formRoot();
@@ -258,7 +264,7 @@
     // or a labelled menu button; the hidden text box such a dropdown keeps
     // beside it (aria-hidden) is not a field
     const controls = deepAll(root,
-      'input, textarea, select, button[aria-haspopup="listbox"], [role="combobox"]:not(input):not(select), ' +
+      'input, textarea, select, [role="textbox"]:not(input):not(textarea):not([aria-readonly="true"]), button[aria-haspopup="listbox"], [role="combobox"]:not(input):not(select), ' +
       'button[aria-haspopup="menu"][aria-labelledby], button[aria-haspopup="true"][aria-labelledby]'
     ).filter(el => !isOurs(el) && !el.disabled &&
       !(el.tagName === "INPUT" && el.getAttribute("aria-hidden") === "true" && !/^(?:file|radio|checkbox)$/.test(el.type)));
@@ -266,7 +272,8 @@
     for (const el of controls) {
       const type = el.tagName === "INPUT" ? (el.type || "text").toLowerCase() : el.tagName.toLowerCase();
 
-      if (["hidden", "submit", "button", "reset", "image", "search", "password", "week", "time", "datetime-local"].includes(type)) continue;
+      // (a <button> here is a dropdown, not a button to press)
+      if (el.tagName === "INPUT" && ["hidden", "submit", "button", "reset", "image", "search", "password", "week", "time", "datetime-local"].includes(type)) continue;
 
       if (type === "radio" || type === "checkbox") {
         // Hidden box behind styled Yes/No buttons (Ashby): the buttons count
@@ -304,8 +311,11 @@
 
       // A box around the real text box, or the drawn half of a native
       // select (select2): the real one counts
-      if (el.getAttribute("role") === "combobox" && el.tagName !== "INPUT" &&
+      if ((el.getAttribute("role") === "combobox" || el.tagName === "BUTTON") && el.tagName !== "INPUT" &&
         (el.querySelector("input:not([type=hidden]), select") || drawnOver(el))) continue;
+
+      const editor = el.getAttribute("role") === "textbox" && !/^(?:INPUT|TEXTAREA)$/.test(el.tagName);
+      if (editor && el.querySelector("input, textarea")) continue;
 
       // A native select hidden behind a styled dropdown still counts
       const styledSelect = el.tagName === "SELECT" && !visible(el) && visible(el.parentElement) && el.options.length > 1;
@@ -316,7 +326,7 @@
 
       const kind = el.tagName === "SELECT" ? "select"
         : el.tagName === "BUTTON" || el.getAttribute("role") === "combobox" ? "combobox"
-        : el.tagName === "TEXTAREA" ? "textarea" : "text";
+        : el.tagName === "TEXTAREA" || editor ? "textarea" : "text";
 
       fields.push({ el, id: el.id || el.name || `${kind}-${fields.length}`, label, type: kind,
         required: isRequired([el], controlLabel(el)), box: styledSelect ? el.parentElement : el });
@@ -369,7 +379,7 @@
       case "select": return field.el.selectedOptions[0]?.text?.trim() || "";
       case "combobox": return dropdownValue(field.el);
       case "file": return "";
-      default: return field.el.value.trim();
+      default: return boxText(field.el);
     }
   }
 
@@ -380,7 +390,7 @@
       case "file": return !(field.el.files?.length);
       case "select": return !field.el.value || /^(?:select|choose|please)/i.test(field.el.selectedOptions[0]?.text || "");
       case "combobox": return !dropdownValue(field.el);
-      default: return !field.el.value.trim();
+      default: return !boxText(field.el);
     }
   }
 
@@ -446,7 +456,7 @@
       case "combobox": return selectCustom(field, value);
       case "radio":
       case "checkbox": return choose(field, value);
-      default: return fillText(field.el, value);
+      default: return "value" in field.el ? fillText(field.el, value) : fillEditor(field.el, value);
     }
   }
 
@@ -630,7 +640,7 @@
     const now = readFields();
     const me = now.find(f => f.type === field.type && f.id === field.id);
     if (!me || !isEmpty(me) || String(value).length < 2) return null;
-    return now.find(o => o !== me && o.el && (o.type === "text" || o.type === "textarea") && valueOf(o).includes(String(value))) ?? null;
+    return now.find(o => o !== me && o.el && "value" in o.el && (o.type === "text" || o.type === "textarea") && valueOf(o).includes(String(value))) ?? null;
   }
 
   function restore(el, value) {
@@ -858,9 +868,13 @@
       const yesNo = choices.some(t => /^\s*yes\b/i.test(t)) && choices.some(t => /^\s*no\b/i.test(t));
       // ("Are you Hispanic or Latino?" is one the profile answers)
       const voluntary = VOLUNTARY.test(field.label);
+      // "I am not a protected veteran" does not say the user never served
+      if (yesNo && /veteran/i.test(field.label) && !/protected/i.test(field.label) && /protected/i.test(profile.eeo?.veteranStatus || "")) continue;
       const known = (!yesNo || voluntary) && profileValue(field);
       const value = known ? known(profile) : null;
-      const done = known ? await fill(field, value) : false;
+      // A country code list may show only the countries' names
+      const done = known ? await fill(field, value) ||
+        Boolean(value && /country code/i.test(field.label) && field.type !== "text" && await fill(field, profile.address.country)) : false;
       if (known && !done) {
         // A list that may fill only after another one (city after state)
         if (value && field.el) retry.push([field, value]);

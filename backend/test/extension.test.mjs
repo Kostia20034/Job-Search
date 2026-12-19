@@ -1022,6 +1022,97 @@ ${q("LinkedIn URL", '<input type="text" name="urls[LinkedIn]">')}</ul>
   }
 });
 
+// Built like SmartRecruiters (texts handed down through slots, choices
+// that are components themselves), Rippling (dropdowns named only
+// "Select", the question far above) and Airtable (rich text boxes)
+test("Fill this page reads slotted labels, unnamed and button dropdowns, and rich text boxes", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const radios = (id, question, choices, required = "") => `<y-radios id="${id}" ${required}><span slot="content">${question}</span>${
+      choices.map(c => `<y-radio role="radio" aria-checked="false" label="${c}"></y-radio>`).join("")}</y-radios>`;
+    const select = (id, question) => `<section><div><p>${question}</p></div>${"<div>".repeat(6)}<div id="${id}" role="combobox" aria-label="Select"
+ aria-required="true" aria-haspopup="listbox" tabindex="0" data-items="Yes|No"><p>Select</p></div>${"</div>".repeat(6)}</section>`;
+    const editor = (id, label) => `<div><span id="l-${id}">${label}</span><div id="${id}" role="textbox" contenteditable="true" aria-required="true" aria-labelledby="l-${id}"><p><br></p></div></div>`;
+    const body = `<main>
+${radios("auth", "Are you authorized to work in the job's location?", ["Yes", "No"], "required")}
+${radios("hisp", "Are you Hispanic or Latino?", ["Yes", "No"])}
+${radios("pvet", "Are you a protected veteran?", ["Yes", "No", "Prefer not to answer"])}
+${radios("vet", "Are you a veteran?", ["Yes", "No"])}
+<y-number id="pay"><span slot="content">Salary expectation per year</span></y-number>
+${select("onsite", "Are you able to work onsite 5 days/week?")}
+${select("hear", "How did you hear about Acme?")}
+<y-select id="code"></y-select>
+<button type="button" id="lang" aria-haspopup="listbox" aria-label="Language">English</button>
+${editor("built", "Tell us about something you built")}
+${editor("why", "Why this company?")}
+<button type="button" id="send">Submit</button></main><script>
+ const make = (name, html, after) => customElements.define(name, class extends HTMLElement { connectedCallback() { const r = this.attachShadow({ mode: "open" }); r.innerHTML = html(this); after?.(this, r); } });
+ const star = el => el.hasAttribute("required") ? '<span aria-hidden="true">*</span>' : "";
+ make("y-label", () => "<span><slot></slot></span>");
+ make("y-radio", el => "<y-label>" + el.getAttribute("label") + "</y-label>", el => el.addEventListener("click", () => {
+   for (const other of el.parentElement.querySelectorAll("y-radio")) other.setAttribute("aria-checked", String(other === el)); }));
+ make("y-radios", el => '<label id="x-label"><y-label><slot name="content"></slot>' + star(el) + '</y-label></label><fieldset role="radiogroup" aria-labelledby="x-label"><slot></slot></fieldset>');
+ make("y-number", () => '<label for="n"><y-label><slot name="content"></slot><span aria-hidden="true">*</span></y-label></label><input id="n" type="number">');
+ make("y-option", () => '<div role="option"><slot></slot></div>');
+ make("y-select", () => '<button role="combobox" aria-haspopup="listbox" aria-label="Country code"></button><div id="menu"></div>', (el, r) => {
+   const menu = r.getElementById("menu"), button = r.querySelector("button");
+   button.addEventListener("click", () => { menu.innerHTML = ["Canada", "United Kingdom", "United States"].map(t => "<y-option>" + t + "</y-option>").join(""); });
+   menu.addEventListener("click", e => { button.textContent = e.target.closest("y-option").textContent; menu.innerHTML = ""; }); });
+ for (const box of document.querySelectorAll("[data-items]")) box.addEventListener("click", () => {
+   document.querySelector(".pop")?.remove(); const pop = document.createElement("div"); pop.className = "pop";
+   for (const t of box.dataset.items.split("|")) { const o = document.createElement("div"); o.setAttribute("role", "option"); o.textContent = t; o.addEventListener("click", () => { box.textContent = t; pop.remove(); }); pop.append(o); }
+   document.body.append(pop); });
+ document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelector(".pop")?.remove(); });
+ window.typed = []; window.pressed = 0; window.messages = [];
+ document.getElementById("built").addEventListener("input", e => typed.push(e.inputType));
+ document.getElementById("send").addEventListener("click", () => pressed++);
+ const answers = { "authorized to work": "Yes", "Salary": "90000", "onsite": "Yes", "something you built": "A SECRETDRAFT compiler." };
+ window.chrome = { runtime: { sendMessage: (m, cb) => { messages.push(m); setTimeout(() => cb?.(
+  m.type === "pg-profile" ? ${JSON.stringify({ ...PROFILE, address: { country: "United States" }, eeo: { hispanicEthnicity: "No", veteranStatus: "I am not a protected veteran" } })} :
+  m.type === "pg-answers" ? { id: 1, unanswered: [], answers: m.questions.flatMap(q => { const k = Object.keys(answers).find(k => q.label.includes(k)); return k ? [{ id: q.id, value: answers[k] }] : []; }) } : { ok: true }), 5); } } };
+</script>`;
+    await page.route("https://jobs.example.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://jobs.example.com/screening");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => messages.some(m => m.type === "pg-report"), null, { timeout: 30000 });
+    const state = await page.evaluate(() => ({
+      chosen: Object.fromEntries(["auth", "hisp", "pvet", "vet"].map(id => [id, document.querySelector(`#${id} [aria-checked="true"]`)?.getAttribute("label") ?? ""])),
+      pay: document.getElementById("pay").shadowRoot.querySelector("input").value,
+      code: document.getElementById("code").shadowRoot.querySelector("button").textContent,
+      ...Object.fromEntries(["onsite", "hear", "lang", "built", "why"].map(id => [id, document.getElementById(id).innerText.trim()])),
+      typed, pressed,
+      asked: messages.find(m => m.type === "pg-answers").questions.map(q => `${q.label}${q.required ? " *" : ""} [${q.options.join("/")}]`),
+      unseen: messages.find(m => m.type === "pg-report").unseen,
+      missing: [...document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').children].slice(1).map(d => d.textContent)
+    }));
+    assert.deepEqual(state, {
+      // "Not a protected veteran" does not answer "Are you a veteran?"
+      chosen: { auth: "Yes", hisp: "No", pvet: "No", vet: "" },
+      pay: "90000", code: "United States", onsite: "Yes", hear: "Select", lang: "English", built: "A SECRETDRAFT compiler.", why: "",
+      typed: ["insertText"], pressed: 0,
+      asked: [
+        "Are you able to work onsite 5 days/week? * [Yes/No]",
+        "How did you hear about Acme? * [Yes/No]",
+        "Tell us about something you built * []",
+        "Why this company? * []",
+        // Boxes inside components are read after the page's own
+        "Salary expectation per year * []",
+        "Are you authorized to work in the job's location? * [Yes/No]"
+      ],
+      unseen: [], missing: ["• How did you hear about Acme?", "• Why this company?"]
+    });
+
+    // What is written in a rich text box is never saved with the form
+    const structure = await page.evaluate(() => window.__jobHunterCommon.pageStructure());
+    assert.match(structure, /Tell us about something you built/);
+    assert.doesNotMatch(structure, /SECRETDRAFT/);
+  } finally {
+    await browser.close();
+  }
+});
+
 // The report for fixing forms: what was filled, missed, not seen, and what
 // the user did by hand. Names and results only, never an answer.
 test("the form report says what was filled, missed, not seen and changed, without answers", async () => {

@@ -58,6 +58,21 @@
     return input.value === value;
   }
 
+  // A rich text box (role="textbox" on an editable element): the text goes
+  // in as if typed, so the site's editor notices it
+  function fillEditor(box, value) {
+    if (!box?.isContentEditable || !value || text(box)) return false;
+    box.focus();
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.execCommand("insertText", false, String(value));
+    box.blur();
+    return text(box).replace(/\s/g, "") === String(value).replace(/\s/g, "");
+  }
+
   // A whole mouse press. Some dropdowns (SAP's) ignore a bare click.
   function press(el) {
     for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
@@ -162,7 +177,7 @@
     return null;
   }
 
-  const CONTROL = 'input:not([type="hidden"]), textarea, select, [role="radio"], [role="checkbox"], [role="combobox"], button[aria-pressed], button[aria-haspopup="listbox"]';
+  const CONTROL = 'input:not([type="hidden"]), textarea, select, [role="textbox"], [role="radio"], [role="checkbox"], [role="combobox"], button[aria-pressed], button[aria-haspopup="listbox"]';
 
   // [{ text }] and [{ control }] in drawn order; text of one block is one entry
   function drawnParts(node, parts = [], block = node) {
@@ -182,6 +197,11 @@
     }
     return parts;
   }
+
+  // Text as it is drawn, also when it sits in slots or shadow roots
+  // (innerText misses those: a label there reads as "" or only "*")
+  const drawnText = el => el ? drawnParts(el).filter(p => p.text).map(p => p.text.trim()).join(" ") : "";
+  const labelText = el => { const t = text(el); return /\p{L}/u.test(t) ? t : drawnText(el) || t; };
 
   // The closest text drawn before these controls, with no other field in
   // between; `skip` says which texts are not a question
@@ -237,7 +257,7 @@
 
   function pageStructure(secrets = []) {
     const hide = t => hidePersonal(t, secrets);
-    const keep = /^(?:id|name|type|role|for|label|slot|placeholder|autocomplete|required|disabled|readonly|multiple|tabindex|hidden|class|aria-(?!valuetext|valuenow).*|data-(?:test|qa|automation).*)$/;
+    const keep = /^(?:id|name|type|role|for|label|slot|placeholder|autocomplete|required|disabled|readonly|multiple|tabindex|hidden|contenteditable|class|aria-(?!valuetext|valuenow).*|data-(?:test|qa|automation).*)$/;
     let out = "";
     const walk = (node, depth) => {
       if (out.length > 240000) return;
@@ -250,7 +270,7 @@
       const attributes = [...node.attributes].filter(a => keep.test(a.name)).map(a => ` ${a.name}="${hide(a.value.slice(0, 100))}"`).join("");
       const seen = visible(node) ? "" : " (not visible)";
       out += `${" ".repeat(depth)}<${node.tagName.toLowerCase()}${attributes}>${seen}\n`;
-      if (node.tagName === "TEXTAREA") return;
+      if (node.tagName === "TEXTAREA" || node.getAttribute("role") === "textbox") return;
       if (node.shadowRoot) {
         out += `${" ".repeat(depth + 1)}#shadow\n`;
         for (const child of node.shadowRoot.childNodes) walk(child, depth + 2);
@@ -263,7 +283,7 @@
 
   const OPTION = '[role="option"], [role="menuitem"], [role="menuitemradio"], [role="gridcell"]';
   const NOT_AN_OPTION = /^(?:no selection|select|choose|please select|no (?:results|options|matches|items)|loading|searching|-+$)/i;
-  const usable = o => visible(o) && o.getAttribute("aria-disabled") !== "true" && text(o) && !NOT_AN_OPTION.test(text(o)) &&
+  const usable = o => visible(o) && o.getAttribute("aria-disabled") !== "true" && labelText(o) && !NOT_AN_OPTION.test(labelText(o)) &&
     // A calendar's days are not choices
     !(o.getAttribute("role") === "gridcell" && /^\d{1,2}$/.test(text(o)));
 
@@ -320,7 +340,7 @@
   // keep the choice in an element beside an empty text box.
   function dropdownValue(control) {
     if (control.tagName !== "INPUT") {
-      const shown = text(control);
+      const shown = labelText(control);
       return NOT_AN_OPTION.test(shown) ? "" : shown;
     }
     if (control.value.trim()) return control.value.trim();
@@ -406,7 +426,7 @@
   // The choices of a dropdown, as text; it is closed again
   async function dropdownOptions(control) {
     const before = shownNow(control);
-    const options = (await openDropdown(control, before)).map(text);
+    const options = (await openDropdown(control, before)).map(labelText);
     closeDropdown(control, before);
     await sleep(150);
     return [...new Set(options)];
@@ -417,7 +437,7 @@
   async function chooseInDropdown(control, value, prefer = null, strict = false) {
     const before = shownNow(control);
     const isInput = control.tagName === "INPUT";
-    const match = () => bestOption(optionsOf(control, before), value, text, prefer, strict);
+    const match = () => bestOption(optionsOf(control, before), value, labelText, prefer, strict);
 
     async function take(option) {
       option.scrollIntoView?.({ block: "nearest" });
@@ -450,8 +470,8 @@
       const option = await until(() => {
         if (optionsOf(control, before).length) listSeen = true;
         const now = match();
-        const steady = now && text(now) === last ? now : null;
-        last = now ? text(now) : null;
+        const steady = now && labelText(now) === last ? now : null;
+        last = now ? labelText(now) : null;
         return steady;
       }, listSeen ? 2000 : control.getAttribute("aria-autocomplete") === "list" ? 2500 : 1200);
       if (option && await take(option)) return "chosen";
@@ -528,8 +548,8 @@
   function labelOf(input) {
     // The label may be in the same shadow root as the input
     const root = input.getRootNode?.() ?? document;
-    return text(input.id && root.querySelector?.(`label[for="${CSS.escape(input.id)}"]`)) ||
-      text(input.closest("label")) ||
+    return labelText(input.id && root.querySelector?.(`label[for="${CSS.escape(input.id)}"]`)) ||
+      labelText(input.closest("label")) ||
       input.getAttribute("aria-label") || "";
   }
 
@@ -683,7 +703,7 @@
   }
 
   window.__jobHunterCommon = {
-    send, sleep, visible, text, setValue, fillText, openListbox, closeListbox,
+    send, sleep, visible, text, labelText, setValue, fillText, fillEditor, openListbox, closeListbox,
     pick, pickBest, clickChoice, press, labelOf, humanCheck, uploadFile, notEligible, mountPanel,
     learnWhenSent, flushLearn, onSent, hidePersonal, goTo, showMissing,
     drawnClosest, drawnQuestion, drawnChoiceText, drawnGroup, pageStructure,
