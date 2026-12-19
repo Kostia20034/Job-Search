@@ -214,3 +214,9 @@ test("an improvement round may change only the form filler and its tests", async
   for (const file of ["extension/common.js", "extension/page-fill.js", "backend/test/extension.test.mjs"]) assert.equal(mayChange(file), true, file);
   for (const file of ["extension/background.js", "extension/workday-fill.js", "extension/manifest.json", "backend/src/main.ts", "backend/package.json", "backend/test/../src/main.ts", ".github/workflows/ci.yml"]) assert.equal(mayChange(file), false, file);
 });
+
+test("an improvement round gets none of the keys in .env", async () => {
+  const { cleanEnv } = await import("../src/improveForms.js");
+  const env = cleanEnv("# keys\nGROQ_API_KEY=abc\nexport EXTENSION_TOKEN = x\n", { PATH: "p", groq_api_key: "abc", EXTENSION_TOKEN: "x", DATABASE_URL: "real", TEST_DATABASE_URL: "real" });
+  assert.deepEqual(env, { PATH: "p", DATABASE_URL: "postgres://nobody@127.0.0.1:1/none" });
+});

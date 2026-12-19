@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -29,9 +30,18 @@ export function mayChange(file: string): boolean {
   return /^extension\/(?:common|page-fill)\.js$/.test(file) || /^backend\/test\/[\w.-]+\.test\.(?:ts|mjs)$/.test(file);
 }
 
+// The database connection loads .env into this process. None of it goes to
+// Claude or to the code it changed; the tests only need some address.
+export function cleanEnv(envFile: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const names = new Set([...envFile.matchAll(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm)].map(m => m[1]!.toUpperCase()));
+  const kept = Object.entries(env).filter(([name]) => !names.has(name.toUpperCase()) && !/^(?:TEST_)?DATABASE_URL$/i.test(name));
+  return { ...Object.fromEntries(kept), DATABASE_URL: "postgres://nobody@127.0.0.1:1/none" };
+}
+const ENV = cleanEnv(existsSync(".env") ? readFileSync(".env", "utf8") : "", process.env);
+
 function run(command: string, args: string[], cwd: string, options: { input?: string; minutes?: number; show?: boolean; shell?: boolean } = {}) {
   return new Promise<{ ok: boolean; output: string }>(resolve => {
-    const child = spawn(command, args, { cwd, shell: options.shell ?? false, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(command, args, { cwd, env: ENV, shell: options.shell ?? false, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     let output = "";
     const timer = setTimeout(() => {
       output += "\nStopped: it took too long.";
