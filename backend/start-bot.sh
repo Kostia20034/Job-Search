@@ -16,6 +16,9 @@ export JH_LOOP=1
 while true; do
   echo "[$(date)] Starting bot" >> logs/bot.log
   node --import tsx src/main.ts >> logs/bot.log 2>&1
-  echo "[$(date)] Bot stopped (exit $?), restarting in 10 seconds" >> logs/bot.log
+  code=$?
+  # 75: Restart app was pressed, start again at once
+  [ $code -eq 75 ] && continue
+  echo "[$(date)] Bot stopped (exit $code), restarting in 10 seconds" >> logs/bot.log
   sleep 10
 done

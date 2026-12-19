@@ -1,36 +1,45 @@
 import { useState } from "react";
 import { api } from "./api";
 
-// Sidebar "Restart app": restarts the bot (Settings has the same button),
-// waits until it answers again, then reloads this page
+const startedAt = () => api<{ startedAt: number }>("/status").then(r => r.startedAt, () => null);
+
+// Restarts the app and waits until the new one answers (it has another
+// start time than the old one); null when it's back, else what went wrong
+export async function restartApp(): Promise<string | null> {
+  const before = await startedAt();
+  const r = await api<{ ok: boolean; message: string }>("/run/restart", { method: "POST" })
+    .catch(() => ({ ok: false, message: "Can't reach the app." }));
+  if (!r.ok) return r.message;
+  const until = Date.now() + 120_000;
+  while (Date.now() < until) {
+    await new Promise(resolve => setTimeout(resolve, 250));
+    const now = await startedAt();
+    if (now !== null && now !== before) return null;
+  }
+  return "The app didn't come back. Open it again from the desktop icon.";
+}
+
+// Sidebar "Restart app": like reloading a page in the browser
 export function RestartButton() {
-  const [state, setState] = useState<"" | "restarting" | "problem">("");
-  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
 
   const restart = async () => {
-    if (!confirm("Restart the app? It's back in about 15 seconds.")) return;
-    const r = await api<{ ok: boolean; message: string }>("/run/restart", { method: "POST" })
-      .catch(() => ({ ok: false, message: "Can't reach the app." }));
-    if (!r.ok) { setState("problem"); setMessage(r.message); return; }
-    setState("restarting");
-    // Wait for it to go away and come back (at most 2 minutes)
-    await new Promise(resolve => setTimeout(resolve, 5000));
-    const until = Date.now() + 120_000;
-    while (Date.now() < until) {
-      if (await api("/status").then(() => true, () => false)) { location.reload(); return; }
-      await new Promise(resolve => setTimeout(resolve, 2000));
-    }
-    setState("problem");
-    setMessage("The app didn't come back. Open it again from the desktop icon.");
+    setBusy(true);
+    setProblem("");
+    const wrong = await restartApp();
+    if (!wrong) { location.reload(); return; }
+    setProblem(wrong);
+    setBusy(false);
   };
 
   return (
     <>
-      <button className="theme-switch side-action" disabled={state === "restarting"} onClick={restart} title={message}>
+      <button className="theme-switch side-action" disabled={busy} onClick={restart}>
         <span aria-hidden>🔄</span>
-        <span>{state === "restarting" ? "Restarting…" : "Restart app"}</span>
+        <span>{busy ? "Restarting…" : "Restart app"}</span>
       </button>
-      {state === "problem" && <span className="small problem restart-problem">{message}</span>}
+      {problem && <span className="small problem restart-problem">{problem}</span>}
     </>
   );
 }

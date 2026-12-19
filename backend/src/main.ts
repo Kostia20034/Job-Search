@@ -11,13 +11,12 @@ import { todayCounts } from "./api/todayJobs.js";
 import { registerUiActions, saveDailySummary } from "./api/uiApi.js";
 import { scheduleBackups } from "./services/dbBackup.js";
 import { fetchCandidateDescriptions } from "./services/candidateDescriptions.js";
-import { restartBot } from "./services/botControl.js";
+import { restartBot, startedByLoop } from "./services/botControl.js";
 import { enqueueJobs, recoverInterrupted } from "./database/applicationRepository.js";
 import { runWorker } from "./auto_apply/applicationWorker.js";
 import { ensureJobFilters } from "./filters/jobFilters.js";
 import { ensureNotifications, notify } from "./services/notify.js";
 import { routineStep, countdownBeforeRun, decideCountdown } from "./services/runProgress.js";
-import { scheduleIssueChecks } from "./services/githubIssues.js";
 import { pool } from "./database/connection.js";
 
 // The app's background process: the local server (web UI and Chrome
@@ -160,10 +159,6 @@ async function main() {
     void notify("morning", "Today's database backup failed", "See backend/logs/bot.log on your PC.");
   });
 
-  // Owner only (GITHUB_ISSUES_REPO in .env): new problem reports on
-  // GitHub become a notification and a line on Today, checked hourly
-  scheduleIssueChecks();
-
   // Local server: the web UI and the Chrome extension (127.0.0.1 only)
   startExtensionApi();
 
@@ -179,6 +174,8 @@ async function main() {
   // Process applications still waiting in the queue
   void runWorker().catch(console.error);
   console.log("CS Basher is running: http://127.0.0.1:4317");
+  // Asked now (it takes a second), so Restart app answers at once
+  void startedByLoop();
 }
 
 main().catch(console.error);

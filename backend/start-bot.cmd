@@ -16,6 +16,8 @@ if errorlevel 1 (
 :loop
 echo [%date% %time%] Starting bot>> logs\bot.log
 node --import tsx src\main.ts >> logs\bot.log 2>&1
+rem 75: Restart app was pressed, start again at once
+if %errorlevel%==75 goto loop
 echo [%date% %time%] Bot stopped (exit %errorlevel%), restarting in 10 seconds>> logs\bot.log
 timeout /t 10 /nobreak > nul
 goto loop

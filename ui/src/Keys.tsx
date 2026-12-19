@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { restartApp } from "./Restart";
 
 // Free AI keys, entered here instead of
 // in backend/.env. Each key is tested before it is saved; saved keys
@@ -7,18 +8,6 @@ import { api } from "./api";
 
 export type KeyStatus = { groq: boolean; gemini: boolean; gmail: boolean };
 type SaveResult = { saved: number; wrong: string[]; status: KeyStatus };
-
-// The bot reads keys when it starts: restart, then wait until it answers
-async function restartAndWait(): Promise<boolean> {
-  const result = await api<{ ok: boolean }>("/run/restart", { method: "POST" }).catch(() => ({ ok: false }));
-  if (!result.ok) return false;
-  await new Promise(r => setTimeout(r, 4000));
-  for (let i = 0; i < 40; i++) {
-    if (await api("/keys").then(() => true, () => false)) return true;
-    await new Promise(r => setTimeout(r, 1000));
-  }
-  return false;
-}
 
 export function AiKeys({ onSaved }: { onSaved?: (status: KeyStatus) => void }) {
   const [status, setStatus] = useState<KeyStatus | null>(null);
@@ -38,7 +27,8 @@ export function AiKeys({ onSaved }: { onSaved?: (status: KeyStatus) => void }) {
     if (!result.saved) return setMessage("Paste a key first.");
     setGroq(""); setGemini("");
     setMessage("✓ Works. Restarting the app to use it…");
-    const back = await restartAndWait();
+    // The bot reads keys when it starts
+    const back = await restartApp() === null;
     setMessage(back ? "✓ Ready. The AI is on." : "✓ Saved. Restart the app to start using it.");
     onSaved?.(result.status);
   };

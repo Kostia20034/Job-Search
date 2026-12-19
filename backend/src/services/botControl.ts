@@ -17,7 +17,10 @@ function busyReason(): string | null {
 }
 
 // True when start-bot.cmd (its restart loop) started this process
-async function startedByLoop(): Promise<boolean> {
+let byLoop: Promise<boolean> | null = null;
+export const startedByLoop = () => byLoop ??= checkLoop();
+
+async function checkLoop(): Promise<boolean> {
   // Mac and Linux: start-bot.sh says so
   if (process.platform !== "win32") return process.env.JH_LOOP === "1";
   try {
@@ -31,7 +34,10 @@ async function startedByLoop(): Promise<boolean> {
   }
 }
 
-// start-bot.cmd starts the bot again 10 seconds after it stops
+// Tells start-bot.cmd / start-bot.sh to start the bot again at once (they
+// wait 10 seconds after any other exit, e.g. a crash)
+const RESTART_NOW = 75;
+
 export async function restartBot(): Promise<Result> {
   if (!await startedByLoop()) {
     return { ok: false, message: "The bot was not started by the app icon (start-bot), so it can't come back by itself. Restart it by hand." };
@@ -40,6 +46,6 @@ export async function restartBot(): Promise<Result> {
   if (busy) return { ok: false, message: busy };
 
   console.log("Restart requested from the web UI.");
-  setTimeout(() => process.exit(0), 500);
-  return { ok: true, message: "Restarting… back in about 15 seconds." };
+  setTimeout(() => process.exit(RESTART_NOW), 150);
+  return { ok: true, message: "Restarting…" };
 }
