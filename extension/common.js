@@ -230,10 +230,13 @@
   // The form's structure for the developer: tags, attributes and the
   // page's own text. Never what is typed or chosen, and the user's own
   // details (`secrets`) are blanked.
-  function pageStructure(secrets = []) {
-    const hide = t => secrets.filter(s => s && String(s).length > 2)
+  // Text without the user's details, emails and phone numbers
+  const hidePersonal = (t, secrets) => secrets.filter(s => s && String(s).length > 2)
       .reduce((out, s) => out.replace(new RegExp(String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "•••"), t)
       .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "•••").replace(/\+?\d[\d ().-]{8,}\d/g, "•••");
+
+  function pageStructure(secrets = []) {
+    const hide = t => hidePersonal(t, secrets);
     const keep = /^(?:id|name|type|role|for|label|slot|placeholder|autocomplete|required|disabled|readonly|multiple|tabindex|hidden|class|aria-(?!valuetext|valuenow).*|data-(?:test|qa|automation).*)$/;
     let out = "";
     const walk = (node, depth) => {
@@ -614,7 +617,12 @@
   const pendingLearn = [];
   let learnHooked = false;
 
+  // Called when the user presses Submit / Next, before the page changes
+  const sentHooks = [];
+  const onSent = hook => { sentHooks.push(hook); learnWhenSent([]); };
+
   function flushLearn() {
+    for (const hook of sentHooks) { try { hook(); } catch { /* a report must not stop the learning */ } }
     const answers = [];
     for (const entry of [...pendingLearn]) {
       let value = "";
@@ -677,7 +685,7 @@
   window.__jobHunterCommon = {
     send, sleep, visible, text, setValue, fillText, openListbox, closeListbox,
     pick, pickBest, clickChoice, press, labelOf, humanCheck, uploadFile, notEligible, mountPanel,
-    learnWhenSent, flushLearn, goTo, showMissing,
+    learnWhenSent, flushLearn, onSent, hidePersonal, goTo, showMissing,
     drawnClosest, drawnQuestion, drawnChoiceText, drawnGroup, pageStructure,
     pickLeverLocation, rootOf, deepAll, sameMeaning, bestOption, chooseInDropdown, dropdownOptions, dropdownValue
   };

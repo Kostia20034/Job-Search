@@ -454,3 +454,15 @@ changed; a job already sent shows a warning.
 **Why:** many Handshake jobs lead to a form there the app doesn't know,
 and the extension ignored them. The same job must never be sent twice, once
 by the user and once by the app.
+
+## Every filled form leaves a report, without answers or pictures
+
+After "Fill this page", and again at Submit, the app saves each field's name,
+type and result: filled, left empty, could not be put in, changed or filled by
+the user, or not seen at all. When something was missed it also keeps how the
+form is built, read before filling. More, Form filling shows it; `npm run
+fills` gives it to the developer.
+
+**Why:** filling forms is the app's main strength, and fixes should start with
+what is missed most. No screenshots: they would hold personal answers, and
+the form's structure says more about why a field was missed.

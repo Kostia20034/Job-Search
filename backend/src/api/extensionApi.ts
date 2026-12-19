@@ -5,7 +5,7 @@ import { markTabSubmitted } from "../database/manualApplications.js";
 import { isPhoneHost, loadPhoneHost } from "../services/phoneAccess.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 import { pool } from "../database/connection.js";
 import { platformFor } from "../auto_apply/platforms.js";
@@ -25,6 +25,7 @@ import { pageAnswers, markPageSubmitted, isFillable, pageUrl, type PageRef } fro
 import { todayJobs } from "./todayJobs.js";
 import { greenhouseFillData, greenhouseApplicationId } from "./greenhouseExtension.js";
 import { handleUiApi, serveUi } from "./uiApi.js";
+import { saveFillReport } from "../database/fillReports.js";
 import { recordFieldIssues, hostOf, type FieldIssue } from "../database/fieldIssues.js";
 
 // Local API for the Chrome extension. Listens on 127.0.0.1 only and
@@ -304,6 +305,13 @@ export function startExtensionApi(): void {
         return json(res, 200, { ok: true });
       }
 
+      // What was filled, missed or not seen on a form (no answers)
+      if (req.method === "POST" && url.pathname === "/api/page/report") {
+        const body = await readBody(req) as Record<string, unknown>;
+        const ok = await saveFillReport(String(body.url ?? ""), body);
+        return json(res, ok ? 200 : 400, ok ? { ok } : { error: "Bad report" });
+      }
+
       // "A field was missed? Save this form": how the form is built, for
       // fixing it (no answers; logs/ is never in git)
       if (req.method === "POST" && url.pathname === "/api/page/structure") {
@@ -359,6 +367,14 @@ export function startExtensionApi(): void {
         };
         if (!isWorkdayUrl(String(body.url ?? "")) || !Array.isArray(body.fields)) return json(res, 400, { error: "Bad log" });
         await recordFieldIssues(emptyRequired(body.fields, "workday", String(body.url)));
+        // The first report of each step per job, for "Form filling"
+        const step = String(body.step ?? "");
+        if (!step.startsWith("options of")) {
+          const id = createHash("sha256").update(`${String(body.url).split(/[?#]/)[0]}|${step}`).digest("hex").slice(0, 32);
+          await saveFillReport(String(body.url), {
+            id, fields: body.fields.map(f => ({ label: f.label, type: f.type, required: f.required, outcome: f.empty ? "empty" : "filled" }))
+          }, true).catch(error => console.log("Fill report not saved:", error.message));
+        }
         console.log(
           `Workday page ${new URL(String(body.url)).hostname} [${String(body.step ?? "").slice(0, 40)}]: ` +
           body.fields.slice(0, 60).map(f =>

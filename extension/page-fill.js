@@ -16,7 +16,7 @@
     send, sleep, visible, text, setValue, fillText, rootOf, deepAll,
     pickLeverLocation, sameMeaning, bestOption, chooseInDropdown, dropdownOptions, dropdownValue,
     drawnClosest, drawnQuestion, drawnChoiceText, drawnGroup, pageStructure,
-    pickBest, clickChoice, labelOf, uploadFile, notEligible, learnWhenSent, flushLearn
+    pickBest, clickChoice, labelOf, uploadFile, notEligible, learnWhenSent, flushLearn, onSent, hidePersonal
   } = window.__jobHunterCommon;
 
   // Greenhouse: the same address for a job on its board, in an embedded
@@ -60,8 +60,9 @@
   // For fixing missed fields: how the form is built, saved by the app in
   // backend/logs/forms (on this computer only, never the answers)
   panel.querySelector('[data-jh="missed"]').addEventListener("click", async () => {
-    const p = profile || {};
-    const structure = pageStructure([p.firstName, p.lastName, p.email, p.phone, p.address?.street, p.address?.zipCode, p.linkedin, p.github]);
+    // Chosen answers are shown as text on the page: hidden too
+    const chosen = readFields().filter(f => f.type === "combobox").map(valueOf).filter(v => v.length > 3);
+    const structure = pageStructure([...personal(), ...chosen]);
     const fields = readFields().map(f => `${f.required ? "* " : ""}${f.label} (${f.type})`);
     const result = await send({ type: "pg-structure", url: location.href, structure, fields });
     status(result.ok ? "✅ Saved on your computer. This form can now be used to fix the missed fields." : `❌ Not saved: ${result.error || "try again"}`);
@@ -226,11 +227,20 @@
   function drawnOver(el) {
     let box = el.parentElement;
     for (let i = 0; i < 3 && box; i++, box = box.parentElement) {
-      if (box.querySelectorAll('[role="combobox"]').length > 1) return null;
+      // Several labels: the list near it is another question
+      if (box.querySelectorAll('[role="combobox"]').length > 1 || box.querySelectorAll("label").length > 1) return null;
       const select = box.querySelector("select");
       if (select) return select.options.length > 1 ? select : null;
     }
     return null;
+  }
+
+  // Some dropdowns are named by the question and the answer chosen
+  // (Airtable: "Age Range 18-24"): the question alone
+  function withoutValue(label, el) {
+    if (el.tagName !== "BUTTON" && el.getAttribute("role") !== "combobox") return label;
+    const value = dropdownValue(el);
+    return value && label !== value && label.endsWith(value) ? label.slice(0, -value.length).trim() : label;
   }
 
   // One entry per question: radios and checkboxes grouped by name
@@ -301,7 +311,7 @@
       const styledSelect = el.tagName === "SELECT" && !visible(el) && visible(el.parentElement) && el.options.length > 1;
       if (!visible(el) && !styledSelect) continue;
 
-      const label = cleanLabel(controlLabel(el)) || el.name || "";
+      const label = cleanLabel(withoutValue(controlLabel(el), el)) || el.name || "";
       if (!label) continue;
 
       const kind = el.tagName === "SELECT" ? "select"
@@ -421,8 +431,16 @@
     if (invalid && number) setValue(field.el, number);
   }
 
+  // Answers the app had but could not put in, for the report
+  const refused = new Set();
   async function fill(field, value) {
     if (!value) return false;
+    const ok = await put(field, value);
+    if (ok) refused.delete(draftKey(field)); else refused.add(draftKey(field));
+    return ok;
+  }
+
+  async function put(field, value) {
     switch (field.type) {
       case "select": return selectNative(field.el, value, SCHOOL.test(field.label));
       case "combobox": return selectCustom(field, value);
@@ -675,6 +693,87 @@
     for (let i = 0; i < 12 && !resumeDialog()?.querySelector('input[type=file]'); i++) await sleep(100);
   }
 
+  // ---------- report: what was filled, missed or not seen ----------
+  // Names, types and results only. Values are compared here on the page
+  // and never sent.
+
+  const personal = () => {
+    const p = profile || {};
+    return [p.firstName, p.lastName, p.email, p.phone, p.address?.street, p.address?.zipCode, p.linkedin, p.github];
+  };
+  const results = new Map();
+  let reportId = "";
+  let emptyForm = "";
+  const resultKey = f => `${draftKey(f)}:${f.label}`;
+  const held = f => f.type === "file" ? (isEmpty(f) ? "" : "file") : valueOf(f);
+
+  // `had`: fields that held something before this filling
+  function noteResults(fields, had) {
+    for (const field of fields) {
+      const key = resultKey(field);
+      const before = results.get(key);
+      const value = held(field);
+      const outcome = !value ? (refused.has(draftKey(field)) ? "could_not_fill" : "empty")
+        : !had.has(key) ? (drafts.has(draftKey(field)) ? "draft" : "filled")
+        : !before ? (reportId ? "by_you" : "already")
+        : before.value === value || before.outcome === "already" ? before.outcome
+        : /^(?:filled|draft|corrected)$/.test(before.outcome) ? "corrected" : "by_you";
+      results.set(key, { value, outcome, label: field.label, type: field.type, required: field.required });
+    }
+  }
+
+  // Boxes, lists and choices on screen that belong to no field read above
+  const CONTROL = 'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"], [role="combobox"], [role="listbox"], ' +
+    '[role="radio"], [role="checkbox"], [role="switch"], [role="spinbutton"], [role="slider"], [aria-haspopup="listbox"]';
+  const mergedBoxes = [];
+  function notSeen(fields) {
+    const root = formRoot();
+    const known = [...fields.flatMap(f => f.inputs ?? [f.el]), ...mergedBoxes];
+    const boxes = fields.map(f => f.box).filter(b => b && b !== root);
+    const found = deepAll(root, CONTROL).filter(el => !isOurs(el) && visible(el) && !el.disabled &&
+      el.getAttribute("aria-disabled") !== "true" && el.getAttribute("aria-hidden") !== "true" &&
+      !(el.tagName === "INPUT" && /^(?:hidden|submit|button|reset|image|search|password|file)$/.test(el.type)) &&
+      !known.some(k => k === el || k.contains(el) || el.contains(k)) && !boxes.some(b => b.contains(el)) && !drawnOver(el) &&
+      // A description drawn with a text editor (Airtable) asks nothing
+      !(el.isContentEditable && !el.getAttribute("role") && (text(el) || !controlLabel(el))));
+    return found.filter(el => !found.some(o => o !== el && o.contains(el))).slice(0, 30).map(el => {
+      let label = controlLabel(el) || "";
+      const shown = text(el);
+      if (shown && label !== shown && label.endsWith(shown)) label = label.slice(0, -shown.length);
+      return {
+        label: hidePersonal(cleanLabel(label), personal()).slice(0, 200),
+        type: el.getAttribute("role") || (el.isContentEditable ? "editable text" : el.tagName === "INPUT" ? el.type : el.tagName.toLowerCase())
+      };
+    });
+  }
+
+  function sendReport(fields, finished) {
+    const list = [...results.values()];
+    const unseen = notSeen(fields);
+    const missed = unseen.length || list.some(r => r.outcome === "could_not_fill" || (r.required && r.outcome === "empty"));
+    send({
+      type: "pg-report", url: pageAddress(), id: reportId, finished, unseen,
+      fields: list.map(({ value, label, ...r }) => ({ ...r, label: hidePersonal(label, personal()).slice(0, 200) })),
+      structure: missed && !finished ? emptyForm.slice(0, 180000) : ""
+    });
+  }
+
+  function reportFilled(fields, had) {
+    // Another step of the form: a report of its own
+    if (reportId && fields.filter(f => results.has(resultKey(f))).length < fields.length / 2) { results.clear(); reportId = ""; }
+    noteResults(fields, had);
+    reportId = reportId || crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    sendReport(fields, false);
+  }
+
+  // Submit / Next: what the user filled or changed by hand
+  onSent(() => {
+    const fields = reportId ? readFields() : [];
+    if (!fields.some(f => results.has(resultKey(f)))) return;
+    noteResults(fields, new Set(fields.filter(f => held(f)).map(resultKey)));
+    sendReport(fields, true);
+  });
+
   async function fillPage() {
     profile = profile || await send({ type: "pg-profile" });
     if (profile.error) { status(`❌ ${profile.error}`); return; }
@@ -685,6 +784,10 @@
       status(`⛔ This job asks for "${reason}". You're probably not eligible: close the tab, or press "Fill again" to fill it anyway.`);
       return;
     }
+
+    const startFields = readFields();
+    const had = new Set(startFields.filter(f => held(f)).map(resultKey));
+    if (!reportId || !startFields.some(f => results.has(resultKey(f)))) emptyForm = pageStructure(personal());
 
     let filled = 0;
     const questions = [];
@@ -772,6 +875,7 @@
         // That field held the site's own guess before (Workable puts a
         // location from the internet connection there): put it back.
         merged.add(keyOf(field));
+        mergedBoxes.push(field.el);
         if (before.get(keyOf(into))) {
           restore(into.el, before.get(keyOf(into)));
           markDraft(into);
@@ -879,6 +983,7 @@
         label: f.label.slice(0, 80), type: f.type, required: f.required, empty: isEmpty(f)
       })) : [{ label: noFieldsNote(), type: "note", required: false, empty: true }]
     });
+    if (finalFields.length) { try { reportFilled(finalFields, had); } catch (error) { console.log("CS Basher report:", error.message); } }
     const drafted = finalFields.filter(f => drafts.has(draftKey(f))).length;
     status((alreadySent ? "⚠️ You already applied to this job. Don't send it twice.\n" : "") + `${filled} field(s) filled.` +
       (resumeDialog() ? "\nCheck the resume dialog and finish the upload." : "") +

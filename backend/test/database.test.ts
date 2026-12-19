@@ -192,6 +192,27 @@ test("a Greenhouse job the user opened by themselves is filled, recorded, never 
   }
 });
 
+test("Form filling counts what was filled, missed and not seen", { skip }, async () => {
+  const { saveFillReport, fillSummary, fillReportText } = await import("../src/database/fillReports.js");
+  const f = (label: string, outcome: string, required = true) => ({ label, type: "text", required, outcome });
+  const url = "https://jobs.example.com/apply/1?token=secret";
+  const first = [f("Email", "filled"), f("Why us", "draft"), f("Age", "empty"), f("Country", "already"), f("Nickname", "empty", false), f("Bad", "nonsense")];
+  assert.equal(await saveFillReport(url, { id: "report-0001", fields: first, unseen: [{ label: "Skills", type: "listbox" }] }), true);
+  let s = await fillSummary();
+  assert.deepEqual([s.count, s.filled, s.required], [1, 2, 3]);
+  assert.deepEqual(s.forms[0]!.missed.map(m => `${m.label}: ${m.why}`), ["Age: empty", "Skills: unseen"]);
+  // Pressing Submit updates the same form; a changed answer was not right
+  await saveFillReport(url, { id: "report-0001", finished: true, fields: [f("Email", "corrected"), f("Why us", "draft"), f("Age", "by_you")] });
+  s = await fillSummary();
+  assert.deepEqual([s.count, s.filled, s.required, s.forms[0]!.finished], [1, 1, 3, true]);
+  assert.doesNotMatch(await fillReportText(), /secret/);
+  // Workday: the first report of a step stays
+  await saveFillReport(url, { id: "report-0002", fields: [f("City", "empty")] }, true);
+  await saveFillReport(url, { id: "report-0002", fields: [f("City", "filled")] }, true);
+  assert.equal((await fillSummary()).filled, 1);
+  assert.equal(await saveFillReport(url, { id: "x", fields: first }), false);
+});
+
 test("jobs that need a security clearance are never picked", { skip }, async () => {
   const cleared = await addJob("Initech", "Software Engineer Intern", [], { description: "Applicants must hold an active Secret security clearance." });
   const open = await addJob("Initech", "Platform Engineer Intern", [], { description: "Build internal tools in Go." });

@@ -1021,3 +1021,49 @@ ${q("LinkedIn URL", '<input type="text" name="urls[LinkedIn]">')}</ul>
     await browser.close();
   }
 });
+
+// The report for fixing forms: what was filled, missed, not seen, and what
+// the user did by hand. Names and results only, never an answer.
+test("the form report says what was filled, missed, not seen and changed, without answers", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const body = `<title>Form</title><form onsubmit="return false">
+<label for="fn">First name*</label><input id="fn"><label for="em">Email*</label><input id="em">
+<label for="st">State*</label><select id="st"><option value="">Select</option><option>Ontario</option><option>Quebec</option></select>
+<label for="pet">Favourite pet*</label><input id="pet">
+<label for="pre">Source</label><input id="pre" value="SECRETPREFILLED">
+<span id="la">Age Range</span><div role="combobox" tabindex="0" id="age" aria-labelledby="la age">18-24</div>
+<div contenteditable="true">These questions are voluntary.</div><div><p>Pick your skills</p><div role="checkbox" aria-checked="false" style="width:20px;height:20px">x</div></div>
+<button type="submit">Submit</button></form><script>
+ window.messages = [];
+ window.chrome = { runtime: { sendMessage: (m, cb) => { messages.push(m); setTimeout(() => cb?.(
+  m.type === "pg-profile" ? ${JSON.stringify({ ...PROFILE, firstName: "Zebedee", address: { city: "Chicago", state: "IL", country: "United States" } })} :
+  m.type === "pg-resume" ? { error: "none" } : m.type === "pg-answers" ? { id: 1, answers: [], unanswered: [] } : { ok: true }), 5); } } };
+</script>`;
+    await page.route("https://careers.example.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://careers.example.com/apply");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => messages.some(m => m.type === "pg-report"), null, { timeout: 30000 });
+    const outcomes = report => Object.fromEntries(report.fields.map(f => [f.label, f.outcome]));
+    const first = await page.evaluate(() => messages.find(m => m.type === "pg-report"));
+    assert.deepEqual(outcomes(first), {
+      "First name": "filled", Email: "filled", State: "could_not_fill", "Favourite pet": "empty", Source: "already", "Age Range": "already"
+    });
+    assert.deepEqual(first.unseen.map(u => u.type), ["checkbox"]);
+    assert.match(first.structure, /Favourite pet/);
+
+    await page.fill("#pet", "SECRETPET");
+    await page.fill("#fn", "SECRETNAME");
+    await page.click("button[type=submit]");
+    await page.waitForFunction(() => messages.some(m => m.type === "pg-report" && m.finished));
+    const reports = await page.evaluate(() => messages.filter(m => m.type === "pg-report"));
+    const last = reports.at(-1);
+    assert.equal(last.id, first.id);
+    assert.deepEqual([outcomes(last)["First name"], outcomes(last)["Favourite pet"], outcomes(last).Email], ["corrected", "by_you", "filled"]);
+    assert.doesNotMatch(JSON.stringify(reports.map(({ structure, ...r }) => r)), /SECRET|Zebedee|j@x\.com|18-24/);
+  } finally {
+    await browser.close();
+  }
+});

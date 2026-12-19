@@ -18,6 +18,7 @@ import { sentDetails } from "./sentDetails.js";
 import { gmailStatus, startGmailConnect, disconnectGmail } from "../services/gmailConnect.js";
 import { pendingCodes, giveCode } from "../services/codeRequests.js";
 import { setManualReply, MANUAL_OUTCOMES, type ManualOutcome } from "../database/manualReplies.js";
+import { fillSummary, fillReportText } from "../database/fillReports.js";
 import { getProfile, updateProfile, replaceResume, getAnswers, forgetAnswer } from "./profileApi.js";
 import { loadJobFilters, saveJobFilters } from "../filters/jobFilters.js";
 import { ELIGIBLE_JOB_SQL } from "../filters/eligibility.js";
@@ -300,6 +301,7 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
     try { json(res, 200, await replaceResume(await body(req, 12_000_000))); }
     catch (error) { json(res, 400, { error: error instanceof Error ? error.message : "Could not save the resume" }); }
   }
+  else if (route === "GET /fills") json(res, 200, { ...await fillSummary(), text: await fillReportText() });
   else if (route === "GET /answers") json(res, 200, await getAnswers());
   else if (route === "POST /answers/forget") json(res, 200, await forgetAnswer((await body(req)).question));
   else if (route === "PUT /settings") {
