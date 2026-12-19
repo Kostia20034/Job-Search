@@ -7,7 +7,8 @@
 // any other name and never touches the app's own database.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import pg from "pg";
 
@@ -55,6 +56,16 @@ async function addApplication(jobId: string, company: string, title: string, sta
      VALUES ($1, $2, $3, $4, $5, '{"approval":{"via":"button"}}') RETURNING id, application_url`,
     [jobId, company, title, `https://boards.greenhouse.io/${company.toLowerCase()}/jobs/app-${jobId}`, status]);
   return rows[0] as { id: number; application_url: string };
+}
+
+// Settings are read over profile.json in the working folder: the example
+// one, not the owner's own. Returns the way back.
+async function useExampleProfile() {
+  const home = process.cwd();
+  const folder = await mkdtemp(path.join(tmpdir(), "profile-"));
+  await copyFile("profile.example.json", path.join(folder, "profile.json"));
+  process.chdir(folder);
+  return () => process.chdir(home);
 }
 
 async function eligibleIds() {
@@ -116,6 +127,26 @@ test("the daily run leaves old postings out, unless any age is allowed", { skip 
   };
   assert.deepEqual(await picked(14), [true, true, false, false]);
   assert.deepEqual(await picked(0), [true, true, true, true]);
+});
+
+test("Today leaves old company-site jobs out too", { skip }, async () => {
+  const { todayJobs } = await import("../src/api/todayJobs.js");
+  const back = await useExampleProfile();
+  try {
+    const ids: number[] = [];
+    for (const days of [0, 14, 15]) {
+      const id = await addJob(`Site${days}`, "Software Engineer Intern", ["Chicago, IL"]);
+      await client.query("UPDATE jobs SET posted_at = current_date - $2::int, application_url = $3 WHERE id = $1", [id, days, `https://careers.site${days}.com/jobs/${id}`]);
+      ids.push(Number(id));
+    }
+    const shown = async () => { const list = (await todayJobs(30)).map(j => j.id); return ids.map(id => list.includes(id)); };
+    assert.deepEqual(await shown(), [true, true, false]);
+    await client.query(`INSERT INTO settings (name, value) VALUES ('app', '{"dailyRun": {"maxAgeDays": 0}}')`);
+    assert.deepEqual(await shown(), [true, true, true]);
+  } finally {
+    back();
+    await client.query("DELETE FROM settings WHERE name = 'app'");
+  }
 });
 
 test("jobs that need a security clearance are never picked", { skip }, async () => {
@@ -185,17 +216,11 @@ test("queued Greenhouse sends keep Apply approval and respect revocation and Can
 
 // The one switch "Send finished applications for me"
 test("automatic sending: off sends and reserves nothing; on keeps to 10 a day", { skip }, async () => {
-  const { mkdtemp, copyFile } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
   const { autoSubmitReady, sendDue } = await import("../src/services/applicationActions.js");
   const { workdayAutoSubmit } = await import("../src/api/workday.js");
   const setSwitch = (on: boolean) => client.query(`INSERT INTO settings (name, value) VALUES ('app', $1::jsonb)
     ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify({ autoSend: on })]);
-  // The example profile, not the owner's own
-  const home = process.cwd();
-  const folder = await mkdtemp(path.join(tmpdir(), "send-"));
-  await copyFile("profile.example.json", path.join(folder, "profile.json"));
-  process.chdir(folder);
+  const back = await useExampleProfile();
   try {
     const ids: number[] = [];
     for (let i = 0; i < 12; i++) {
@@ -232,7 +257,7 @@ test("automatic sending: off sends and reserves nothing; on keeps to 10 a day", 
     const { rows } = await client.query("SELECT DISTINCT status FROM applications WHERE id = ANY($1)", [ids]);
     assert.deepEqual(rows, [{ status: "ready_for_review" }]);
   } finally {
-    process.chdir(home);
+    back();
     await client.query("DELETE FROM settings WHERE name = 'app'");
     await client.query("UPDATE applications SET status = 'job_closed' WHERE company_name LIKE 'Switch%'");
   }

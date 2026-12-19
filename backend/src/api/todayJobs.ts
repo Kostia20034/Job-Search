@@ -3,6 +3,7 @@ import { APP_PLATFORM_SQL } from "../database/applicationRepository.js";
 import { ELIGIBLE_JOB_SQL, NEW_JOB_SQL } from "../filters/eligibility.js";
 import { rankContext, rankJob, dropTwins } from "../filters/ranking.js";
 import { skillsIn } from "../filters/skills.js";
+import { loadProfile } from "../auto_apply/profile.js";
 import { fetchJobDescription } from "../fetchers/jobDescriptionFetcher.js";
 import { updateJobDescription } from "../database/jobRepository.js";
 
@@ -32,6 +33,7 @@ const platformOf = (url: string): TodayJob["platform"] =>
 export async function todayJobs(fill = 10): Promise<TodayJob[]> {
   // Try the first ordered candidates before running the costly eligibility
   // checks on the whole board. Fall back if that window didn't fill the pool.
+  const maxAgeDays = (await loadProfile()).applicationInfo.dailyRun?.maxAgeDays ?? 0;
   async function pool60() {
     const query = (limit: number | null) => pool.query(`
     SELECT j.id, j.company_name, j.title, j.application_url, j.locations, ${NEW_JOB_SQL} AS is_new,
@@ -40,6 +42,8 @@ export async function todayJobs(fill = 10): Promise<TodayJob[]> {
       SELECT j.*, ${NEW_JOB_SQL} AS fresh FROM jobs j
       WHERE j.active AND NOT ${APP_PLATFORM_SQL}
         AND j.application_url ILIKE 'https://%'
+        -- Settings, "Oldest job I pick" (0 = any age)
+        AND ($2::int = 0 OR j.posted_at >= current_date - $2::int)
         AND NOT EXISTS (SELECT 1 FROM job_choices c WHERE c.job_id = j.id::text)
       ORDER BY fresh DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST, j.id
       LIMIT $1
@@ -47,7 +51,7 @@ export async function todayJobs(fill = 10): Promise<TodayJob[]> {
     WHERE ${ELIGIBLE_JOB_SQL}
     ORDER BY j.fresh DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST, j.id
     LIMIT 60
-    `, [limit]).then(r => r.rows);
+    `, [limit, maxAgeDays]).then(r => r.rows);
     const first = await query(300);
     return first.length === 60 ? first : query(null);
   }
