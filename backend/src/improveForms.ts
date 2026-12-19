@@ -22,7 +22,7 @@ const SUMMARY = path.resolve("logs", "improve.md");
 const ROUNDS = 2;
 const CLAUDE_MINUTES = 45;
 
-const git = (args: string[], cwd = REPO) => execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1e7, stdio: ["ignore", "pipe", "pipe"] }).trim();
+const git = (args: string[], cwd = REPO) => execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1e7, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }).trim();
 
 // The fillers and their tests; never the app, its settings or the approval rules
 export function mayChange(file: string): boolean {
@@ -103,6 +103,7 @@ async function check(): Promise<{ problem: string; replay: string }> {
 }
 
 async function makeCopy() {
+  if (!await keepWork()) throw new Error(`Could not save the changes in ${COPY}. Move that folder away, then try again.`);
   await dropCopy();
   await mkdir(path.dirname(COPY), { recursive: true });
   git(["worktree", "add", "-B", BRANCH, COPY, "HEAD"]);
@@ -115,6 +116,25 @@ async function makeCopy() {
   console.log("Installing the copy's packages…");
   const install = await npm(["ci", "--no-audit", "--no-fund"]);
   if (!install.ok) throw new Error(`Could not install: ${install.output.slice(-1500)}`);
+}
+
+// A round that ended early: its changes are kept as a patch before the
+// copy goes. False when that failed: the copy must stay then.
+async function keepWork(): Promise<boolean> {
+  if (!await stat(COPY).catch(() => null)) return true;
+  try {
+    git(["add", "-A"], COPY);
+    const patch = execFileSync("git", ["diff", "--cached", "--binary", "HEAD"], { cwd: COPY, maxBuffer: 5e7, windowsHide: true });
+    if (patch.length) {
+      const file = path.resolve("logs", `improve-${new Date().toISOString().replace(/[:.]/g, "-")}.patch`);
+      await writeFile(file, patch);
+      console.log(`The unfinished changes are saved in ${file}`);
+    }
+    return true;
+  } catch {
+    console.log(`The unfinished changes are still in ${COPY}`);
+    return false;
+  }
 }
 
 // Only the folder this script made
@@ -193,7 +213,8 @@ async function main() {
     git(["commit", "-q", "-m", `Fill this page: fix fields missed on saved forms\n\nFields seen and filled on the saved forms: ${score}.`], COPY);
     await writeFile(SUMMARY, `${said}\n\n---- Checked by the app ----\n${result.replay}\n`);
   } finally {
-    await dropCopy();
+    // A cleanup problem must not hide what went wrong before it
+    if (await keepWork()) await dropCopy().catch(error => console.log(`Could not clean up ${COPY}: ${error.message}`));
   }
   await decide();
 }
