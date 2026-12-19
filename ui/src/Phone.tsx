@@ -8,7 +8,7 @@ export const isPhoneView = () =>
   !["127.0.0.1", "localhost"].includes(location.hostname) || new URLSearchParams(location.search).has("phone");
 
 type Note = { id: number; kind: string; title: string; body: string; createdAt: string };
-const ICON: Record<string, string> = { morning: "☀️", ready: "✅", issue: "🐞", reply: "📬", sent: "📤", code: "🔑" };
+const ICON: Record<string, string> = { morning: "☀️", ready: "✅", reply: "📬", sent: "📤", code: "🔑" };
 
 const keyBytes = (base64: string) => {
   const raw = atob((base64 + "=".repeat((4 - base64.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"));

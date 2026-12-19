@@ -103,7 +103,7 @@ export default function Setup({ start, onDone }: { start: ProfileData; onDone: (
         <p className="muted">Fill this in once. The app copies these answers into every application, so write them exactly as you would on a form. You can change everything later on the Profile screen.</p>
       </section>
 
-      <AboutApp first />
+      <AboutApp />
 
       <AiKeys />
 

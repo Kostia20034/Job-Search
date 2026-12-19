@@ -22,7 +22,6 @@ import { getProfile, updateProfile, replaceResume, getAnswers, forgetAnswer } fr
 import { loadJobFilters, saveJobFilters } from "../filters/jobFilters.js";
 import { ELIGIBLE_JOB_SQL } from "../filters/eligibility.js";
 import { progress } from "../services/runProgress.js";
-import { openIssues } from "../services/githubIssues.js";
 import { maxParallel } from "../auto_apply/applicationWorker.js";
 import { listNotifications, pushPublicKey, addPushSubscription, removePushSubscription } from "../services/notify.js";
 
@@ -101,8 +100,7 @@ async function today() {
   const [later, applied] = await Promise.all([savedJobs("later"), savedJobs("applied")]);
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
   const back = later.filter(j => new Date(j.savedAt) < startOfDay);
-  return { summary, counts, replies, jobs: [...back, ...jobs], later, applied, sending: await sendsWaiting(), autoSend: settings.autoSend,
-    issues: await openIssues() };
+  return { summary, counts, replies, jobs: [...back, ...jobs], later, applied, sending: await sendsWaiting(), autoSend: settings.autoSend };
 }
 
 // A job the user does not want: never queued or shown again

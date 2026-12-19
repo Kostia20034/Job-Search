@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { AiKeys } from "./Keys";
-import { AboutApp } from "./About";
+import { ReportProblem } from "./Report";
 import { GmailCard } from "./Gmail";
 import { JobFiltersCard } from "./JobFilters";
 import { themeChoice, setTheme, type ThemeChoice } from "./theme";
 import { api, currentToken, type Settings } from "./api";
 
 type Result = { ok?: boolean; started?: boolean; message: string };
-// Buttons that control the bot: run now, restart
+// The morning routine, now
 function BotControls() {
   const [message, setMessage] = useState("");
 
@@ -20,10 +20,9 @@ function BotControls() {
 
   return (
     <section className="card">
-      <h2>Bot</h2>
+      <h2>Run it now</h2>
       <div className="row">
         <button onClick={() => press("/run/daily", "Run the morning routine now? It finds new jobs and prepares applications.")}>Run morning routine now</button>
-        <button onClick={() => press("/run/restart", "Restart the bot? It's back in about 15 seconds.")}>🔄 Restart bot</button>
       </div>
       {message && <div className="message">{message}</div>}
     </section>
@@ -147,98 +146,12 @@ export default function SettingsScreen() {
       <GmailCard />
 
       <ReportProblem />
-      <AboutApp />
 
       <div className="row">
         <button className="primary" onClick={save}>Save</button>
         <span>{saved}</span>
       </div>
     </div>
-  );
-}
-
-// "Report a problem": the user writes down each problem; "Report on
-// GitHub" opens a new issue already filled with them (plus the app
-// version and system); "Save report" downloads the same text. Kept in
-// this browser until sent or saved.
-type Problem = { where: string; what: string; link: string; at: string };
-const PLACES = ["Installing", "Today / job list", "Greenhouse", "Lever", "Workday", "Ashby", "A company's own site", "Gmail", "Phone", "Something else"];
-
-// This list's places → the issue form's options
-const ISSUE_PLACE: Record<string, string> = {
-  "Installing": "Installing", "Today / job list": "Today / job list", "Greenhouse": "Greenhouse", "Lever": "Lever",
-  "Workday": "Workday", "Ashby": "Ashby", "A company's own site": "A company's own site (Fill this page)", "Gmail": "Gmail", "Phone": "Phone"
-};
-
-function ReportProblem() {
-  const [list, setList] = useState<Problem[]>(() => JSON.parse(localStorage.getItem("problems") ?? "[]"));
-  const [where, setWhere] = useState(PLACES[0]!);
-  const [what, setWhat] = useState("");
-  const [link, setLink] = useState("");
-  const [message, setMessage] = useState("");
-  const keep = (next: Problem[]) => { setList(next); localStorage.setItem("problems", JSON.stringify(next)); };
-
-  const add = () => {
-    keep([...list, { where, what: what.trim(), link: link.trim(), at: new Date().toLocaleString() }]);
-    setWhat(""); setLink(""); setMessage("");
-  };
-  const reportText = async () => {
-    const version = await api<{ current: string | null }>("/update").then(r => r.current?.slice(0, 7) ?? "unknown").catch(() => "unknown");
-    return [
-      `CS Basher problem report (version ${version}, ${navigator.platform})`,
-      "",
-      ...list.map((p, i) => [`${i + 1}. ${p.where} (${p.at})`, `   ${p.what.replace(/\n/g, "\n   ")}`, p.link ? `   Job: ${p.link}` : ""].filter(Boolean).join("\n"))
-    ].join("\n");
-  };
-  // A new GitHub issue with the form's fields filled in (the user
-  // still reads it and presses "Create" on GitHub)
-  const sendToGitHub = async () => {
-    const first = list[0]!;
-    const params = new URLSearchParams({
-      template: "problem.yml",
-      title: `${first.where}: ${first.what.split("\n")[0]!.slice(0, 70)}${list.length > 1 ? ` (+${list.length - 1} more)` : ""}`,
-      system: /Mac/i.test(navigator.platform) ? "Mac (Apple chip)" : "Windows 11",
-      where: ISSUE_PLACE[first.where] ?? "Other",
-      what: list.map(p => list.length > 1 ? `${p.where}: ${p.what}` : p.what).join("\n\n"),
-      link: list.find(p => p.link)?.link ?? "",
-      report: (await reportText()).slice(0, 4000)
-    });
-    window.open(`https://github.com/Kostia20034/Job-Search/issues/new?${params}`, "_blank", "noopener");
-    keep([]);
-    setMessage("GitHub opened with your report filled in. Check it and press Create.");
-  };
-  const save = async () => {
-    const text = await reportText();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-    a.download = `cs-basher-problems-${new Date().toISOString().slice(0, 10)}.txt`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    keep([]);
-    setMessage("Saved to your Downloads. Attach it to a new issue on GitHub.");
-  };
-
-  return (
-    <section className="card">
-      <h2>Something not working?</h2>
-      <p className="muted">Write down each problem as it happens, then press Report on GitHub: it opens with everything filled in, you press Create. (A free GitHub account is needed.)</p>
-      <div className="report-form">
-        <select value={where} onChange={e => setWhere(e.target.value)}>{PLACES.map(p => <option key={p}>{p}</option>)}</select>
-        <textarea rows={3} value={what} onChange={e => setWhat(e.target.value)} placeholder="What happened? What did you expect?" />
-        <input value={link} onChange={e => setLink(e.target.value)} placeholder="Job link (optional)" />
-        <button onClick={add} disabled={!what.trim()}>+ Add problem</button>
-      </div>
-      {list.length > 0 && (
-        <ol className="small">
-          {list.map((p, i) => <li key={i}><b>{p.where}:</b> {p.what} <a href="#" onClick={e => { e.preventDefault(); keep(list.filter((_, j) => j !== i)); }}>remove</a></li>)}
-        </ol>
-      )}
-      <div className="row">
-        <button className="primary" onClick={sendToGitHub} disabled={!list.length}>🐞 Report on GitHub ({list.length})</button>
-        <button onClick={save} disabled={!list.length}>📄 Save as a file</button>
-      </div>
-      {message && <p className="muted small">{message}</p>}
-    </section>
   );
 }
 
