@@ -9,13 +9,12 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { pool } from "../database/connection.js";
 import { loadProfile } from "../auto_apply/profile.js";
-import { validSettings, saveSettings, modeOf, withMode, MODES, type AppSettings, type Mode } from "../settings.js";
+import { validSettings, saveSettings, type AppSettings } from "../settings.js";
 import { loadLearning, forgetLesson, recordChoice } from "../filters/learning.js";
 import { queueChosenJob } from "../database/applicationRepository.js";
 import { todayJobs, savedJobs, restoreJob, jobDetails } from "./todayJobs.js";
 import { fillStats } from "../database/fillScore.js";
 import { cancelSend, sendsWaiting } from "../database/sendQueue.js";
-import { isPaused, setPaused } from "../services/pause.js";
 import { sentDetails } from "./sentDetails.js";
 import { skillTrends } from "./skillTrends.js";
 import { gmailStatus, startGmailConnect, disconnectGmail } from "../services/gmailConnect.js";
@@ -97,15 +96,15 @@ async function today() {
         WHERE r.outcome IN ('rejected', 'next_step', 'interview', 'assessment', 'offer')
         ORDER BY COALESCE(s.id::text, lower(COALESCE(r.company_hint, r.sender_domain))), r.outcome, r.received_at DESC
       ) t ORDER BY received_at DESC LIMIT 10`).then(r => r.rows).catch(() => []),
-    todayJobs(30, settings.dailyRun.pick === "you")
+    todayJobs(30)
   ]);
   // Saved for later: shown in their own list; ones saved before
   // today come back at the top of the cards
   const [later, applied] = await Promise.all([savedJobs("later"), savedJobs("applied")]);
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
   const back = later.filter(j => new Date(j.savedAt) < startOfDay);
-  return { summary, counts, replies, jobs: [...back, ...jobs], later, applied, mode: settings.mode, sending: await sendsWaiting(), paused: await isPaused(),
-    testMode: settings.autoSubmit.testMode === true, issues: await openIssues() };
+  return { summary, counts, replies, jobs: [...back, ...jobs], later, applied, sending: await sendsWaiting(), autoSend: settings.autoSend,
+    issues: await openIssues() };
 }
 
 // A job the user does not want: never queued or shown again (and
@@ -230,10 +229,9 @@ async function stats() {
   return { days, outcomes, platforms, timing, elsewhere, fill: await fillStats(), skills: await skillTrends() };
 }
 
-async function currentSettings(): Promise<AppSettings & { mode: Mode | "custom" }> {
+async function currentSettings(): Promise<AppSettings> {
   const info = (await loadProfile()).applicationInfo;
-  const settings = { dailyRun: info.dailyRun!, autoSubmit: info.autoSubmit! } as AppSettings;
-  return { ...settings, mode: modeOf(settings) };
+  return { dailyRun: info.dailyRun!, autoSend: info.autoSend === true } as AppSettings;
 }
 
 async function body(req: http.IncomingMessage, limit = 20000): Promise<any> {
@@ -272,7 +270,7 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   // asks every few seconds while something runs)
   else if (route === "GET /progress") {
     const waiting = (await pool.query(`SELECT count(*)::int AS n FROM applications WHERE status = 'queued'`)).rows[0].n;
-    json(res, 200, progress(waiting, maxParallel(), await isPaused()));
+    json(res, 200, progress(waiting, maxParallel()));
   }
   else if (route === "GET /status") json(res, 200, { startedAt: STARTED_AT });
   else if (route === "GET /gmail") json(res, 200, await gmailStatus());
@@ -309,8 +307,6 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   else if (route === "GET /push/key") json(res, 200, { key: await pushPublicKey() });
   else if (route === "POST /push/subscribe") json(res, 200, await addPushSubscription(await body(req)));
   else if (route === "POST /push/unsubscribe") json(res, 200, await removePushSubscription(String((await body(req)).endpoint ?? "")));
-  else if (route === "GET /pause") json(res, 200, { paused: await isPaused() });
-  else if (route === "POST /pause") json(res, 200, await setPaused((await body(req)).on === true));
   else if (req.method === "POST" && cancel) json(res, 200, await cancelSend(Number(cancel[1])));
   else if (req.method === "GET" && shown) {
     const details = await sentDetails(Number(shown[1]));
@@ -350,14 +346,9 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   else if (route === "GET /answers") json(res, 200, await getAnswers());
   else if (route === "POST /answers/forget") json(res, 200, await forgetAnswer((await body(req)).question));
   else if (route === "PUT /settings") {
-    const input = await body(req);
-    let settings = validSettings(input, await currentSettings());
-    // A mode change sets its switches; the rest stays as sent. Only
-    // setMode counts: "mode" read back from GET is ignored, so saving
-    // a switch by hand is never undone by the old mode.
-    if (Object.hasOwn(MODES, input?.setMode)) settings = withMode(settings, input.setMode as Mode);
+    const settings = validSettings(await body(req), await currentSettings());
     await saveSettings(settings);
-    json(res, 200, { ...settings, mode: modeOf(settings) });
+    json(res, 200, settings);
   } else if (route === "POST /run/daily" && actions.daily) {
     if (dailyRunning) {
       json(res, 200, { started: false, message: "The morning routine is already running." });

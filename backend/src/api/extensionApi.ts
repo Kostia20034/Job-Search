@@ -1,4 +1,3 @@
-import { isPaused, PAUSED_MESSAGE } from "../services/pause.js";
 import { saveFill } from "../database/fillScore.js";
 import { learnTyped } from "./learnAnswers.js";
 import { currentCompanyValue } from "../auto_apply/profileAnswers.js";
@@ -180,8 +179,6 @@ function refOf(ref: unknown): PageRef {
   };
 }
 
-const PAUSE_BLOCKS = new Set(["/api/greenhouse/data", "/api/workday/answers", "/api/page/answers", "/api/workday/auto-submit", "/api/workday/next", "/api/workday/account", "/api/workday/profile"]);
-
 export function startExtensionApi(): void {
   const token = process.env.EXTENSION_TOKEN;
   const port = Number(process.env.EXTENSION_API_PORT || 4317);
@@ -218,13 +215,6 @@ export function startExtensionApi(): void {
       }
 
       if (await handleUiApi(req, res, url, json)) return;
-      // Paused: the extension neither fills, clicks Submit nor opens jobs
-      const blocked = PAUSE_BLOCKS.has(url.pathname) || (req.method === "GET" && /^\/api\/applications\/\d+$/.test(url.pathname));
-      if (blocked && await isPaused()) {
-        return json(res, 200, url.pathname === "/api/workday/auto-submit"
-          ? { allowed: false, reason: PAUSED_MESSAGE }
-          : url.pathname === "/api/workday/next" ? { jobs: [], error: PAUSED_MESSAGE } : { error: PAUSED_MESSAGE, answers: [] });
-      }
 
       const match = url.pathname.match(/^\/api\/applications\/(\d+)(\/submitted)?$/);
 

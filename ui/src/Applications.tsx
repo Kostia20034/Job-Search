@@ -30,7 +30,7 @@ type Sent = {
   fields: { label: string; value: string; source: string }[]; coverLetter: boolean; byExtension: boolean;
 };
 const APPROVAL: Record<string, string> = {
-  auto: "sent by the app (your standing OK on Autopilot)", choice: "sent after you pressed Apply", review: "sent from the review window",
+  auto: "sent by the app (your standing OK in Settings)", choice: "sent after you pressed Apply", review: "sent from the review window",
   button: "you pressed Send in the app", telegram: "sent from Telegram", extension: "you pressed Submit in your browser", user: "you marked it as sent", email: "confirmed by the company's email"
 };
 const SOURCE_CLASS: Record<string, string> = { "AI draft": "src-ai", "Learned answer": "src-learned", "You": "src-you", "Agreement (you allowed it)": "src-agree" };
@@ -206,9 +206,9 @@ function ChangeAnswerTip() {
         <li><b>Answers</b> shows everything I filled and where each answer came from (your profile, a learned answer, an AI draft).</li>
         <li><b>Greenhouse:</b> press <b>Open &amp; fill</b>. The job opens in your own browser (also on the company's own site) and the extension fills what I prepared.
           Change anything there, then press Submit application; I record it as sent. Or press <b>Review</b> for a separate window with
-          <b> 💾 Save only</b> / <b>🚀 Save &amp; submit</b>. Nothing is sent until you do, or until Send / Autopilot sends it.</li>
+          <b> 💾 Save only</b> / <b>🚀 Save &amp; submit</b>. Nothing is sent until you do, or until it's sent by itself (Settings).</li>
         <li><b>Lever, Workday and company sites:</b> the form opens in your own browser, filled by the extension. Change anything there before you press the site's Submit.</li>
-        <li>Sending by itself in a minute (Autopilot or Apply)? Press <b>Cancel</b> under "Sending soon" on Today first, then Review.</li>
+        <li>Sending by itself in a minute? Press <b>Cancel</b> under "Sending soon" on Today first, then Review.</li>
       </ol>
       <p className="muted small">Your changes are remembered for the same question next time, except answers about one employer, pay, location, legal consent and work permission.</p>
     </details>

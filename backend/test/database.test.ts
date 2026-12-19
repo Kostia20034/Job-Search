@@ -183,6 +183,61 @@ test("queued Greenhouse sends keep Apply approval and respect revocation and Can
   assert.ok(rows.every(row => !row.form_data.sendAt && !row.form_data.sendVia));
 });
 
+// The one switch "Send finished applications for me"
+test("automatic sending: off sends and reserves nothing; on keeps to 10 a day", { skip }, async () => {
+  const { mkdtemp, copyFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { autoSubmitReady, sendDue } = await import("../src/services/applicationActions.js");
+  const { workdayAutoSubmit } = await import("../src/api/workday.js");
+  const setSwitch = (on: boolean) => client.query(`INSERT INTO settings (name, value) VALUES ('app', $1::jsonb)
+    ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify({ autoSend: on })]);
+  // The example profile, not the owner's own
+  const home = process.cwd();
+  const folder = await mkdtemp(path.join(tmpdir(), "send-"));
+  await copyFile("profile.example.json", path.join(folder, "profile.json"));
+  process.chdir(folder);
+  try {
+    const ids: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const app = await addApplication(await addJob("Switch", `Intern ${i}`, []), "Switch", `Intern ${i}`, "ready_for_review");
+      await client.query("UPDATE applications SET application_url = $2, form_data = $3::jsonb WHERE id = $1",
+        [app.id, `https://boards.greenhouse.io/switch/jobs/${9000 + i}`, i === 0 ? '{"chosen": true}' : "{}"]);
+      ids.push(Number(app.id));
+    }
+    const job = await addJob("Switchday", "Intern", []);
+    const workday = "https://switch.wd1.myworkdayjobs.com/careers/job/Chicago/Intern_JR777";
+    const wd = await addApplication(job, "Switchday", "Intern", "manual_review");
+    await client.query("UPDATE applications SET application_url = $2 WHERE id = $1", [wd.id, workday]);
+    await client.query("UPDATE jobs SET application_url = $2 WHERE id = $1", [job, workday]);
+    await client.query("INSERT INTO job_choices (job_id, choice, company_name, title) VALUES ($1, 'apply', 'Switchday', 'Intern')", [job]);
+    const waiting = async () => (await client.query(
+      "SELECT form_data->>'sendVia' AS via, count(*)::int AS n FROM applications WHERE id = ANY($1) AND form_data ? 'sendAt' GROUP BY 1 ORDER BY 1", [ids])).rows;
+
+    await setSwitch(false);
+    assert.deepEqual(await autoSubmitReady(ids), []);
+    assert.deepEqual(await waiting(), [], "Apply doesn't send either");
+    assert.equal((await workdayAutoSubmit(workday)).allowed, false);
+    assert.equal((await client.query("SELECT form_data ? 'workdaySend' AS used FROM applications WHERE id = $1", [wd.id])).rows[0].used, false);
+
+    await setSwitch(true);
+    assert.equal((await autoSubmitReady(ids)).length, 11);
+    assert.deepEqual(await waiting(), [{ via: "auto", n: 10 }, { via: "choice", n: 1 }]);
+    assert.deepEqual(await workdayAutoSubmit(workday, true), { allowed: true, reason: null, via: "choice" });
+
+    // Switched off with sends already due: they wait, unsent
+    await client.query("UPDATE applications SET form_data = form_data || '{\"sendAt\": \"2020-01-01T00:00:00Z\"}' WHERE id = ANY($1)", [ids.slice(0, 11)]);
+    await setSwitch(false);
+    await sendDue();
+    assert.deepEqual(await waiting(), [{ via: "auto", n: 10 }, { via: "choice", n: 1 }]);
+    const { rows } = await client.query("SELECT DISTINCT status FROM applications WHERE id = ANY($1)", [ids]);
+    assert.deepEqual(rows, [{ status: "ready_for_review" }]);
+  } finally {
+    process.chdir(home);
+    await client.query("DELETE FROM settings WHERE name = 'app'");
+    await client.query("UPDATE applications SET status = 'job_closed' WHERE company_name LIKE 'Switch%'");
+  }
+});
+
 test("Workday tabs share the last slot and confirmation counts only once", { skip }, async () => {
   const { reserveWorkdaySend } = await import("../src/api/workday.js");
   const ids: number[] = [];

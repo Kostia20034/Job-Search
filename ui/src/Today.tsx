@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { PauseButton, usePaused } from "./Pause";
-import { api, openJob, hasExtension, fillLever, MODES, type Job, type JobDetails, type Mode } from "./api";
+import { api, openJob, hasExtension, fillLever, type Job, type JobDetails } from "./api";
 
 type TodayData = {
   summary: null | { at: string; jobsFound: number | null; applying: number; newApplying: number; greenhouse: number; lever: number; extensionJobs: number };
@@ -10,8 +9,7 @@ type TodayData = {
   later: Job[];
   // Apply pressed, not confirmed sent yet
   applied?: Job[];
-  mode: Mode | "custom";
-  testMode?: boolean;
+  autoSend: boolean;
   sending: Sending[];
   // Owner only: open problem reports on GitHub
   issues?: { number: number; title: string; url: string; createdAt: string }[];
@@ -73,7 +71,7 @@ const clock = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); re
 // What the bot is doing now (the morning routine, then preparing
 // applications) and about when everything will be ready. Asks every
 // 3 s while something runs, every 15 s otherwise; onDone reloads Today.
-function RunProgress({ kick, onDone, paused }: { kick: number; onDone: () => void; paused: boolean }) {
+function RunProgress({ kick, onDone }: { kick: number; onDone: () => void }) {
   const [p, setP] = useState<Progress | null>(null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -135,8 +133,7 @@ function RunProgress({ kick, onDone, paused }: { kick: number; onDone: () => voi
           <b>{prep.done}</b> of <b>{total}</b> ready{prep.current.length ? <span className="muted"> · now: {prep.current.join(", ")}</span> : null}
         </p>
         <p className="muted small">
-          {paused ? "Paused: the one being filled finishes, then I wait for Resume."
-            : readyIn === null ? "Almost done…"
+          {readyIn === null ? "Almost done…"
             : readyIn <= 15_000 ? "Almost done…"
             : `All ready in about ${Math.max(1, Math.round(readyIn / 60000))} min (around ${new Date(prep.readyAt!).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}). You can close this; I'll notify your phone.`}
         </p>
@@ -225,7 +222,7 @@ const byApp = (job: Job) => job.platform === "greenhouse" || job.platform === "l
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 
-export default function Today({ name, onLoggedOut, onApplications, onSettings }: { name: string; onLoggedOut: () => void; onApplications: () => void; onSettings?: () => void }) {
+export default function Today({ name, onLoggedOut, onApplications }: { name: string; onLoggedOut: () => void; onApplications: () => void }) {
   const [data, setData] = useState<TodayData | null>(null);
   const [error, setError] = useState("");
   const [index, setIndex] = useState(0);
@@ -236,7 +233,6 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
   const [reading, setReading] = useState<number | null>(null);
   const [hidden, setHidden] = useState<Job[] | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const [paused, setPaused] = usePaused();
   // Swipe: how far the card is dragged (px), null when not dragging
   const [drag, setDrag] = useState<{ start: number; startY: number; dx: number; dy: number } | null>(null);
   // A phone (no extension) can't fill job forms: "later" keeps the job for the PC
@@ -282,7 +278,7 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
     }, 5000);
   };
 
-  // Apply: the OK to fill (and, in Manual mode, send) this one job.
+  // Apply: the OK to fill (and, with automatic sending on, send) this one job.
   // Greenhouse and Lever are prepared by the app; others open for the
   // extension (on the PC). On a phone, other jobs wait for the PC.
   const applyTo = useCallback((target: Job | undefined) => {
@@ -305,7 +301,7 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
         } else if (r.queued) {
           setNote(`Filling ${target.company} now. It shows up in Applications.`);
         } else {
-          setNote(`${target.company}: the app couldn't start filling it (paused, or already in Applications). It's under "Applied, not sent yet".`);
+          setNote(`${target.company}: the app couldn't start filling it (it's already in Applications). It's under "Applied, not sent yet".`);
         }
       })
       .catch(() => setNote(`⚠️ The app didn't answer, so ${target.company} stays here. Is it running? Try Apply again.`));
@@ -405,26 +401,18 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
         <div><b>{positive}</b><span>good replies</span></div>
       </section>
 
-      <RunProgress kick={kick} onDone={load} paused={paused === true} />
-
-      <PauseButton className="pause-button pause-phone" />
-      {paused && (
-        <section className="paused-banner">
-          <span className="grow">⏸ <b>Paused.</b> I'm not preparing, filling or sending anything{data.sending.length ? ` (${data.sending.length} waiting to send are held)` : ""}. The morning run waits too.</span>
-          <button className="primary" onClick={() => setPaused(false)}>Resume</button>
-        </section>
-      )}
+      <RunProgress kick={kick} onDone={load} />
 
       {data.sending.length > 0 && (
-        <SendingSoon items={data.sending} onDue={load} held={paused ? "paused" : data.testMode ? "test mode is on" : ""} onCancel={async s => {
+        <SendingSoon items={data.sending} onDue={load} held={data.autoSend ? "" : "automatic sending is off"} onCancel={async s => {
           await api(`/applications/${s.id}/cancel-send`, { method: "POST" }).catch(() => {});
           setData(d => d && { ...d, sending: d.sending.filter(x => x.id !== s.id) });
           setNote(`${s.company} won't be sent. It's under Applications if you change your mind.`);
         }} />
       )}
 
-      {data.testMode && (
-        <section className="notice">🧪 Test mode is on: I fill forms but send nothing by myself. Turn it off in Settings.</section>
+      {!data.autoSend && counts.ready > 0 && (
+        <section className="notice">I filled these but don't send them by myself. Want me to? Settings → Morning routine → "Send finished applications for me".</section>
       )}
 
       {!!data.issues?.length && (
@@ -452,11 +440,6 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
           <div className="section-head">
             <h2>Picked for you</h2>
             {left > 0 && <span className="muted small">{left} left · newest first, then best match</span>}
-            {data.mode && (
-              <button className="ghost small" onClick={onSettings} title="Change in Settings">
-                {data.mode === "custom" ? "⚙️ Custom" : MODES.filter(m => m[0] === data.mode).map(m => `${m[1]} ${m[2]}`)[0]}
-              </button>
-            )}
           </div>
           {job ? (
             <article
@@ -490,7 +473,7 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
                 </div>
                 <p className="muted small">
                   {job.savedAt ? `Saved for later on ${day(job.savedAt)}. ` : ""}
-                  {data.mode === "manual" && job.platform === "greenhouse" ? "Apply: I fill it and send it when every field is filled."
+                  {data.autoSend && job.platform === "greenhouse" ? "Apply: I fill it and send it when every field is filled."
                     : byApp(job) ? "Apply: I fill it; you check it and press Submit."
                     : !onPc ? "On your phone: Apply saves it for your PC."
                     : job.platform === "workday" ? "Apply opens it; I sign in and fill every step."
@@ -566,7 +549,7 @@ export default function Today({ name, onLoggedOut, onApplications, onSettings }:
             <ul className="lines">
               {summary.jobsFound !== null && <li><b>{summary.jobsFound}</b> new job postings found</li>}
               <li><b>{summary.applying}</b> applications started{summary.newApplying ? ` (${summary.newApplying} posted since yesterday)` : ""}</li>
-              {summary.greenhouse > 0 && <li><b>{summary.greenhouse}</b> on Greenhouse, sent by the app</li>}
+              {summary.greenhouse > 0 && <li><b>{summary.greenhouse}</b> on Greenhouse</li>}
               {summary.lever > 0 && <li><b>{summary.lever}</b> on Lever, filled for you to submit</li>}
               <li><b>{summary.extensionJobs}</b> on Workday and company sites, above</li>
             </ul>

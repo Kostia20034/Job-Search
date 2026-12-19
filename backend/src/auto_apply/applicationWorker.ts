@@ -1,4 +1,3 @@
-import { isPaused } from "../services/pause.js";
 import { claimNextApplication, updateApplicationStatus } from "../database/applicationRepository.js";
 import { pool } from "../database/connection.js";
 import { runApplication } from "./runApplication.js";
@@ -82,8 +81,7 @@ export async function runWorker() {
       requested = false;
       // Claims use FOR UPDATE SKIP LOCKED, so no application is
       // taken twice, even by parallel runs.
-      // Paused: nothing new is taken (the current one finishes)
-      await runInParallel(limit, async () => (await isPaused()) ? null : claimNextApplication(), processOne);
+      await runInParallel(limit, claimNextApplication, processOne);
       if (results.size) {
         console.log(`Queue done: ${summary(results)}`);
         // Verified Greenhouse applications go to auto-submit (standing

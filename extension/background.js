@@ -81,7 +81,7 @@ async function setStatus(text) {
 // Opens one application in a background tab and fills it
 async function fillApplication(id, resume) {
   const data = await (await api(`/api/applications/${id}`)).json();
-  // Paused in the app (or not found): no tab is opened
+  // Not found in the app: no tab is opened
   if (data.error) throw new Error(data.error);
 
   const tab = await chrome.tabs.create({ url: data.url, active: false });
@@ -261,7 +261,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       await chrome.tabs.remove(tab.id).catch(() => {});
       return { verified: true };
     },
-    // Standing approval to click Submit (profile autoSubmit.workday)
+    // Standing approval to click Submit (Settings: send finished applications)
     "wd-auto": () => api(`/api/workday/auto-submit?preview=${message.preview ? 1 : 0}&url=${encodeURIComponent(message.url)}`,
       { method: message.preview ? "GET" : "POST", cache: "no-store" }).then(r => r.json()),
     // Confirmation after Submit (clicked by the user, or by the

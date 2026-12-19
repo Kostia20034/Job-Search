@@ -7,7 +7,6 @@ import SettingsScreen from "./Settings";
 import Stats from "./Stats";
 import Profile from "./Profile";
 import { applyTheme, setTheme } from "./theme";
-import { PauseButton } from "./Pause";
 import { RestartButton } from "./Restart";
 import { CodeBox } from "./Gmail";
 import { PhoneApp, isPhoneView } from "./Phone";
@@ -115,7 +114,6 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <PauseButton />
         <RestartButton />
         <button className="theme-switch" onClick={() => setThemeState(setTheme(theme === "dark" ? "light" : "dark"))}>
           <Icon d={theme === "dark" ? ICON.sun : ICON.moon} />
@@ -124,7 +122,7 @@ export default function App() {
       </header>
       <main>
         <CodeBox />
-        {tab === "today" && <Today name={name} onLoggedOut={onLoggedOut} onApplications={() => setTab("applications")} onSettings={() => { setTab("more"); setMore("settings"); }} />}
+        {tab === "today" && <Today name={name} onLoggedOut={onLoggedOut} onApplications={() => setTab("applications")} />}
         {tab === "applications" && <Applications />}
         {tab === "more" && (
           <>

@@ -1,5 +1,5 @@
 
-import { savedSettings, validSettings, DEFAULT_SETTINGS } from "../settings.js";
+import { autoSendFrom, savedSettings, validSettings, DEFAULT_SETTINGS } from "../settings.js";
 import { readFile } from "node:fs/promises";
 
 export type Profile = {
@@ -98,23 +98,14 @@ export type Profile = {
       applications: number;
       // Favourite places: jobs there get a higher match score
       preferredLocations?: string[];
-      // Set in the web UI (src/settings.ts): who picks jobs, lowest match score,
+      // Set in the web UI (src/settings.ts): lowest match score,
       // oldest posting in days
-      pick?: "app" | "you";
       minScore?: number;
       maxAgeDays?: number;
     };
-    // Standing approval: fully verified applications on these
-    // platforms are submitted without a button press, up to the cap
-    autoSubmit?: {
-      greenhouse: boolean;
-      // Workday: the extension clicks Submit on the review page when
-      // no required field is empty (own daily cap of dailyCap)
-      workday?: boolean;
-      // Nothing is sent automatically (src/settings.ts)
-      testMode?: boolean;
-      dailyCap: number;
-    };
+    // Standing approval (src/settings.ts): the app sends finished
+    // Greenhouse applications and presses Workday's Submit by itself
+    autoSend?: boolean;
   };
 
   workAuthorization: {
@@ -140,16 +131,16 @@ export type Profile = {
 };
 
 // profile.json with the settings changed in the web UI laid over
-// applicationInfo (dailyRun, autoSubmit)
+// applicationInfo (dailyRun, autoSend)
 export async function loadProfile(): Promise<Profile> {
   const profile: Profile = JSON.parse(
     await readFile("profile.json", "utf8")
   );
-  const saved = await savedSettings();
+  const { saved, paused } = await savedSettings();
   const info = profile.applicationInfo;
-  const base = validSettings({ dailyRun: info.dailyRun, autoSubmit: info.autoSubmit }, DEFAULT_SETTINGS);
+  const base = validSettings({ dailyRun: info.dailyRun }, DEFAULT_SETTINGS);
   const settings = validSettings(saved, base);
+  info.autoSend = autoSendFrom(saved, info, paused);
   info.dailyRun = settings.dailyRun;
-  info.autoSubmit = settings.autoSubmit;
   return profile;
 }

@@ -4,7 +4,7 @@ import { AboutApp } from "./About";
 import { GmailCard } from "./Gmail";
 import { JobFiltersCard } from "./JobFilters";
 import { themeChoice, setTheme, type ThemeChoice } from "./theme";
-import { api, currentToken, MODES, type Mode, type Settings } from "./api";
+import { api, currentToken, type Settings } from "./api";
 
 type Lesson = { key: string; text: string; points: number; skips: number; applies: number };
 
@@ -53,7 +53,6 @@ function BotControls() {
         <button onClick={() => press("/run/restart", "Restart the bot? It's back in about 15 seconds.")}>🔄 Restart bot</button>
       </div>
       {message && <div className="message">{message}</div>}
-      <p className="muted small"><b>⏸ Pause everything</b> (left side) stops me from preparing, sending and filling until you press Resume. Use it when you got an offer or have enough interviews, when you want to check something before more goes out, when a site looks filled wrong, or when you're away. Your own buttons still work.</p>
     </section>
   );
 }
@@ -131,18 +130,6 @@ export default function SettingsScreen() {
   if (!s) return <div className="muted">{saved || "Loading…"}</div>;
 
   const daily = (patch: Partial<Settings["dailyRun"]>) => setS({ ...s, dailyRun: { ...s.dailyRun, ...patch } });
-  const auto = (patch: Partial<Settings["autoSubmit"]>) => setS({ ...s, autoSubmit: { ...s.autoSubmit, ...patch } });
-
-  // A mode is saved at once
-  const pickMode = async (mode: Mode) => {
-    try {
-      setS(await api<Settings>("/settings", { method: "PUT", body: JSON.stringify({ ...s, setMode: mode }) }));
-      setSaved("✅ Saved");
-    } catch {
-      setSaved("❌ Could not save");
-    }
-    setTimeout(() => setSaved(""), 2500);
-  };
 
   const save = async () => {
     try {
@@ -156,18 +143,6 @@ export default function SettingsScreen() {
 
   return (
     <div className="settings">
-      <section className="card">
-        <h2>How much should I do by myself?</h2>
-        <div className="modes">
-          {MODES.map(([mode, icon, name, text]) => (
-            <button key={mode} className={s.mode === mode ? "mode active" : "mode"} onClick={() => pickMode(mode)}>
-              <b>{icon} {name}</b><span>{text}</span>
-            </button>
-          ))}
-        </div>
-        {s.mode === "custom" && <p className="muted small">Custom: you changed the switches below by hand. Pick a mode to reset them.</p>}
-        <p className="muted small">I never send anything you didn't allow: in Autopilot, choosing it is your OK, up to the daily limit below. {saved}</p>
-      </section>
       <Learning />
       <BotControls />
       <AppUpdate />
@@ -186,7 +161,6 @@ export default function SettingsScreen() {
         <label>Places I like most (comma separated; jobs there get a higher match score)
           <input value={s.dailyRun.preferredLocations.join(", ")} onChange={e => daily({ preferredLocations: e.target.value.split(",").map(x => x.trim()) })} />
         </label>
-        <label className="toggle"><input type="checkbox" checked={s.dailyRun.pick === "you"} onChange={e => daily({ pick: e.target.checked ? "you" : "app" })} /> I pick the jobs myself on Today (the morning routine only finds them)</label>
         <label>Lowest match score I apply to (0 = any): <b>{s.dailyRun.minScore}</b>
           <input type="range" min={0} max={90} step={5} value={s.dailyRun.minScore} onChange={e => daily({ minScore: Number(e.target.value) })} />
         </label>
@@ -194,20 +168,8 @@ export default function SettingsScreen() {
           <input type="number" min={0} max={365} value={s.dailyRun.maxAgeDays} onChange={e => daily({ maxAgeDays: Number(e.target.value) })} />
         </label>
         <p className="muted small">On days with few new jobs I pick fewer instead of filling up with old ones.</p>
-      </section>
-
-      <section className="card">
-        <h2>Sending by myself</h2>
-        <ul className="send-summary">
-          <li>📤 <b>I send:</b> {s.autoSubmit.testMode ? "nothing (test mode is on)" : [s.autoSubmit.greenhouse && "Greenhouse", s.autoSubmit.workday && "Workday"].filter(Boolean).join(" and ") || "nothing by myself"}</li>
-          <li>👆 <b>You press Submit:</b> {["Lever", "company sites", !s.autoSubmit.workday && "Workday", !s.autoSubmit.greenhouse && "Greenhouse"].filter(Boolean).join(", ")}</li>
-        </ul>
-        <label className="toggle"><input type="checkbox" checked={s.autoSubmit.greenhouse} onChange={e => auto({ greenhouse: e.target.checked })} /> Greenhouse: send it when every field is filled</label>
-        <label className="toggle"><input type="checkbox" checked={s.autoSubmit.workday} onChange={e => auto({ workday: e.target.checked })} /> Workday: press Submit for me when nothing is red</label>
-        <label className="toggle"><input type="checkbox" checked={s.autoSubmit.testMode} onChange={e => auto({ testMode: e.target.checked })} /> 🧪 Test mode: fill forms, send nothing</label>
-        <label>Most I send per day (each platform)
-          <input type="number" min={0} max={30} value={s.autoSubmit.dailyCap} onChange={e => auto({ dailyCap: Number(e.target.value) })} />
-        </label>
+        <label className="toggle"><input type="checkbox" checked={s.autoSend} onChange={e => setS({ ...s, autoSend: e.target.checked })} /> <b>Send finished applications for me</b></label>
+        <p className="muted small">On: Greenhouse applications with every field filled go out after 1 minute (Cancel on Today), and I press Submit on Workday; at most 10 a day each. Off: I fill them, you send them. Lever and company sites: you always press Submit.</p>
       </section>
 
       <GmailCard />

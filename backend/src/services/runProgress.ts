@@ -87,7 +87,7 @@ export type Progress = {
 };
 
 // waiting: applications still queued (from the database)
-export function progress(waiting: number, parallel: number, paused: boolean): Progress {
+export function progress(waiting: number, parallel: number): Progress {
   const now = Date.now();
   const preparing = batch ? (() => {
     const running = [...batch.active.values()];
@@ -97,8 +97,7 @@ export function progress(waiting: number, parallel: number, paused: boolean): Pr
       done: batch.done,
       left,
       current: running.map(r => r.company),
-      // Paused: nothing new starts, so no time can be promised
-      readyAt: left && !paused ? new Date(now + ms).toISOString() : null
+      readyAt: left ? new Date(now + ms).toISOString() : null
     };
   })() : null;
   const step = countdown ? "countdown" : routine?.step ?? (batch ? "preparing" : null);

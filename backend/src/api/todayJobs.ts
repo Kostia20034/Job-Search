@@ -6,12 +6,10 @@ import { skillsIn } from "../filters/skills.js";
 import { fetchJobDescription } from "../fetchers/jobDescriptionFetcher.js";
 import { updateJobDescription } from "../database/jobRepository.js";
 
-// Jobs shown on Today. Normally the ones the user applies to through
-// the Chrome extension (Workday, Ashby and other company sites;
-// Greenhouse and Lever are picked by the daily run). In hands-on mode
-// (dailyRun.pick "you") Greenhouse and Lever jobs are shown too: Apply
-// on one prepares it. Every new job (posted today or yesterday) first,
-// then the best older ones up to `fill`, each by score.
+// Jobs shown on Today: the ones the user applies to through the Chrome
+// extension (Workday, Ashby and other company sites; Greenhouse and
+// Lever are picked by the daily run). Every new job (posted today or
+// yesterday) first, then the best older ones up to `fill`, each by score.
 
 export type TodayJob = {
   id: number;
@@ -31,18 +29,16 @@ const platformOf = (url: string): TodayJob["platform"] =>
   /myworkdayjobs\.com/i.test(url) ? "workday" : /ashbyhq\.com/i.test(url) ? "ashby"
     : /greenhouse\.io/i.test(url) ? "greenhouse" : /lever\.co/i.test(url) ? "lever" : "site";
 
-export async function todayJobs(fill = 10, includeAppPlatforms = false): Promise<TodayJob[]> {
-  // Extension jobs, and in hands-on mode Greenhouse / Lever jobs as a
-  // pool of their own (else the many company-site jobs crowd them out)
+export async function todayJobs(fill = 10): Promise<TodayJob[]> {
   // Try the first ordered candidates before running the costly eligibility
   // checks on the whole board. Fall back if that window didn't fill the pool.
-  async function pool60(appPlatforms: boolean) {
+  async function pool60() {
     const query = (limit: number | null) => pool.query(`
     SELECT j.id, j.company_name, j.title, j.application_url, j.locations, ${NEW_JOB_SQL} AS is_new,
            j.job_analysis->'required_skills' AS required_skills, j.description
     FROM (
       SELECT j.*, ${NEW_JOB_SQL} AS fresh FROM jobs j
-      WHERE j.active AND ${appPlatforms ? "" : "NOT "}${APP_PLATFORM_SQL}
+      WHERE j.active AND NOT ${APP_PLATFORM_SQL}
         AND j.application_url ILIKE 'https://%'
         AND NOT EXISTS (SELECT 1 FROM job_choices c WHERE c.job_id = j.id::text)
       ORDER BY fresh DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST, j.id
@@ -55,10 +51,7 @@ export async function todayJobs(fill = 10, includeAppPlatforms = false): Promise
     const first = await query(300);
     return first.length === 60 ? first : query(null);
   }
-  const [sites, boards, context] = await Promise.all([
-    pool60(false), includeAppPlatforms ? pool60(true) : [], rankContext()
-  ]);
-  const rows = [...sites, ...boards];
+  const [rows, context] = await Promise.all([pool60(), rankContext()]);
 
   // Best fit first, new jobs before older ones
   const scored = dropTwins(rows)

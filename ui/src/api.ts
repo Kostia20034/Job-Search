@@ -93,17 +93,9 @@ export type Application = {
   outcome: string | null; filled: number; required: number; updatedAt: string; submittedAt: string | null;
   problem: string | null; coverLetter: boolean; actions: ("review" | "submit" | "retry" | "not-sent" | "sent")[];
 };
-export type Mode = "autopilot" | "manual";
 export type Settings = {
   dailyRun: { enabled: boolean; time: string; applications: number; preferredLocations: string[];
-    pick: "app" | "you"; minScore: number; maxAgeDays: number };
-  autoSubmit: { greenhouse: boolean; workday: boolean; dailyCap: number; testMode: boolean };
-  // Read only; a change is sent as setMode
-  mode: Mode | "custom";
+    minScore: number; maxAgeDays: number };
+  // Finished applications are sent without a button press
+  autoSend: boolean;
 };
-
-// How much the app does by itself, in plain words
-export const MODES: [Mode, string, string, string][] = [
-  ["autopilot", "🚀", "Autopilot", "I pick jobs, fill them, and send the Greenhouse ones I could fill completely. Workday and other sites wait for you (unless you turn on Workday below)."],
-  ["manual", "🎮", "Manual", "I suggest jobs. You read about each one and press Apply; I fill it and send it (Lever and company sites: you press Submit)."]
-];

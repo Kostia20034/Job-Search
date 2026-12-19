@@ -43,7 +43,7 @@
   await sleep(300);
 
   const data = await send({ type: "gh-data", url: location.href });
-  // Not prepared by the app (or paused): the page is left alone
+  // Not prepared by the app: the page is left alone
   if (!data || data.none || data.error || !Array.isArray(data.fields)) return;
 
   const byId = id => document.getElementById(id) || document.getElementById(`${id}[]`);

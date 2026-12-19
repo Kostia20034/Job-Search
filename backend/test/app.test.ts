@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validAction } from "../src/assistant/assistant.js";
-import { modeOf, withMode, DEFAULT_SETTINGS } from "../src/settings.js";
+import { autoSendFrom, validSettings, DEFAULT_SETTINGS } from "../src/settings.js";
 
 // The assistant may only propose listed actions with sane values
 test("assistant actions", () => {
@@ -19,31 +19,33 @@ test("assistant actions", () => {
   assert.ok(validAction({ type: "link", url: "https://console.groq.com/keys" }));
 });
 
-test("modes", () => {
-  assert.equal(modeOf(withMode(DEFAULT_SETTINGS, "autopilot")), "autopilot");
-  const manual = withMode(DEFAULT_SETTINGS, "manual");
-  assert.deepEqual([manual.dailyRun.pick, manual.autoSubmit.greenhouse, manual.autoSubmit.workday], ["you", false, false]);
-  // Other settings are kept
-  assert.equal(manual.dailyRun.time, DEFAULT_SETTINGS.dailyRun.time);
-  assert.equal(modeOf(manual), "manual");
-  // A switch changed by hand: custom (also the old Co-pilot switches)
-  assert.equal(modeOf({ ...manual, autoSubmit: { ...manual.autoSubmit, greenhouse: true } }), "custom");
-  assert.equal(modeOf({ ...manual, dailyRun: { ...manual.dailyRun, pick: "app" } }), "custom");
-  assert.deepEqual(validAction({ type: "setting", name: "mode", value: "manual" }), { type: "setting", name: "mode", value: "manual" });
-  assert.equal(validAction({ type: "setting", name: "mode", value: "yolo" }), null);
+// One sending switch replaced modes, a switch per platform, test mode
+// and pause: an update never starts sending what was not allowed
+test("automatic sending after an update", () => {
+  const on = { greenhouse: true, workday: true, dailyCap: 10, testMode: false };
+  const old = (autoSubmit: object, pick = "app", paused = false) => autoSendFrom({ dailyRun: { pick }, autoSubmit }, {}, paused);
+  assert.equal(old(on), true);
+  assert.equal(old({ ...on, workday: false }), false);
+  assert.equal(old({ ...on, greenhouse: false }), false);
+  assert.equal(old({ ...on, testMode: true }), false);
+  assert.equal(old(on, "you"), false);
+  assert.equal(old(on, "app", true), false);
+  // Never changed in the app: profile.json's old values; a new copy is off
+  assert.equal(autoSendFrom({}, { autoSubmit: on }, false), true);
+  assert.equal(autoSendFrom({}, { autoSubmit: on, dailyRun: { pick: "you" } }, false), false);
+  assert.equal(autoSendFrom({}, {}, false), false);
+  // The new switch wins once it is saved
+  assert.equal(autoSendFrom({ autoSend: false, autoSubmit: on }, {}, false), false);
+  assert.equal(autoSendFrom({ autoSend: true }, {}, true), true);
 });
 
-test("Autopilot never turns on Workday's Submit; Manual turns it off", async () => {
-  const { DEFAULT_SETTINGS, withMode, modeOf } = await import("../src/settings.js");
-  const off = withMode(DEFAULT_SETTINGS, "autopilot");
-  assert.equal(off.autoSubmit.workday, false);
-  assert.equal(modeOf(off), "autopilot");
-  // The user's own switch is kept, and it is still Autopilot
-  const on = withMode({ ...off, autoSubmit: { ...off.autoSubmit, workday: true } }, "autopilot");
-  assert.equal(on.autoSubmit.workday, true);
-  assert.equal(modeOf(on), "autopilot");
-  assert.equal(withMode(on, "manual").autoSubmit.workday, false);
-  assert.equal(modeOf({ ...withMode(on, "manual"), autoSubmit: { ...on.autoSubmit, greenhouse: false } }), "custom");
+test("the sending switch is saved, and only as on or off", () => {
+  assert.equal(DEFAULT_SETTINGS.autoSend, false);
+  assert.equal(validSettings({ autoSend: true }, DEFAULT_SETTINGS).autoSend, true);
+  assert.equal(validSettings({ autoSend: "yes" }, DEFAULT_SETTINGS).autoSend, false);
+  assert.deepEqual(validAction({ type: "setting", name: "autoSend", value: true }), { type: "setting", name: "autoSend", value: true });
+  assert.equal(validAction({ type: "setting", name: "autoSend", value: "on" }), null);
+  assert.equal(validAction({ type: "setting", name: "mode", value: "manual" }), null);
 });
 
 test("Update never overwrites personal files", async () => {
@@ -76,22 +78,21 @@ test("time until applications are ready", async () => {
   // Running longer than usual: still a few seconds, never negative
   assert.equal(remainingMs([5 * min], 0, 1, 2 * min), 10_000);
 
-  assert.equal(progress(0, 1, false).running, false);
+  assert.equal(progress(0, 1).running, false);
   routineStep("jobs");
-  assert.equal(progress(0, 1, false).step, "jobs");
+  assert.equal(progress(0, 1).step, "jobs");
   routineStep(null);
   batchStarted();
   applicationStarted(1, "Acme");
-  let p = progress(2, 1, false);
+  let p = progress(2, 1);
   assert.equal(p.step, "preparing");
   assert.deepEqual([p.preparing?.done, p.preparing?.left, p.preparing?.current], [0, 3, ["Acme"]]);
   assert.ok(p.preparing?.readyAt);
-  assert.equal(progress(2, 1, true).preparing?.readyAt, null);
   applicationFinished(1);
-  p = progress(0, 1, false);
+  p = progress(0, 1);
   assert.deepEqual([p.preparing?.done, p.preparing?.left, p.preparing?.readyAt], [1, 0, null]);
   batchFinished();
-  assert.equal(progress(0, 1, false).running, false);
+  assert.equal(progress(0, 1).running, false);
 });
 
 // The phone note when a batch is ready: counts only
@@ -117,11 +118,11 @@ test("morning routine countdown", async () => {
   const { countdownBeforeRun, decideCountdown, progress } = await import("../src/services/runProgress.js");
   assert.equal(decideCountdown(true), false);
   const cancelled = countdownBeforeRun(60_000);
-  assert.equal(progress(0, 1, false).step, "countdown");
-  assert.ok(progress(0, 1, false).startsAt);
+  assert.equal(progress(0, 1).step, "countdown");
+  assert.ok(progress(0, 1).startsAt);
   assert.equal(decideCountdown(false), true);
   assert.equal(await cancelled, false);
-  assert.equal(progress(0, 1, false).running, false);
+  assert.equal(progress(0, 1).running, false);
   const started = countdownBeforeRun(60_000);
   decideCountdown(true);
   assert.equal(await started, true);

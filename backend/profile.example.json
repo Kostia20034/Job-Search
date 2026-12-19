@@ -71,11 +71,7 @@
       "time": "08:00",
       "applications": 5
     },
-    "autoSubmit": {
-      "greenhouse": false,
-      "workday": false,
-      "dailyCap": 5
-    }
+    "autoSend": false
   },
   "workAuthorization": {
     "authorizedToWorkInUS": null,

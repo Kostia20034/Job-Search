@@ -1,3 +1,4 @@
+import { AUTO_SEND_CAP } from "../settings.js";
 import { pool } from "../database/connection.js";
 
 export type { ExtensionQuestion } from "./extensionAnswers.js";
@@ -169,11 +170,10 @@ export async function workdayApplicationId(url: string): Promise<number | null> 
 }
 
 // Approval for the extension to click Submit on this job: the user
-// pressed Apply on it in manual mode ("choice"), or the standing
-// approval profile autoSubmit.workday under the daily cap ("auto")
+// pressed Apply on it ("choice"), or the standing approval under the
+// daily cap ("auto"). Neither while automatic sending is off.
 export async function workdayAutoSubmit(url: string, preview = false): Promise<{ allowed: boolean; reason: string | null; via?: "auto" | "choice" }> {
-  const settings = (await loadProfile()).applicationInfo.autoSubmit;
-  if (settings?.testMode) return { allowed: false, reason: "Test mode: I fill, you decide whether to send" };
+  if ((await loadProfile()).applicationInfo.autoSend !== true) return { allowed: false, reason: "Automatic sending is off in Settings" };
 
   const [app] = await findByKey("applications", url);
   if (!app) return { allowed: false, reason: "The app does not know this job" };
@@ -187,8 +187,7 @@ export async function workdayAutoSubmit(url: string, preview = false): Promise<{
     chosen = !!picked.rowCount;
   }
 
-  if (!chosen && !settings?.workday) return { allowed: false, reason: "Auto-submit for Workday is off in the profile" };
-  return reserveWorkdaySend(Number(app.id), chosen ? "choice" : "auto", settings?.dailyCap ?? 0, preview);
+  return reserveWorkdaySend(Number(app.id), chosen ? "choice" : "auto", AUTO_SEND_CAP, preview);
 }
 
 // The countdown only previews permission. Serialize the final count and

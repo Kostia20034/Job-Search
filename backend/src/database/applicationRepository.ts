@@ -57,8 +57,8 @@ export async function enqueueJobs(
   return { rows: result.rows, newJobs: picked.filter(j => j.is_new).length };
 }
 
-// A job the user chose on Today (manual mode): prepared next, and
-// sent when fully filled (the Apply press is the approval, "chosen")
+// A job the user chose on Today: prepared next, and (while automatic
+// sending is on) sent when fully filled (the Apply press is the approval, "chosen")
 export async function queueChosenJob(jobId: number): Promise<number | null> {
   const result = await pool.query(`
     INSERT INTO applications (job_id, company_name, title, application_url, form_data)

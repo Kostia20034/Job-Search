@@ -1,5 +1,4 @@
 import "dotenv/config";
-import { isPaused } from "./services/pause.js";
 import { applicationAction, setStartWorker, startSendQueue } from "./services/applicationActions.js";
 import { loadProfile } from "./auto_apply/profile.js";
 import { scheduleDaily, recordRun } from "./scheduler.js";
@@ -60,11 +59,7 @@ async function routineSteps() {
 
   routineStep("picking");
   const daily = await dailySettings();
-  // Manual mode: the user picks on Today; nothing is queued here
-  const youPick = daily.pick === "you";
-  const { rows, newJobs } = youPick
-    ? { rows: [] as any[], newJobs: 0 }
-    : await enqueueJobs(daily.applications, { minScore: daily.minScore, maxAgeDays: daily.maxAgeDays });
+  const { rows, newJobs } = await enqueueJobs(daily.applications, { minScore: daily.minScore, maxAgeDays: daily.maxAgeDays });
   const greenhouse = rows.filter(r => /greenhouse\.io/i.test(r.application_url)).length;
 
   // Company replies (Gmail, when connected)
@@ -104,7 +99,7 @@ async function routineSteps() {
   await notify("morning", "Good morning",
     [
       jobsFound === null ? "I couldn't check for new jobs." : `${jobsFound} new job postings.`,
-      rows.length ? `Applying to ${rows.length} job(s) for you.` : youPick ? "Pick today's jobs on your PC." : "",
+      rows.length ? `Applying to ${rows.length} job(s) for you.` : "",
       extensionJobs ? `${extensionJobs} job(s) wait for you on the PC (Workday and company sites).` : "",
       replyList?.length ? `${replyList.length} new company repl${replyList.length === 1 ? "y" : "ies"}.` : "",
       testsDue.length ? `Test due soon: ${testsDue.join(", ")}.` : ""
@@ -142,18 +137,14 @@ async function main() {
       await dailyOnce();
     },
     countdown: (go: boolean) => decideCountdown(go),
-    // Manual: a Greenhouse or Lever job chosen on Today is prepared now
+    // A Greenhouse or Lever job chosen on Today is prepared now
     prepare: () => { void runWorker().catch(console.error); },
     replies: () => checkReplies(),
     application: applicationAction,
     restart: restartBot
   });
 
-  // Paused: the morning run waits and runs after Resume the same day
-  scheduleDaily(async () => {
-    const daily = await dailySettings();
-    return { ...daily, enabled: daily.enabled && !(await isPaused()) };
-  }, LAST_RUN_FILE, async () => {
+  scheduleDaily(dailySettings, LAST_RUN_FILE, async () => {
     // A minute's notice on Today: Start now or Cancel (today's run
     // is then skipped)
     if (await countdownBeforeRun(60_000)) await dailyOnce();

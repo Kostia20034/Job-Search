@@ -2,7 +2,7 @@ import { pool } from "../database/connection.js";
 import { runApplication } from "../auto_apply/runApplication.js";
 import { platformFor } from "../auto_apply/platforms.js";
 import { loadProfile } from "../auto_apply/profile.js";
-import { isPaused } from "./pause.js";
+import { AUTO_SEND_CAP } from "../settings.js";
 import { claimSend, dueSends, SEND_DELAY_MINUTES, waitingToSend } from "../database/sendQueue.js";
 import { gmailConnected, waitForEmailCode, GREENHOUSE_CODE } from "./gmailCodes.js";
 import { waitForCode } from "./codeRequests.js";
@@ -10,8 +10,8 @@ import { notify } from "./notify.js";
 
 // What the app does with a prepared application when the user presses a
 // button in the web UI (Review, Send, Try again, "I sent it", "Not
-// sent"), and the Greenhouse applications it sends by itself (auto-send
-// and the 10-minute send queue).
+// sent"), and the Greenhouse applications it sends by itself (the
+// send queue).
 
 type Row = {
   id: number;
@@ -24,7 +24,7 @@ type Row = {
     validation?: { filled?: number; required?: number };
     unresolved?: { required?: boolean }[];
     submission?: { clickedAt?: string };
-    // Manual mode: the user pressed Apply on this job
+    // The user pressed Apply on this job
     chosen?: boolean;
     sendCancelled?: boolean;
   };
@@ -110,19 +110,19 @@ async function review(id: number) {
 }
 
 // via: "button" (the user's Send button in the app), "auto" (standing
-// approval) or "choice" (Manual's Apply)
+// approval) or "choice" (Apply on Today). The last two only while
+// automatic sending is on.
 async function submitOne(id: number, via: "button" | "auto" | "choice" = "button"): Promise<string> {
   let standingAllowed = false;
   if (via !== "button") {
-    if (await isPaused()) return `Paused: #${id}`;
-    const settings = (await loadProfile()).applicationInfo.autoSubmit;
-    if (settings?.testMode) return `Test mode: #${id}`;
-    standingAllowed = via === "auto" && !!settings?.greenhouse && await autoSubmittedToday() < settings.dailyCap;
+    // Switched off: it keeps its place and waits (Today: held)
+    if (!await autoSendOn()) return `Automatic sending is off: #${id}`;
+    standingAllowed = via === "auto" && await autoSubmittedToday() < AUTO_SEND_CAP;
   }
   const app = await claimSend(id, via, standingAllowed);
 
   if (!app && via === "auto" && !standingAllowed) {
-    return `⏸ #${id}: Greenhouse auto-send is off or the daily limit is reached, left for you`;
+    return `⏸ #${id}: the daily limit is reached, left for you`;
   }
 
   if (!app) {
@@ -187,6 +187,8 @@ function queueSubmissions(ids: number[]) {
   }
 }
 
+const autoSendOn = async () => (await loadProfile()).applicationInfo.autoSend === true;
+
 async function autoSubmittedToday(): Promise<number> {
   const result = await pool.query(`
     SELECT COUNT(*)::int AS n FROM applications
@@ -199,14 +201,12 @@ async function autoSubmittedToday(): Promise<number> {
 }
 
 // Verified Greenhouse applications from a batch: the ones the user
-// chose (Manual's Apply) and, with the standing approval, up to the
-// daily cap. They are not sent now: each gets a send time a minute
+// chose (Apply on Today) and the routine's own, up to the daily cap;
+// none while automatic sending is off. They are not sent now: each gets a send time a minute
 // ahead (form_data.sendAt) and is sent by startSendQueue unless the
 // user cancels it. Returns the ids that will be sent.
 export async function autoSubmitReady(ids: number[]): Promise<number[]> {
-  const settings = (await loadProfile()).applicationInfo.autoSubmit;
-
-  if (!ids.length || settings?.testMode) return [];
+  if (!ids.length || !await autoSendOn()) return [];
 
   const ready = (await load(ids)).filter(row =>
     row.status === "ready_for_review" &&
@@ -214,12 +214,11 @@ export async function autoSubmitReady(ids: number[]): Promise<number[]> {
     !row.form_data?.sendCancelled
   );
 
-  // Manual mode: the user pressed Apply on this very job (approval
+  // The user pressed Apply on this very job (approval
   // via "choice"); outside the daily cap
   const picked = ready.filter(row => row.form_data?.chosen === true).map(row => row.id);
 
-  const cap = settings?.dailyCap ?? 0;
-  const remaining = settings?.greenhouse ? cap - await autoSubmittedToday() - await waitingToSend("auto") : 0;
+  const remaining = AUTO_SEND_CAP - await autoSubmittedToday() - await waitingToSend("auto");
   const standing = ready
     .filter(row => !picked.includes(row.id))
     .slice(0, Math.max(0, remaining))
@@ -239,39 +238,38 @@ export async function autoSubmitReady(ids: number[]): Promise<number[]> {
 }
 
 // Every 30 seconds: sends the applications whose minute is over.
-// Held (not dropped) while paused or in test mode. Each send claims its row when its turn comes.
-export function startSendQueue(): void {
-  let checking = false;
-  const check = async () => {
-    if (checking) return;
-    checking = true;
-    try {
-      if (await isPaused()) return;
-      const settings = (await loadProfile()).applicationInfo.autoSubmit;
-      if (settings?.testMode) return;
+// Held (not dropped) while automatic sending is off. Each send claims its row when its turn comes.
+let checking = false;
+export async function sendDue(): Promise<void> {
+  if (checking) return;
+  checking = true;
+  try {
+    if (!await autoSendOn()) return;
 
-      const due = await dueSends();
-      if (!due.length) return;
+    const due = await dueSends();
+    if (!due.length) return;
 
-      const lines: string[] = [];
-      for (const { id, via } of due) {
-        lines.push(await oneAtATime(() => submitOne(id, via)).catch(error => `❌ #${id}: ${String(error).slice(0, 200)}`));
-      }
-      const rows = await load(due.map(d => d.id));
-      const sent = rows.filter(r => r.status === "submitted");
-      console.log(`Send queue: ${lines.join(" | ")}`);
-      if (sent.length) {
-        await notify("sent", `Sent ${sent.length} application${sent.length === 1 ? "" : "s"}`,
-          sent.map(r => `${r.company_name}: ${r.title}`).join("\n"));
-      }
-    } catch (error) {
-      console.error("Send queue check failed:", error instanceof Error ? error.message : error);
-    } finally {
-      checking = false;
+    const lines: string[] = [];
+    for (const { id, via } of due) {
+      lines.push(await oneAtATime(() => submitOne(id, via)).catch(error => `❌ #${id}: ${String(error).slice(0, 200)}`));
     }
-  };
-  setInterval(check, 30_000);
-  void check();
+    const rows = await load(due.map(d => d.id));
+    const sent = rows.filter(r => r.status === "submitted");
+    console.log(`Send queue: ${lines.join(" | ")}`);
+    if (sent.length) {
+      await notify("sent", `Sent ${sent.length} application${sent.length === 1 ? "" : "s"}`,
+        sent.map(r => `${r.company_name}: ${r.title}`).join("\n"));
+    }
+  } catch (error) {
+    console.error("Send queue check failed:", error instanceof Error ? error.message : error);
+  } finally {
+    checking = false;
+  }
+}
+
+export function startSendQueue(): void {
+  setInterval(sendDue, 30_000);
+  void sendDue();
 }
 
 // startWorker runs the preparation queue (used by Retry)
