@@ -3,11 +3,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { requiresClearance } from "../src/filters/eligibility.js";
 import { matchJob, onResume } from "../src/filters/matchScore.js";
+import { serverOf } from "../src/services/candidateDescriptions.js";
 import { jobKey } from "../src/database/manualApplications.js";
 import { cleanTitle, smartRecruitersCompany, boardTitle } from "../src/api/pageApplications.js";
 import { skillsIn } from "../src/filters/skills.js";
 import { cleanJobFilters } from "../src/filters/jobFilters.js";
-import { pickJobs } from "../src/filters/ranking.js";
+import { pickJobs, rankJob } from "../src/filters/ranking.js";
 import { validSettings, DEFAULT_SETTINGS } from "../src/settings.js";
 import { payIn } from "../src/api/todayJobs.js";
 
@@ -23,18 +24,21 @@ test("eligibility", () => {
 
 // Match score and skills named in a description
 test("match score", () => {
-  const context = {
-    resumeText: "Skills: Java, TypeScript, Node.js, PostgreSQL, React, C++, Playwright, Linux",
-    preferredLocations: ["Chicago", "Remote"],
-    relocation: false
-  };
-  const backend = matchJob({ title: "Backend Software Engineer Intern", locations: ["Chicago, IL"], isNew: true, requiredSkills: ["TypeScript", "Node.js", "Go"] }, context);
-  const other = matchJob({ title: "Data Engineer", locations: ["Austin, TX"], isNew: false, requiredSkills: ["Scala", "Spark"] }, context);
-  assert.ok(backend.score > other.score, `${backend.score} > ${other.score}`);
-  assert.ok(backend.score >= 85 && backend.score <= 100, String(backend.score));
-  assert.deepEqual(backend.newSkills, ["Go"]);
-  assert.ok(backend.reasons.includes("Backend role") && backend.reasons.includes("In Chicago") && backend.reasons.includes("Entry level"));
-  assert.equal(matchJob({ title: "Software Engineer", locations: ["Remote in USA"], isNew: false, requiredSkills: null }, context).reasons.includes("Remote"), true);
+  const resume = "Skills: Java, TypeScript, Node.js, PostgreSQL, React, C++, Playwright, Linux";
+  // Only the job's skills count: the share that is on the resume
+  const match = matchJob(["TypeScript", "Node.js", "Playwright", "Go"], resume);
+  assert.equal(match.score, 75);
+  assert.deepEqual(match.newSkills, ["Go"]);
+  assert.deepEqual(match.reasons, ["You have 3 of 4 skills: TypeScript, Node.js, Playwright"]);
+  assert.equal(matchJob(["Scala", "Spark", "Kafka"], resume).score, 0);
+  // One named skill is not a full match; no known skills, no score
+  assert.equal(matchJob(["Java"], resume).score, 33);
+  assert.equal(matchJob([], resume).score, null);
+  assert.equal(matchJob(null, resume).score, null);
+  // A tester job scores like any other job with these skills
+  const row = { id: 1, company_name: "A", application_url: "", locations: [], is_new: false, required_skills: null, description: "Java, Playwright and Linux" };
+  assert.equal(rankJob({ ...row, title: "Software Tester" }, { resumeText: resume }).score, 100);
+  assert.equal(rankJob({ ...row, title: "Backend Engineer" }, { resumeText: resume }).score, 100);
 
   // "Java" is not "JavaScript"; "C++" is not "C"
   assert.equal(onResume("Java", "JavaScript only"), false);
@@ -43,6 +47,15 @@ test("match score", () => {
     skillsIn("You will build REST APIs in Java and Spring Boot on AWS, deployed with Docker. Located in Washington, D.C. Spring 2027 start."),
     ["Java", "Spring Boot", "REST", "AWS", "Docker"]
   );
+});
+
+// Descriptions: one server's "too many requests" doesn't stop the others
+test("servers for rate limits", () => {
+  assert.equal(serverOf("https://acme.wd1.myworkdayjobs.com/en-US/x/job/1"), "wd1.myworkdayjobs.com");
+  assert.equal(serverOf("https://globex.wd1.myworkdayjobs.com/x/job/2"), "wd1.myworkdayjobs.com");
+  assert.equal(serverOf("https://globex.wd501.myworkdayjobs.com/x/job/2"), "wd501.myworkdayjobs.com");
+  assert.equal(serverOf("https://wd5.myworkdaysite.com/recruiting/a/b/job/3"), "wd5.myworkdaysite.com");
+  assert.equal(serverOf("https://job-boards.greenhouse.io/acme/jobs/1"), "greenhouse.io");
 });
 
 // Company career sites: form steps are the same job; titles from the page
@@ -67,13 +80,13 @@ test("career site job keys and titles", () => {
 
 // The daily run's pick: new first, then by score, minimum score
 test("daily job pick", () => {
-  const job = (id: number, score: number, isNew = false) => ({ id, score, is_new: isNew });
-  const jobs = [job(1, 40, true), job(2, 90, true), job(3, 70), job(4, 95), job(5, 60), job(6, 30)];
+  const job = (id: number, score: number | null, isNew = false) => ({ id, score, is_new: isNew });
+  const jobs = [job(1, 40, true), job(2, 90, true), job(3, 70), job(4, 95), job(5, 60), job(6, 30), job(7, null, true)];
   const ids = (list: { id: number }[]) => list.map(j => j.id);
   // limit 3, score at least 50: the new one, then the best older ones
   assert.deepEqual(ids(pickJobs(jobs, 3, { minScore: 50 })), [2, 4, 3]);
   // Without a minimum, new jobs always come first, even beyond the limit
-  assert.deepEqual(ids(pickJobs(jobs, 1, { minScore: 0 })), [2, 1]);
+  assert.deepEqual(ids(pickJobs(jobs, 1, { minScore: 0 })), [2, 1, 7], "unknown skills last, and only without a minimum");
 });
 
 test("pay in a posting", () => {

@@ -14,11 +14,9 @@ CREATE TABLE IF NOT EXISTS jobs (
     locations TEXT[] NOT NULL DEFAULT '{}',
     application_url TEXT NOT NULL,
 
-    -- Status and ranking
+    -- Status
     active BOOLEAN NOT NULL,
     is_visible BOOLEAN NOT NULL,
-    priority SMALLINT NOT NULL DEFAULT 0
-        CHECK (priority BETWEEN 0 AND 100),
 
     -- Timestamps
     posted_at TIMESTAMPTZ,
@@ -43,8 +41,8 @@ CREATE TABLE IF NOT EXISTS jobs (
 );
 
 -- Speed up retrieval of relevant open jobs
-CREATE INDEX IF NOT EXISTS idx_jobs_priority
-ON jobs (priority DESC, posted_at DESC)
+CREATE INDEX IF NOT EXISTS idx_jobs_open
+ON jobs (posted_at DESC)
 WHERE active = TRUE AND is_visible = TRUE;
 
 -- One row per application.

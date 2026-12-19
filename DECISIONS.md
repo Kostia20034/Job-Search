@@ -177,13 +177,24 @@ removed.
 places things could go wrong; the web UI already does everything, and
 missed fields are fixed by the developer from `npm run issues`.
 
-## Favourite places only raise the match score
+## The match score is only the skills
 
-Places the user likes add points to a job's match score; there is no
-reserved share of the daily jobs for them.
+The score is the share of the job's skills that are on the resume. Title,
+level, place and date give no points any more, and "Places I like most" is
+gone (the places filter stays). A job whose skills are not known has no score:
+it is listed last, and the routine picks it only when the minimum is 0.
 
-**Why:** a fixed share was hard to explain and could pick a weaker job
-just for its city. One score, with plain reasons, is easy to follow.
+**Why:** the owner wants any job that asks for their skills, whatever it is
+called. Points for backend titles were one person's taste built into the
+app, and one plain number is easy to check. An unknown job is not guessed.
+
+## One refusing server doesn't stop the other descriptions
+
+When a job site answers "too many requests", only that server is left alone
+until the next routine, not all of Workday.
+
+**Why:** Workday's largest server refuses almost every day, and the app then
+skipped every Workday job. We don't try to get past a refusal.
 
 ## Updates and problem reports stay simple
 

@@ -80,7 +80,7 @@ const askExtension = (type: string, extra: Record<string, unknown>, ms: number) 
 });
 
 export type Job = { id: number; company: string; title: string; url: string; platform: string; location: string; isNew: boolean;
-  score: number; reasons: string[]; newSkills: string[]; savedAt?: string };
+  score: number | null; reasons: string[]; newSkills: string[]; savedAt?: string };
 export type JobDetails = Job & { postedAt: string | null; locations: string[]; pay: string | null; description: string;
   haveSkills: string[]; missingSkills: string[] };
 
@@ -94,7 +94,7 @@ export type Application = {
   problem: string | null; coverLetter: boolean; actions: ("review" | "submit" | "retry" | "not-sent" | "sent")[];
 };
 export type Settings = {
-  dailyRun: { enabled: boolean; time: string; applications: number; preferredLocations: string[];
+  dailyRun: { enabled: boolean; time: string; applications: number;
     minScore: number; maxAgeDays: number };
   // Finished applications are sent without a button press
   autoSend: boolean;

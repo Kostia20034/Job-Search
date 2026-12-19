@@ -1,8 +1,5 @@
 
-import {
-    isJob,
-    calculatePriority
-} from "../filters/jobFilter.js";
+import { isJob } from "../filters/jobFilter.js";
 
 import type {
     StoredJob,
@@ -51,7 +48,6 @@ export function prepareJobs(
                 applicationUrl: job.url,
                 active: job.active,
                 isVisible: job.is_visible,
-                priority: calculatePriority(job.title),
                 postedAt: toDate(raw.date_posted),
                 sourceUpdatedAt: toDate(raw.date_updated),
                 rawData: job

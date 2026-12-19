@@ -40,7 +40,7 @@ The six responsibilities are kept apart:
 | Module | What it does | Main files |
 |---|---|---|
 | Discovery | Syncs public job lists into PostgreSQL, dedupes reposts, fetches descriptions | `services/jobSyncService.ts`, `services/candidateDescriptions.ts` |
-| Filtering and ranking | The user's job filters (type, field, title words, places, degree, sponsorship, U.S. only, clearance) applied in SQL, no job twice, match score 0-100 with plain reasons | `filters/jobFilters.ts`, `sql/job_filters.sql`, `filters/eligibility.ts`, `filters/matchScore.ts` |
+| Filtering and ranking | The user's job filters (type, field, title words, places, degree, sponsorship, U.S. only, clearance) applied in SQL, no job twice, match score = share of the job's skills on the resume | `filters/jobFilters.ts`, `sql/job_filters.sql`, `filters/eligibility.ts`, `filters/matchScore.ts` |
 | Preparation | Opens the form, fills standard fields, extracts questions, resolves answers, verifies, saves | `auto_apply/applyPipeline.ts`, `auto_apply/resolveAnswers.ts`, `auto_apply/answerMapper.ts` |
 | Storage | Applications with all answers, sources and verification in JSONB; permanent submission history kept by a trigger | `sql/`, `database/` |
 | Review | Reopens a prepared form with saved answers so the user can correct and approve | `applyPipeline.ts --review`, web UI |

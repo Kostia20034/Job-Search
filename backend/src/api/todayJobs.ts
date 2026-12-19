@@ -1,7 +1,7 @@
 import { pool } from "../database/connection.js";
 import { APP_PLATFORM_SQL } from "../database/applicationRepository.js";
 import { ELIGIBLE_JOB_SQL, NEW_JOB_SQL } from "../filters/eligibility.js";
-import { rankContext, rankJob, dropTwins } from "../filters/ranking.js";
+import { rankContext, rankJob, dropTwins, byScore } from "../filters/ranking.js";
 import { skillsIn } from "../filters/skills.js";
 import { loadProfile } from "../auto_apply/profile.js";
 import { fetchJobDescription } from "../fetchers/jobDescriptionFetcher.js";
@@ -20,8 +20,9 @@ export type TodayJob = {
   platform: "workday" | "ashby" | "greenhouse" | "lever" | "site";
   location: string;
   isNew: boolean;
-  // Fit 0-100 with reasons (src/filters/ranking.ts)
-  score: number;
+  // Share of the job's skills on the resume, null when they are not
+  // known (src/filters/matchScore.ts)
+  score: number | null;
   reasons: string[];
   newSkills: string[];
 };
@@ -45,11 +46,11 @@ export async function todayJobs(fill = 10): Promise<TodayJob[]> {
         -- Settings, "Oldest job I pick" (0 = any age)
         AND ($2::int = 0 OR j.posted_at >= current_date - $2::int)
         AND NOT EXISTS (SELECT 1 FROM job_choices c WHERE c.job_id = j.id::text)
-      ORDER BY fresh DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST, j.id
+      ORDER BY fresh DESC, (j.description IS NOT NULL) DESC, j.posted_at DESC NULLS LAST, j.id
       LIMIT $1
     ) j
     WHERE ${ELIGIBLE_JOB_SQL}
-    ORDER BY j.fresh DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST, j.id
+    ORDER BY j.fresh DESC, (j.description IS NOT NULL) DESC, j.posted_at DESC NULLS LAST, j.id
     LIMIT 60
     `, [limit, maxAgeDays]).then(r => r.rows);
     const first = await query(300);
@@ -60,7 +61,7 @@ export async function todayJobs(fill = 10): Promise<TodayJob[]> {
   // Best fit first, new jobs before older ones
   const scored = dropTwins(rows)
     .map(r => ({ ...r, match: rankJob(r, context) }))
-    .sort((a, b) => Number(b.is_new) - Number(a.is_new) || b.match.score - a.match.score);
+    .sort((a, b) => Number(b.is_new) - Number(a.is_new) || byScore(a.match, b.match));
 
   const fresh = scored.filter(r => r.is_new).slice(0, 30);
   const older = scored.filter(r => !r.is_new).slice(0, Math.max(0, fill - fresh.length));

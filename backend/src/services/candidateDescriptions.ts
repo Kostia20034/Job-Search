@@ -3,8 +3,7 @@ import { updateJobDescription, markDescriptionFailed } from "../database/jobRepo
 import { ELIGIBLE_JOB_SQL, NEW_JOB_SQL } from "../filters/eligibility.js";
 import { fetchJobDescription } from "../fetchers/jobDescriptionFetcher.js";
 
-// Descriptions for the jobs about to be shown or applied to (best and
-// newest first), for match scores and cover letters. Public job-board
+// Descriptions for the jobs about to be shown or applied to (newest first), for match scores and cover letters. Public job-board
 // APIs only (Greenhouse, Lever, Ashby, Workday): no browser, no AI.
 
 const TIMEOUT = 15000;
@@ -19,6 +18,13 @@ async function withTimeout<T>(work: Promise<T>): Promise<T> {
   }
 }
 
+// One server for rate limits: Workday runs companies on several shared
+// ones (acme.wd1., acme.wd501.myworkdayjobs.com), each with its own limit
+export function serverOf(url: string): string {
+  const host = new URL(url).hostname.toLowerCase();
+  return /(?:^|\.)(wd\d+\.myworkday(?:jobs|site)\.com)$/.exec(host)?.[1] ?? host.split(".").slice(-2).join(".");
+}
+
 export async function fetchCandidateDescriptions(limit = 80): Promise<{ saved: number; failed: number }> {
   const { rows } = await pool.query(`
     SELECT j.id, j.application_url
@@ -28,20 +34,20 @@ export async function fetchCandidateDescriptions(limit = 80): Promise<{ saved: n
       AND j.application_url ILIKE 'https://%'
       AND (j.description_failed_at IS NULL OR j.description_failed_at < NOW() - INTERVAL '7 days')
       AND j.application_url ~* '(greenhouse\\.io|lever\\.co|ashbyhq\\.com|myworkdayjobs\\.com|myworkdaysite\\.com)/'
-    ORDER BY ${NEW_JOB_SQL} DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST
-    LIMIT $1
-  `, [limit]);
+    ORDER BY ${NEW_JOB_SQL} DESC, j.posted_at DESC NULLS LAST
+    LIMIT 1000
+  `);
 
   let saved = 0;
   let failed = 0;
-  // A platform that blocks or rate-limits us is skipped for this run
-  // (Workday often answers 429); the others go on
+  // A server that refuses (403/429) is left alone for this run; the
+  // others go on. Such jobs don't use up the limit.
   const blocked = new Set<string>();
-  const platform = (url: string) => /greenhouse/i.test(url) ? "greenhouse" : /lever\.co/i.test(url) ? "lever"
-    : /ashbyhq/i.test(url) ? "ashby" : "workday";
 
   for (const job of rows) {
-    if (blocked.has(platform(job.application_url))) continue;
+    if (saved + failed >= limit) break;
+    const server = serverOf(job.application_url);
+    if (blocked.has(server)) continue;
     try {
       const description = await withTimeout(fetchJobDescription(job.application_url));
       await updateJobDescription(job.id, description);
@@ -49,7 +55,7 @@ export async function fetchCandidateDescriptions(limit = 80): Promise<{ saved: n
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (/\b(?:403|429)\b/.test(message)) {
-        blocked.add(platform(job.application_url));
+        blocked.add(server);
         continue;
       }
       await markDescriptionFailed(job.id);

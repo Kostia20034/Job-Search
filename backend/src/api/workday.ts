@@ -95,7 +95,7 @@ export async function workdayAnswers(url: string, pageTitle: string, input: Exte
   return answerForApplication(app, input, "workday", job?.description);
 }
 
-// Highest-priority Workday jobs not applied to yet. Each gets an
+// Newest Workday jobs not applied to yet. Each gets an
 // application (manual_review) so it shows in the extension list.
 export async function nextWorkdayJobs(limit: number) {
   const result = await pool.query(`
@@ -109,7 +109,7 @@ export async function nextWorkdayJobs(limit: number) {
         SELECT 1 FROM applications a
         WHERE a.job_id = j.id::text OR a.application_url = j.application_url
       )
-    ORDER BY j.priority DESC NULLS LAST
+    ORDER BY j.posted_at DESC NULLS LAST
     LIMIT $1
     ON CONFLICT DO NOTHING
     RETURNING id, company_name, title, application_url

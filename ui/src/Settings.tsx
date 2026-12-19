@@ -129,10 +129,7 @@ export default function SettingsScreen() {
         <label>Jobs to apply to each day (new jobs always come first)
           <input type="number" min={0} max={30} value={s.dailyRun.applications} onChange={e => daily({ applications: Number(e.target.value) })} />
         </label>
-        <label>Places I like most (comma separated; jobs there get a higher match score)
-          <input value={s.dailyRun.preferredLocations.join(", ")} onChange={e => daily({ preferredLocations: e.target.value.split(",").map(x => x.trim()) })} />
-        </label>
-        <label>Lowest match score I apply to (0 = any): <b>{s.dailyRun.minScore}</b>
+        <label>How many of a job's skills must be on my resume (0 = any job): <b>{s.dailyRun.minScore}%</b>
           <input type="range" min={0} max={90} step={5} value={s.dailyRun.minScore} onChange={e => daily({ minScore: Number(e.target.value) })} />
         </label>
         <label>Oldest job I pick, in days since it was posted (0 = any age)

@@ -20,15 +20,14 @@ export async function dailyCandidates(maxAgeDays = 0): Promise<any[]> {
       AND ($1::int = 0 OR j.posted_at >= current_date - $1::int)
       -- Skipped, saved for later (only the user's Apply sends those) or chosen
       AND NOT EXISTS (SELECT 1 FROM job_choices c WHERE c.job_id = j.id::text)
-    ORDER BY is_new DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST
+    ORDER BY is_new DESC, (j.description IS NOT NULL) DESC, j.posted_at DESC NULLS LAST
     LIMIT 400
   `, [maxAgeDays]);
   return result.rows;
 }
 
 // Every new job (posted today or yesterday) first, even beyond the
-// limit (at most 30); then up to the limit by score (favourite places
-// raise the match score). Jobs below minScore are not
+// limit (at most 30); then up to the limit by score. Jobs below minScore are not
 // picked (src/filters/ranking.ts). Only eligible jobs
 // (src/filters/eligibility.ts).
 export async function enqueueJobs(

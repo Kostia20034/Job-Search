@@ -25,15 +25,3 @@ export function isJob(value: unknown): value is Job {
         typeof job.is_visible === "boolean"
     );
 }
-
-export function calculatePriority(title: string): number {
-    const t = title.toLowerCase();
-
-    if (/backend|back.end/.test(t)) return 100;
-    if (/software engineer|software develop|swe/.test(t)) return 90;
-    if (/security engineer|application security/.test(t)) return 80;
-    if (/sdet|qa automation|test automation/.test(t)) return 70;
-    if (/devops|data engineer|ai engineer|ml engineer/.test(t)) return 60;
-
-    return 0;
-}

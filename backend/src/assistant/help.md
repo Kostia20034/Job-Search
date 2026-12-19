@@ -24,18 +24,19 @@ services.
   Workday when the switch is off.
 - Use autoSend in the app state to say whether it is on now.
 
-## Places I like most
-Jobs in the favourite places (Settings → Morning routine, e.g. Chicago,
-Remote) get a higher match score (up to 15 points), so they come up
-first. "Lowest match score I apply to" skips jobs below that score.
+## Which jobs the routine picks
+"How many of a job's skills must be on my resume" (Settings → Morning
+routine) skips jobs below that share, and jobs whose skills are not known
+(0 = any job). Places and job titles are chosen under "Which jobs I look
+for"; an empty title box means any title.
 "Oldest job I pick, in days" (14 at first, 0 = any age) keeps the morning
 routine and Today's list away from old postings; on days with few new
 jobs there are fewer.
 
 ## Screens
 - **Today**: the next step (what needs the user first), today's numbers,
-  "Picked for you": one job at a time with a match score (0-100) and
-  reasons, with Apply, Later, Not for me and Read more. "Up next"
+  "Picked for you": one job at a time with the share of its skills
+  on the resume, with Apply, Later, Not for me and Read more. "Up next"
   lists the following jobs. Below: the morning summary and replies from
   companies.
 - **Applications**: every application with a plain status. Filters: All,
@@ -153,10 +154,11 @@ the batch is done the phone gets one note ("Your applications are
 ready": how many are ready, will be sent, need you or didn't work).
 
 ## Match score
-Plain rules, no AI: kind of role (backend highest), entry level, the
-user's favourite places, posted since yesterday, and how many of the
-job's required skills are on the resume. "Not on your resume" lists the
-skills to learn or mention.
+The share of the job's skills that are on the resume, 0-100. Nothing else
+counts: not the title, the place or the date. No AI. The skills come from
+the job's description; "?" means they are not known (no description could
+be read, or it names none). A job that names one or two skills is counted
+as naming three. "Not on your resume" lists the skills to learn or mention.
 
 ## Rules the app keeps (answer "why" questions with these)
 - It never invents experience, skills or numbers.

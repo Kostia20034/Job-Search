@@ -9,8 +9,8 @@ export type AppSettings = {
     enabled: boolean;
     time: string;
     applications: number;
-    preferredLocations: string[];
-    // Jobs below this match score are not picked; 0 = off
+    // Jobs below this match score (share of the job's skills on the
+    // resume) are not picked; 0 = off
     minScore: number;
     // The daily run does not pick jobs posted longer ago than this; 0 = any age
     maxAgeDays: number;
@@ -25,7 +25,7 @@ export type AppSettings = {
 export const AUTO_SEND_CAP = 10;
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  dailyRun: { enabled: true, time: "08:00", applications: 10, preferredLocations: ["Chicago", "Remote"], minScore: 50, maxAgeDays: 14 },
+  dailyRun: { enabled: true, time: "08:00", applications: 10, minScore: 50, maxAgeDays: 14 },
   autoSend: false
 };
 
@@ -68,9 +68,6 @@ export function validSettings(input: any, base: AppSettings): AppSettings {
       enabled: typeof d.enabled === "boolean" ? d.enabled : base.dailyRun.enabled,
       time,
       applications: Math.round(clamp(d.applications, 0, 30, base.dailyRun.applications)),
-      preferredLocations: Array.isArray(d.preferredLocations)
-        ? d.preferredLocations.map(String).map((l: string) => l.trim().slice(0, 40)).filter(Boolean).slice(0, 10)
-        : base.dailyRun.preferredLocations,
       minScore: Math.round(clamp(d.minScore, 0, 90, base.dailyRun.minScore)),
       maxAgeDays: Math.round(clamp(d.maxAgeDays, 0, 365, base.dailyRun.maxAgeDays))
     },

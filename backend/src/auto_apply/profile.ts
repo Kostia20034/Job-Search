@@ -96,8 +96,6 @@ export type Profile = {
       enabled: boolean;
       time: string;
       applications: number;
-      // Favourite places: jobs there get a higher match score
-      preferredLocations?: string[];
       // Set in the web UI (src/settings.ts): lowest match score,
       // oldest posting in days
       minScore?: number;

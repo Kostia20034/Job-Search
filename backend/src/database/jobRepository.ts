@@ -46,14 +46,13 @@ export async function saveJobs(jobs: StoredJob[]): Promise<void> {
                 application_url,
                 active,
                 is_visible,
-                priority,
                 posted_at,
                 source_updated_at,
                 raw_data
             )
             VALUES (
                 $1, $2, $3, $4, $5, $6, $7,
-                $8, $9, $10, $11, $12, $13
+                $8, $9, $10, $11, $12
             )
 
             ON CONFLICT (source_feed, external_id)
@@ -65,7 +64,6 @@ export async function saveJobs(jobs: StoredJob[]): Promise<void> {
                 application_url = EXCLUDED.application_url,
                 active = EXCLUDED.active,
                 is_visible = EXCLUDED.is_visible,
-                priority = EXCLUDED.priority,
                 posted_at = EXCLUDED.posted_at,
                 source_updated_at = EXCLUDED.source_updated_at,
                 raw_data = EXCLUDED.raw_data,
@@ -82,7 +80,6 @@ export async function saveJobs(jobs: StoredJob[]): Promise<void> {
             job.applicationUrl,
             job.active,
             job.isVisible,
-            job.priority,
             job.postedAt,
             job.sourceUpdatedAt,
             JSON.stringify(job.rawData)

@@ -11,7 +11,6 @@ export interface StoredJob {
     applicationUrl: string;
     active: boolean;
     isVisible: boolean;
-    priority: number;
     postedAt: Date | null;
     sourceUpdatedAt: Date | null;
     rawData: unknown;

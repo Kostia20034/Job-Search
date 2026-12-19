@@ -1,10 +1,11 @@
 import { readFile } from "node:fs/promises";
-import { loadProfile } from "../auto_apply/profile.js";
-import { matchJob, type Match, type MatchContext } from "./matchScore.js";
+import { matchJob, type Match } from "./matchScore.js";
 import { skillsIn } from "./skills.js";
 
 // One score for a job, used by Today and by the daily run: the match
 // score (src/filters/matchScore.ts).
+
+export type MatchContext = { resumeText: string };
 
 export type JobRow = {
   id: number | string;
@@ -18,25 +19,21 @@ export type JobRow = {
 };
 
 export async function rankContext(): Promise<MatchContext> {
-  const profile = await loadProfile();
-  return {
-    resumeText: await readFile("resume.txt", "utf8").catch(() => ""),
-    preferredLocations: profile.applicationInfo.dailyRun?.preferredLocations ?? ["Chicago", "Remote"],
-    relocation: profile.preferences?.relocation === true
-  };
+  return { resumeText: await readFile("resume.txt", "utf8").catch(() => "") };
 }
 
 export function rankJob(row: JobRow, context: MatchContext): Match {
-  return matchJob({
-    title: row.title,
-    locations: Array.isArray(row.locations) ? row.locations : [],
-    isNew: row.is_new === true,
-    // The AI analysis when there is one, else skills the description names
-    requiredSkills: Array.isArray(row.required_skills) && row.required_skills.length
+  // The AI analysis when there is one, else skills the description names
+  return matchJob(
+    Array.isArray(row.required_skills) && row.required_skills.length
       ? row.required_skills
-      : row.description ? skillsIn(row.description) : null
-  }, context);
+      : row.description ? skillsIn(row.description) : null,
+    context.resumeText
+  );
 }
+
+// Best score first, jobs with unknown skills last
+export const byScore = (a: { score: number | null }, b: { score: number | null }) => (b.score ?? -1) - (a.score ?? -1);
 
 // The same job listed twice (other link or Workday site) counts once;
 // the same title in other cities is a different job
@@ -52,14 +49,14 @@ export function dropTwins<T extends JobRow>(rows: T[]): T[] {
 
 // The daily run's pick from scored jobs: every new job at or above
 // minScore (at most 30, even beyond the limit), then older ones by
-// score. Favourite places count through the match score. Returns jobs
-// in the order to prepare.
-export function pickJobs<T extends { is_new: boolean; score: number }>(
+// score. A job whose skills are not known is picked only without a
+// minimum. Returns jobs in the order to prepare.
+export function pickJobs<T extends { is_new: boolean; score: number | null }>(
   jobs: T[],
   limit: number,
   options: { minScore: number }
 ): T[] {
-  const good = jobs.filter(j => j.score >= options.minScore).sort((a, b) => b.score - a.score);
+  const good = jobs.filter(j => options.minScore <= 0 || (j.score !== null && j.score >= options.minScore)).sort(byScore);
   const fresh = good.filter(j => j.is_new).slice(0, 30);
   const total = Math.min(Math.max(limit, fresh.length), 30);
   return [...fresh, ...good.filter(j => !j.is_new)].slice(0, total);
