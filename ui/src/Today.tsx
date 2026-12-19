@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api, openJob, hasExtension, fillLever, type Job, type JobDetails } from "./api";
 
 type TodayData = {
-  summary: null | { at: string; jobsFound: number | null; applying: number; newApplying: number; greenhouse: number; lever: number; extensionJobs: number; emailProblem?: string | null };
+  summary: null | { at: string; jobsFound: number | null; applying: number; newApplying: number; greenhouse: number; lever: number; extensionJobs: number};
+  emailCheck?: { at: string; problem: string | null } | null;
   counts: { preparing: number; ready: number; need_you: number; submitted_today: number; submitted: number };
   replies: { company: string; title: string | null; outcome: string; received_at: string; deadline?: string | null }[];
   jobs: Job[];
@@ -543,7 +544,6 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
               {summary.greenhouse > 0 && <li><b>{summary.greenhouse}</b> on Greenhouse</li>}
               {summary.lever > 0 && <li><b>{summary.lever}</b> on Lever, filled for you to submit</li>}
               <li><b>{summary.extensionJobs}</b> on Workday and company sites, above</li>
-              {summary.emailProblem && <li>⚠️ I couldn't check your email: {summary.emailProblem}. Press Check email.</li>}
             </ul>
           ) : <p className="muted">The morning routine hasn't run yet.</p>}
           <div className="row">
@@ -553,7 +553,8 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
           </div>
         </div>
         <div>
-          <div className="section-head"><h2>Replies</h2></div>
+          <div className="section-head"><h2>Replies</h2>{data.emailCheck && <span className="muted small">Email checked {new Date(data.emailCheck.at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</span>}</div>
+          {data.emailCheck?.problem && <p className="small">⚠️ I couldn't check your email: {data.emailCheck.problem}. Press Check email to try again.</p>}
           {replies.length ? (
             <ul className="lines">
               {replies.map((r, i) => (

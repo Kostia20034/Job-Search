@@ -157,6 +157,14 @@ replies by hand.
 **Why:** it saves a lot of manual work for those who want it, without
 making anyone hand over their inbox.
 
+## Email is checked every 2 hours
+
+Besides the morning routine, while the app runs. Each new reply is a phone
+notification. No setting for it.
+
+**Why:** tests often have a deadline of 2 or 3 days, and a once-a-day check
+could lose one of them.
+
 ## The email check waits for Google's limit and reports problems
 
 Google allows a fixed amount of email reading per minute. At the limit the

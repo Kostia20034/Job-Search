@@ -6,7 +6,7 @@ import { startExtensionApi } from "./api/extensionApi.js";
 import { syncJobs } from "./services/jobSyncService.js";
 import { countJobsSeenSince } from "./database/jobRepository.js";
 import { gmailConnected } from "./services/gmailCodes.js";
-import { checkReplies } from "./services/gmailResponses.js";
+import { checkReplies, scheduleEmailChecks } from "./services/gmailResponses.js";
 import { todayCounts } from "./api/todayJobs.js";
 import { registerUiActions, saveDailySummary } from "./api/uiApi.js";
 import { scheduleBackups } from "./services/dbBackup.js";
@@ -93,8 +93,7 @@ async function routineSteps() {
     greenhouse,
     lever: rows.length - greenhouse,
     extensionJobs,
-    replies: replyList,
-    emailProblem
+    replies: replyList
   });
 
   // The phone: one short summary
@@ -156,6 +155,9 @@ async function main() {
 
   // Applications waiting out their minute are sent when due
   startSendQueue();
+
+  // Company replies: every 2 hours, besides the morning routine
+  scheduleEmailChecks();
 
   // Daily database copy in backups/db/ (newest 14 kept)
   scheduleBackups(message => {

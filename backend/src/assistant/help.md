@@ -239,6 +239,8 @@ as naming three. "Not on your resume" lists the skills to learn or mention.
   full-time after graduating?": answered from Profile → Preferences
   (hours a week while in school, "I can start full-time after
   graduating"). Empty or off: the question stays for the user.
+- Email is checked in the morning routine and every 2 hours while the app
+  runs; Today shows the time of the last check next to Replies.
 - No new replies showing: press Check email on Today; it says how many
   emails were read or why it failed. Many emails take a few minutes
   (Google limits reading per minute).

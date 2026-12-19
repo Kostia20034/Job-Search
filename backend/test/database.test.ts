@@ -213,6 +213,27 @@ test("Form filling counts what was filled, missed and not seen", { skip }, async
   assert.equal(await saveFillReport(url, { id: "x", fields: first }), false);
 });
 
+test("an email check leaves its time and why it failed", { skip }, async () => {
+  const { checkReplies, lastEmailCheck } = await import("../src/services/gmailResponses.js");
+  await client.query(`INSERT INTO submissions (application_url, job_id, company_name, title, platform, submitted_at, via)
+    VALUES ('https://example.com/mail', 'mail-1', 'Mailco', 'Engineer', 'other', NOW(), 'user') ON CONFLICT DO NOTHING`);
+  const real = globalThis.fetch;
+  // Google never gets a real request here
+  let works = false;
+  globalThis.fetch = (async (url: any) => String(url).includes("/token")
+    ? new Response('{"access_token":"t"}') : works ? new Response('{"messages":[]}') : new Response("{}", { status: 500 })) as typeof fetch;
+  try {
+    await assert.rejects(checkReplies(), /500/);
+    assert.match((await lastEmailCheck())!.problem!, /500/);
+    works = true;
+    assert.equal((await checkReplies()).checked, 0);
+    assert.equal((await lastEmailCheck())!.problem, null);
+  } finally {
+    globalThis.fetch = real;
+    await client.query("DELETE FROM submissions WHERE job_id = 'mail-1'");
+  }
+});
+
 test("jobs that need a security clearance are never picked", { skip }, async () => {
   const cleared = await addJob("Initech", "Software Engineer Intern", [], { description: "Applicants must hold an active Secret security clearance." });
   const open = await addJob("Initech", "Platform Engineer Intern", [], { description: "Build internal tools in Go." });

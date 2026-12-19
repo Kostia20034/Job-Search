@@ -1,5 +1,5 @@
 import { pool } from "../database/connection.js";
-import { accessToken, get, emailContent, GmailQuotaError, type Part } from "./gmailCodes.js";
+import { accessToken, get, emailContent, gmailConnected, GmailQuotaError, type Part } from "./gmailCodes.js";
 import { notify } from "./notify.js";
 
 // Admin-only, read-only: finds company replies to submitted
@@ -311,8 +311,48 @@ async function markSentFromEmail(applicationId: number, receivedAt: Date): Promi
 // button during the morning routine's check waits for that one.
 let checking: Promise<CheckResult> | null = null;
 export function checkReplies(): Promise<CheckResult> {
-  checking ??= readReplies().finally(() => { checking = null; });
+  checking ??= readReplies()
+    .then(async result => { await saveCheck(null); return result; },
+      async error => { await saveCheck(error instanceof Error ? error.message : String(error)); throw error; })
+    .finally(() => { checking = null; });
   return checking;
+}
+
+// When the email was last checked, and why that failed (shown on Today)
+export type EmailCheck = { at: string; problem: string | null };
+
+async function saveCheck(problem: string | null): Promise<void> {
+  await pool.query(`
+    INSERT INTO settings (name, value) VALUES ('email_check', $1::jsonb)
+    ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+  `, [JSON.stringify({ at: new Date().toISOString(), problem } satisfies EmailCheck)])
+    .catch(error => console.error("Could not save the email check:", error.message));
+}
+
+export async function lastEmailCheck(): Promise<EmailCheck | null> {
+  return (await pool.query(`SELECT value FROM settings WHERE name = 'email_check'`)).rows[0]?.value ?? null;
+}
+
+const CHECK_EVERY_MS = 2 * 60 * 60_000;
+export const emailCheckDue = (last: string | null, now = Date.now()) => !last || now - new Date(last).getTime() >= CHECK_EVERY_MS;
+
+// Every 2 hours while the app runs, besides the morning routine; any
+// check (also the button, also a failed one) starts the 2 hours again.
+// Looks at the clock once a minute, so a check missed while the PC slept
+// happens right after it wakes up.
+export function scheduleEmailChecks(): void {
+  let tried: string | null = null;
+  setInterval(async () => {
+    if (!gmailConnected() || checking || !emailCheckDue(tried)) return;
+    try {
+      if (!emailCheckDue((await lastEmailCheck())?.at ?? null)) return;
+      tried = new Date().toISOString();
+      const { checked, changed } = await checkReplies();
+      console.log(`Email check: ${checked} new, ${changed.length} updates.`);
+    } catch (error) {
+      console.error("Reply check failed:", error instanceof Error ? error.message : error);
+    }
+  }, 60_000);
 }
 
 async function readReplies(): Promise<CheckResult> {

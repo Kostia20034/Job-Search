@@ -26,6 +26,14 @@ test("Gmail reading limit", async () => {
   }
 });
 
+test("the email is checked every 2 hours", async () => {
+  const { emailCheckDue } = await import("../src/services/gmailResponses.js");
+  const now = Date.parse("2026-12-19T12:00:00Z");
+  assert.equal(emailCheckDue(null, now), true);
+  assert.equal(emailCheckDue("2026-12-19T10:01:00Z", now), false);
+  assert.equal(emailCheckDue("2026-12-19T10:00:00Z", now), true);
+});
+
 // Company reply labels (wordings seen in real emails)
 test("reply labels", () => {
   const cases: [string, string][] = [

@@ -15,6 +15,7 @@ import { queueChosenJob } from "../database/applicationRepository.js";
 import { todayJobs, savedJobs, restoreJob, jobDetails } from "./todayJobs.js";
 import { cancelSend, sendsWaiting } from "../database/sendQueue.js";
 import { sentDetails } from "./sentDetails.js";
+import { lastEmailCheck } from "../services/gmailResponses.js";
 import { gmailConnected } from "../services/gmailCodes.js";
 import { gmailStatus, startGmailConnect, disconnectGmail } from "../services/gmailConnect.js";
 import { pendingCodes, giveCode } from "../services/codeRequests.js";
@@ -61,8 +62,6 @@ export type DailySummary = {
   lever: number;
   extensionJobs: number;
   replies: { company: string; outcome: string }[] | null;
-  // Why the email check failed, in plain words
-  emailProblem?: string | null;
 };
 
 export async function saveDailySummary(summary: DailySummary) {
@@ -104,7 +103,7 @@ async function today() {
   const [later, applied] = await Promise.all([savedJobs("later"), savedJobs("applied")]);
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
   const back = later.filter(j => new Date(j.savedAt) < startOfDay);
-  return { summary, counts, replies, jobs: [...back, ...jobs], later, applied, sending: await sendsWaiting(), autoSend: settings.autoSend };
+  return { summary, counts, replies, jobs: [...back, ...jobs], later, applied, sending: await sendsWaiting(), emailCheck: gmailConnected() ? await lastEmailCheck() : null, autoSend: settings.autoSend };
 }
 
 // A job the user does not want: never queued or shown again
