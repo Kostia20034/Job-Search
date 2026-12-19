@@ -442,3 +442,15 @@ phone, address and links blanked, and never what was typed or chosen.
 names, so questions were merged, mislabelled or lost. Sites like Tesla and
 SmartRecruiters refuse automated browsers, and we don't disguise one, so
 the user's own browser is the only honest place to see the real form.
+
+## "Fill this page" works on any Greenhouse job
+
+A Greenhouse form the app didn't prepare is filled on the user's "Fill this
+page", like a company site: the user presses Submit, and Greenhouse's thanks
+records it. Opening a job changes nothing by itself. A job waiting in the
+app's queue is taken over by the user; what the app already prepared is not
+changed; a job already sent shows a warning.
+
+**Why:** many Handshake jobs lead to a Greenhouse form the app doesn't know,
+and the extension ignored them. The same job must never be sent twice, once
+by the user and once by the app.

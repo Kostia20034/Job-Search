@@ -33,7 +33,8 @@ export async function answerForApplication(
   app: ApplicationRow,
   input: ExtensionQuestion[],
   platform: "workday" | "page",
-  jobDescription: unknown
+  jobDescription: unknown,
+  save = true
 ) {
   if (app.status === "submitted") {
     return { id: Number(app.id), submitted: true, answers: [], unanswered: [] };
@@ -84,7 +85,7 @@ export async function answerForApplication(
   ];
   const savedQuestions: Question[] = Array.isArray(app.form_data?.questions) ? app.form_data!.questions! : [];
 
-  await pool.query(`
+  if (save) await pool.query(`
     UPDATE applications
     SET form_data = form_data || $2::jsonb, updated_at = NOW()
     WHERE id = $1 AND status <> 'submitted'

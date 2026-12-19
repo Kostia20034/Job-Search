@@ -322,7 +322,7 @@
     }
     if (control.value.trim()) return control.value.trim();
     let box = control.parentElement;
-    for (let i = 0; i < 4 && box && box.querySelectorAll("input:not([type=hidden]), select, textarea").length <= 1; i++, box = box.parentElement) {
+    for (let i = 0; i < 4 && box && box.querySelectorAll('input:not([type=hidden]):not([aria-hidden="true"]), select, textarea').length <= 1; i++, box = box.parentElement) {
       const chosen = [...box.querySelectorAll('[class*="single-value" i], [class*="singleValue" i], [class*="multi-value" i], [class*="multiValue" i], [class*="selected-item" i]')]
         .map(text).filter(Boolean);
       if (chosen.length) return chosen[0];
@@ -442,9 +442,8 @@
         const steady = now && text(now) === last ? now : null;
         last = now ? text(now) : null;
         return steady;
-      }, listSeen ? 2000 : 1200);
+      }, listSeen ? 2000 : control.getAttribute("aria-autocomplete") === "list" ? 2500 : 1200);
       if (option && await take(option)) return "chosen";
-      if (!listSeen) break;
     }
 
     // A fixed list without this answer: leave it empty, not half-typed
@@ -629,6 +628,6 @@
     pick, pickBest, clickChoice, press, labelOf, humanCheck, uploadFile, notEligible, mountPanel,
     learnWhenSent, flushLearn, goTo, showMissing,
     drawnClosest, drawnQuestion, drawnChoiceText, drawnGroup, pageStructure,
-    rootOf, deepAll, bestOption, chooseInDropdown, dropdownOptions, dropdownValue
+    rootOf, deepAll, sameMeaning, bestOption, chooseInDropdown, dropdownOptions, dropdownValue
   };
 })();

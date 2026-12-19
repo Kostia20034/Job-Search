@@ -1,7 +1,8 @@
 // Fills a Greenhouse application in the user's own browser from what
 // the app prepared: on job-boards.greenhouse.io, and inside a company's
 // own careers page that shows Greenhouse's form in a frame (the
-// script runs in that frame). Only when the app prepared this job;
+// script runs in that frame). Only when the app prepared this job (any
+// other is filled on the user's "Fill this page", page-fill.js);
 // fills empty fields only; never clicks Submit. After the user's
 // Submit, Greenhouse's thanks is reported so the app records it.
 // Field IDs are Greenhouse's own, the same the app saved
@@ -9,7 +10,8 @@
 
 (async () => {
   if (window.__jhGreenhouse) return;
-  window.__jhGreenhouse = true;
+  // Read by page-fill.js, which waits while this is "working"
+  window.__jhGreenhouse = "working";
   const { send, sleep, visible, text, fillText, pickBest, uploadFile, learnWhenSent, goTo } = window.__jobHunterCommon;
 
   const THANKS = /thank you for (?:applying|your application)|application (?:has been )?(?:submitted|received)|we(?:'ve| have) received your application/i;
@@ -23,6 +25,7 @@
   // count; the thanks text is checked only after the form was seen)
   if (/\/confirmation\/?$/i.test(location.pathname)) {
     send({ type: "gh-submitted", url: location.href });
+    window.__jhGreenhouse = "none";
     return;
   }
 
@@ -35,7 +38,7 @@
   };
 
   const form = await waitFor(() => document.getElementById("first_name") || document.querySelector("#application-form, form#application_form"), 15000);
-  if (!form) return;
+  if (!form) { window.__jhGreenhouse = "none"; return; }
   // The form is drawn on the server first; clicks before the page's
   // own code takes it over are lost. Wait until it does (React marks
   // its elements), at most 10 more seconds.
@@ -43,8 +46,27 @@
   await sleep(300);
 
   const data = await send({ type: "gh-data", url: location.href });
-  // Not prepared by the app: the page is left alone
-  if (!data || data.none || data.error || !Array.isArray(data.fields)) return;
+  // The thanks after the user's Submit (Greenhouse may show it without
+  // loading a new page)
+  const onThanks = then => {
+    const watch = setInterval(() => {
+      if (!isThanks()) return;
+      clearInterval(watch);
+      send({ type: "gh-submitted", url: location.href });
+      then?.();
+    }, 2000);
+  };
+  // Not prepared by the app: the page is left alone until the user
+  // presses "Fill this page"; only then its thanks means something
+  if (!data || data.none || data.error || !Array.isArray(data.fields)) {
+    window.__jhGreenhouse = "none";
+    const started = setInterval(() => {
+      if (!window.__jobHunterPage) return;
+      clearInterval(started);
+      onThanks();
+    }, 1000);
+    return;
+  }
 
   const byId = id => document.getElementById(id) || document.getElementById(`${id}[]`);
 
@@ -187,13 +209,11 @@
   }
   if (failed.length) console.log("CS Basher could not fill:", failed);
 
-  // The thanks after the user's Submit (Greenhouse may show it without
-  // loading a new page)
-  const watch = setInterval(() => {
-    if (!isThanks()) return;
-    clearInterval(watch);
-    send({ type: "gh-submitted", url: location.href });
+  onThanks(() => {
     bar.textContent = "🎉 Sent. CS Basher recorded it as submitted.";
     bar.style.background = "#16a34a";
-  }, 2000);
+  });
+  // A red outline goes once its field is filled
+  setInterval(() => { for (const r of redBoxes) if (!isEmpty(r.el)) r.box.style.outline = ""; }, 2000);
+  window.__jhGreenhouse = "done";
 })();

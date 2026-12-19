@@ -2,6 +2,7 @@ import { pool } from "../database/connection.js";
 import { jobKey } from "../database/manualApplications.js";
 import { platformFor } from "../auto_apply/platforms.js";
 import { isWorkdayUrl } from "./workday.js";
+import { greenhouseJob } from "./greenhouseExtension.js";
 import { answerForApplication, type ExtensionQuestion } from "./extensionAnswers.js";
 
 // Any company career site, filled by the extension's "Fill this page"
@@ -49,13 +50,32 @@ export function isOtherSite(url: string): boolean {
   return Boolean(pageKey(url)) && !platformFor(url) && !isWorkdayUrl(url);
 }
 
+// Pages "Fill this page" may fill: company sites, and Greenhouse jobs
+// the user opened by themselves (from Handshake, a company's link)
+export function isFillable(url: string): boolean {
+  return isOtherSite(url) || greenhouseJob(url) !== null;
+}
+
 async function findByKey(table: "jobs" | "applications", url: string) {
   const page = pageKey(url);
   if (!page) return [];
 
+  const greenhouse = greenhouseJob(url);
   const columns = table === "jobs"
     ? "id, company_name, title, application_url, description"
     : "id, company_name, title, application_url, status, form_data";
+
+  // One job has several Greenhouse addresses (boards., job-boards.)
+  if (greenhouse) {
+    const { rows } = await pool.query(
+      `SELECT ${columns} FROM ${table} WHERE application_url ILIKE $1 ORDER BY id DESC`,
+      [`%greenhouse.io/%/jobs/${greenhouse.job}%`]
+    );
+    return rows.filter(row => {
+      const other = greenhouseJob(row.application_url);
+      return other?.board === greenhouse.board && other.job === greenhouse.job;
+    });
+  }
 
   const result = await pool.query(
     `SELECT ${columns} FROM ${table}
@@ -103,15 +123,30 @@ export function cleanTitle(pageTitle: string, company: string): string {
     .trim();
 }
 
+// "Job Application for Software Engineer Intern at Acme" (Greenhouse)
+export function greenhouseTitle(pageTitle: string): { title: string; company: string } | null {
+  const m = pageTitle.match(/^Job Application for (.+) at (.+?)\s*$/i);
+  return m ? { title: m[1]!, company: m[2]! } : null;
+}
+
 // The application for this page; created (manual_review) the first
 // time, linked to the job when the app knows it
 async function applicationFor(url: string, pageTitle: string) {
   const [existing] = await findByKey("applications", url);
-  if (existing) return existing;
+  if (existing) {
+    // The user fills this Greenhouse job now: the app must not prepare
+    // and send it too
+    if (greenhouseJob(url) && ["queued", "failed", "job_closed"].includes(existing.status)) {
+      await pool.query(`UPDATE applications SET status = 'manual_review', last_error = NULL, updated_at = NOW()
+        WHERE id = $1 AND status IN ('queued', 'failed', 'job_closed')`, [existing.id]);
+    }
+    return existing;
+  }
 
   const page = pageKey(url)!;
   const [job] = await findByKey("jobs", url);
-  const company = job?.company_name ?? await companyFor(page.host, pageTitle, url);
+  const named = greenhouseJob(url) ? greenhouseTitle(pageTitle) : null;
+  const company = job?.company_name ?? named?.company ?? await companyFor(page.host, pageTitle, url);
 
   await pool.query(`
     INSERT INTO applications (job_id, company_name, title, application_url, status, form_data)
@@ -120,7 +155,7 @@ async function applicationFor(url: string, pageTitle: string) {
   `, [
     job ? String(job.id) : `page:${page.host}${page.key}`,
     company,
-    job?.title ?? (cleanTitle(pageTitle, company).slice(0, 200) || "(company site)"),
+    job?.title ?? named?.title ?? (cleanTitle(pageTitle, company).slice(0, 200) || "(company site)"),
     job?.application_url ?? url.split(/[?#]/)[0]
   ]);
 
@@ -129,18 +164,21 @@ async function applicationFor(url: string, pageTitle: string) {
 }
 
 export async function pageAnswers(url: string, pageTitle: string, input: ExtensionQuestion[]) {
-  if (!isOtherSite(url)) throw new Error("Not a company career site page");
+  if (!isFillable(url)) throw new Error("Not a job application page");
 
   const app = await applicationFor(url, pageTitle);
   if (!app) throw new Error("No application for this page");
 
   const [job] = await findByKey("jobs", url);
-  return answerForApplication(app, input, "page", job?.description);
+  // What the app prepared for a Greenhouse job stays as it is: it may
+  // still be sent from there
+  const prepared = greenhouseJob(url) !== null && app.form_data?.platform !== "page" && Array.isArray(app.form_data?.answers);
+  return { ...await answerForApplication(app, input, "page", job?.description, !prepared), company: app.company_name };
 }
 
 // The user submitted the page and pressed "I submitted this"
 export async function markPageSubmitted(url: string): Promise<{ ok: boolean; company?: string }> {
-  if (!isOtherSite(url)) return { ok: false };
+  if (!isFillable(url)) return { ok: false };
 
   const [app] = await findByKey("applications", url);
   if (!app) return { ok: false };

@@ -149,6 +149,42 @@ test("Today leaves old company-site jobs out too", { skip }, async () => {
   }
 });
 
+test("a Greenhouse job the user opened by themselves is filled, recorded, never sent twice", { skip }, async () => {
+  const { pageAnswers, pageUrl, markPageSubmitted } = await import("../src/api/pageApplications.js");
+  const { greenhouseApplicationId } = await import("../src/api/greenhouseExtension.js");
+  const back = await useExampleProfile();
+  const row = async (id: number) => (await client.query("SELECT * FROM applications WHERE id = $1", [id])).rows[0];
+  const fill = (url: string, title = "") => pageAnswers(pageUrl(url, { jobUrl: "https://app.joinhandshake.com/jobs/1" }), title, []);
+  try {
+    // Unknown to the app: company and title from Greenhouse's own title
+    const form = "https://job-boards.greenhouse.io/handshakeco/jobs/900001";
+    const made = await fill(form, "Job Application for Software Intern at Handshake Co");
+    const created = await row(made.id);
+    assert.deepEqual([created.company_name, created.title, created.status], ["Handshake Co", "Software Intern", "manual_review"]);
+    // The same job on the old address is the same application
+    assert.equal((await fill("https://boards.greenhouse.io/handshakeco/jobs/900001")).id, made.id);
+    // Greenhouse's thanks, also from the embedded form, finds it
+    assert.equal(await greenhouseApplicationId("https://job-boards.greenhouse.io/embed/job_app?for=handshakeco&token=900001"), made.id);
+    assert.equal((await markPageSubmitted(form)).ok, true);
+    assert.equal((await fill(form)).submitted, true);
+
+    const add = async (job: number, status: string, data: object) => (await client.query(
+      `INSERT INTO applications (job_id, company_name, title, application_url, status, form_data) VALUES ($1, 'Acme', 'Intern', $2, $3, $4) RETURNING id`,
+      [`gh-${job}`, `https://boards.greenhouse.io/acme/jobs/${job}`, status, JSON.stringify(data)])).rows[0].id as number;
+    // Waiting for the app: the user took it over
+    const queued = await add(900002, "queued", {});
+    await fill("https://job-boards.greenhouse.io/acme/jobs/900002");
+    assert.equal((await row(queued)).status, "manual_review");
+    // Prepared by the app: what it saved is not changed
+    const data = { answers: [{ id: "question_1", value: "Yes" }], platform: "greenhouse" };
+    const prepared = await add(900003, "ready_for_review", data);
+    await fill("https://job-boards.greenhouse.io/acme/jobs/900003");
+    assert.deepEqual([(await row(prepared)).status, (await row(prepared)).form_data], ["ready_for_review", data]);
+  } finally {
+    back();
+  }
+});
+
 test("jobs that need a security clearance are never picked", { skip }, async () => {
   const cleared = await addJob("Initech", "Software Engineer Intern", [], { description: "Applicants must hold an active Secret security clearance." });
   const open = await addJob("Initech", "Platform Engineer Intern", [], { description: "Build internal tools in Go." });

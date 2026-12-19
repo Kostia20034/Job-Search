@@ -21,7 +21,7 @@ import {
   workdayAutoSubmit,
   type ExtensionQuestion
 } from "./workday.js";
-import { pageAnswers, markPageSubmitted, isOtherSite, pageUrl, type PageRef } from "./pageApplications.js";
+import { pageAnswers, markPageSubmitted, isFillable, pageUrl, type PageRef } from "./pageApplications.js";
 import { todayJobs } from "./todayJobs.js";
 import { greenhouseFillData, greenhouseApplicationId } from "./greenhouseExtension.js";
 import { handleUiApi, serveUi } from "./uiApi.js";
@@ -293,7 +293,7 @@ export function startExtensionApi(): void {
           url?: string; fields?: { label: string; type: string; required: boolean; empty: boolean }[]; ref?: PageRef;
         };
         const pageAddress = pageUrl(String(body.url ?? ""), refOf(body.ref));
-        if (!isOtherSite(pageAddress) || !Array.isArray(body.fields)) return json(res, 400, { error: "Bad log" });
+        if (!isFillable(pageAddress) || !Array.isArray(body.fields)) return json(res, 400, { error: "Bad log" });
         await recordFieldIssues(emptyRequired(body.fields, "site", pageAddress));
         console.log(
           `Page fields ${new URL(String(body.url)).hostname}: ` +

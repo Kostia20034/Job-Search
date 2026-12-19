@@ -26,15 +26,15 @@ function describePage() {
   const text = {
     workday: "Workday: I fill each step by myself (panel on the page).",
     lever: leverApp ? `Lever: ${leverApp.company}, prepared by the app.` : "Lever: this job was not prepared by the app.",
-    greenhouse: "Greenhouse: the app fills and sends these. Use Applications in the app.",
+    greenhouse: "Greenhouse: I fill your details, resume and the questions I can. You press Submit.",
     site: /(^|\.)joinhandshake\.com$/.test(host)
       ? "Handshake: apply on Handshake yourself. Check the company and title below; they're recorded so the company's emails match."
       : `${host}: I fill your details, resume and the questions I can.`,
     none: "Open a job application page first."
   }[k];
   $("page").textContent = text;
-  $("fillPage").disabled = k === "workday" || k === "greenhouse" || k === "none" || (k === "lever" && !leverApp);
-  $("submitted").disabled = !filledHere && (k === "none" || k === "greenhouse");
+  $("fillPage").disabled = k === "workday" || k === "none" || (k === "lever" && !leverApp);
+  $("submitted").disabled = !filledHere && k === "none";
   // Company and title boxes for a page the app doesn't know yet
   $("job").hidden = k !== "site" || Boolean(filledHere) || !pageJob;
   if (filledHere) {

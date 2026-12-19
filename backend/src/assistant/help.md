@@ -90,6 +90,10 @@ jobs there are fewer.
   With "Send finished applications for me" on, fully checked ones are sent
   automatically (up to 10 a day); otherwise press Send in Applications. A cover
   letter is written when the form has a cover letter field.
+  A Greenhouse job you opened yourself (from Handshake or a company's
+  link): press "Fill this page" in the extension, check it, press Submit;
+  it is recorded by itself when Greenhouse says thanks. If you already
+  applied, the extension's box says so.
 - **Lever**: the app prepares the answers; the Chrome extension fills the
   page in the user's own Chrome; the user presses Submit.
 - **Workday**: press Apply on Today; the extension signs in (makes an

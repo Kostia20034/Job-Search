@@ -287,7 +287,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     "pg-answers": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/answers", {
       method: "POST",
       body: JSON.stringify({ url: message.url, title: message.title, questions: message.questions, ref })
-    })).then(r => r.json()),
+    })).then(r => r.json()).then(async result => {
+      // "I submitted this" then means this job, not the page that led here
+      if (result.id && /^https:\/\/(?:job-)?boards(?:\.eu)?\.greenhouse\.io\//.test(message.url)) {
+        await rememberTab(sender.tab.id, { url: message.url, id: result.id, company: result.company });
+      }
+      return result;
+    }),
     "pg-log": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/log", {
       method: "POST",
       body: JSON.stringify({ url: message.url, fields: message.fields, ref })

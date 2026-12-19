@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { requiresClearance } from "../src/filters/eligibility.js";
 import { matchJob, onResume } from "../src/filters/matchScore.js";
 import { jobKey } from "../src/database/manualApplications.js";
-import { cleanTitle, smartRecruitersCompany } from "../src/api/pageApplications.js";
+import { cleanTitle, smartRecruitersCompany, greenhouseTitle } from "../src/api/pageApplications.js";
 import { skillsIn } from "../src/filters/skills.js";
 import { cleanJobFilters } from "../src/filters/jobFilters.js";
 import { pickJobs } from "../src/filters/ranking.js";
@@ -55,6 +55,7 @@ test("career site job keys and titles", () => {
   assert.notEqual(jobKey("https://x.com/careers/apply/JR123"), jobKey("https://x.com/careers/apply/JR456"));
   assert.equal(cleanTitle("Personal Info - Intern Conversion - Application Software Engineer - Oracle Careers", "Oracle"), "Intern Conversion - Application Software Engineer");
   assert.equal(cleanTitle("Software Engineer | Acme", "Acme"), "Software Engineer");
+  assert.deepEqual(greenhouseTitle("Job Application for Engineer Intern at Acme"), { title: "Engineer Intern", company: "Acme" });
   const smart = "https://jobs.smartrecruiters.com/oneclick-ui/company/Intuitive/publication/ffc9";
   assert.equal(jobKey(`${smart}/screening`), jobKey(smart));
   assert.equal(smartRecruitersCompany(`${smart}/screening`), "Intuitive");

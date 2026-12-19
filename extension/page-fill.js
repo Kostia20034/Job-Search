@@ -6,9 +6,6 @@
 // submits, then presses "I submitted this".
 
 (() => {
-  // Greenhouse's form in a frame has its own filler (greenhouse-fill.js)
-  if (window !== window.top && /(^|\.)greenhouse\.io$/.test(location.hostname)) return;
-
   // Injected again by a second click: just fill again
   if (window.__jobHunterPage) {
     window.__jobHunterPage.run();
@@ -17,10 +14,20 @@
 
   const {
     send, sleep, visible, text, setValue, fillText, rootOf, deepAll,
-    bestOption, chooseInDropdown, dropdownOptions, dropdownValue,
+    sameMeaning, bestOption, chooseInDropdown, dropdownOptions, dropdownValue,
     drawnClosest, drawnQuestion, drawnChoiceText, drawnGroup, pageStructure,
     pickBest, clickChoice, labelOf, uploadFile, notEligible, learnWhenSent, flushLearn
   } = window.__jobHunterCommon;
+
+  // Greenhouse: the same address for a job on its board, in an embedded
+  // form (/embed/job_app?for=acme&token=123) and after Submit
+  const onGreenhouse = /^(?:job-)?boards(?:\.eu)?\.greenhouse\.io$/.test(location.hostname);
+  function pageAddress() {
+    if (!onGreenhouse) return location.href;
+    const query = new URLSearchParams(location.search);
+    const [, board, job] = location.pathname.match(/^\/([\w-]+)\/jobs\/(\d+)/) || [null, query.get("for"), query.get("token")];
+    return board && job ? `https://${location.hostname}/${board}/jobs/${job}` : location.href;
+  }
 
   // ---------- panel ----------
 
@@ -43,7 +50,7 @@
 
   panel.querySelector('[data-jh="done"]').addEventListener("click", async () => {
     flushLearn();
-    const result = await send({ type: "pg-submitted", url: location.href });
+    const result = await send({ type: "pg-submitted", url: pageAddress() });
     status(result.ok
       ? `🎉 Recorded as submitted${result.company ? ` (${result.company})` : ""}.`
       : "The app has no application for this page. After you submit, press \"I submitted this\" in the extension.");
@@ -269,7 +276,13 @@
 
       if (type === "file") {
         const found = controlLabel(el) || nearbyText(el);
-        const label = ICON_TEXT.test(found) ? "Resume" : found;
+        // "Attach" doesn't say which file: the field's own name does
+        const hidden = `${el.id} ${el.name}`.toLowerCase();
+        const label = ICON_TEXT.test(found) ? "Resume"
+          : !/^(?:attach|upload|choose|browse|select)\b.{0,30}$/i.test(found) || /resume|\bcv\b|letter|transcript/i.test(found) ? found
+          : /cover.?letter/.test(hidden) ? "Cover letter"
+          : /resume|(?:^|[^a-z])cv(?:[^a-z]|$)/.test(hidden) ? "Resume"
+          : labelledParts(drawnClosest(el, "[role='group'], fieldset")).join(" ") || found;
         // "Autofill from resume" boxes re-draw the whole form: we fill it ourselves
         if (/autofill|auto-fill|parse|import/i.test(label) || el.closest("[class*='autofill' i]")) continue;
         fields.push({ el, id: el.id || el.name || `file-${fields.length}`, label, type: "file",
@@ -420,8 +433,12 @@
   // "Home State", "Your city", "What is your zip code?" -> the plain name
   const plainLabel = label => label.replace(/^(?:(?:what is|enter|please enter) )?(?:your )?(?:(?:home|current|permanent|mailing|residential|primary|personal) )?/i, "");
 
+  // "Chicago, Illinois, United States", as location searches list it
+  const fullLocation = p => [p.address?.city, sameMeaning(p.address?.state || "")[1] ?? p.address?.state, p.address?.country].filter(Boolean).join(", ");
+
   // Values from the profile, by label
   const PROFILE = [
+    [/^location \(city\)$/i, p => p.address?.city ? fullLocation(p) : ""],
     [/^(?:legal )?first name|^given name|^first$/i, p => p.firstName],
     [/^(?:legal )?last name|^family name|^surname|^last$/i, p => p.lastName],
     [/^(?:full )?name$|^your name/i, p => `${p.firstName} ${p.lastName}`],
@@ -779,11 +796,14 @@
     }
 
     const answered = new Set();
-    if (questions.length) {
-      status(`Answering ${questions.length} question(s)…`);
+    // Greenhouse: asked even without questions, so the app knows this job
+    // and records it when Greenhouse says thanks
+    let alreadySent = false;
+    if (questions.length || onGreenhouse) {
+      if (questions.length) status(`Answering ${questions.length} question(s)…`);
       const result = await send({
         type: "pg-answers",
-        url: location.href,
+        url: pageAddress(),
         title: document.title,
         questions: questions.map(({ field, ...q }) => q)
       });
@@ -791,6 +811,7 @@
       if (result.error) {
         status(`❌ ${result.error}`);
       } else {
+        alreadySent = result.submitted === true;
         for (const answer of result.answers) {
           const q = questions.find(q => q.id === answer.id);
           if (q && answer.value && await fill(q.field, answer.value)) {
@@ -823,13 +844,13 @@
     // Field structure (labels and types, never values) for the bot log
     send({
       type: "pg-log",
-      url: location.href,
+      url: pageAddress(),
       fields: finalFields.length ? finalFields.map(f => ({
         label: f.label.slice(0, 80), type: f.type, required: f.required, empty: isEmpty(f)
       })) : [{ label: noFieldsNote(), type: "note", required: false, empty: true }]
     });
     const drafted = finalFields.filter(f => drafts.has(draftKey(f))).length;
-    status(`${filled} field(s) filled.` +
+    status((alreadySent ? "⚠️ You already applied to this job. Don't send it twice.\n" : "") + `${filled} field(s) filled.` +
       (resumeDialog() ? "\nCheck the resume dialog and finish the upload." : "") +
       (drafted ? `\n🟨 ${drafted} in yellow: AI drafts, or text to check. Read them, change anything.` : "") +
       (missing ? "\nFill the red fields, check the page, then submit." : "\nCheck the page, then submit.") +
@@ -898,6 +919,8 @@
   // shows the panel only when it holds a form (2+ fields or a file box)
   const holdsForm = () => { const f = readFields(); return f.length >= 2 || f.some(x => x.type === "file"); };
   (async () => {
+    // What the app prepared goes in first (greenhouse-fill.js)
+    for (let waited = 0; window.__jhGreenhouse === "working" && waited < 60000; waited += 250) await sleep(250);
     if (window !== window.top) {
       for (let waited = 0; !holdsForm(); waited += 500) {
         if (waited >= 3000) return;

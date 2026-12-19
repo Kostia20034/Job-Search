@@ -900,3 +900,70 @@ ${yesNo("enr", "Are you currently enrolled in a degree program?", "whole")}
     await browser.close();
   }
 });
+
+// A Greenhouse job the app never prepared (opened from Handshake): left
+// alone until the user presses "Fill this page", then filled, and recorded
+// when Greenhouse says thanks. "Attach" says nothing about which file.
+test("Fill this page fills a Greenhouse job the app did not prepare", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const pick = (id, label, items, extra = "") => `<div class="select"><label for="${id}">${label}*</label><div class="select__control"><div class="select__value"></div>
+<input id="${id}" role="combobox" aria-autocomplete="list" aria-required="true" data-items="${items}" ${extra}></div><input required tabindex="-1" aria-hidden="true" class="requiredInput"></div>`;
+    const file = (id, title) => `<div role="group" aria-labelledby="l-${id}"><div id="l-${id}">${title}</div><button type="button">Attach</button><label for="${id}" style="position:absolute;opacity:0">Attach</label><input id="${id}" type="file" style="position:absolute;opacity:0"></div>`;
+    const body = `<title>Job Application for Intern at Acme</title><form id="application-form">
+<label for="first_name">First Name*</label><input id="first_name" aria-required="true"><label for="last_name">Last Name*</label><input id="last_name" aria-required="true">
+<label for="email">Email*</label><input id="email" aria-required="true">
+${pick("country", "Country", "United Kingdom +44|United States +1|United States Minor Outlying Islands +1")}
+${pick("candidate-location", "Location (City)", "Chicago, Illinois, United States|Chicago Heights, Illinois, United States", 'data-search="1"')}
+${file("resume", "Resume/CV*")}${file("cover_letter", "Cover Letter")}
+${pick("question_1", "Are you legally authorized to work in the United States?", "Yes|No")}
+${pick("gender", "Gender", "Male|Female|Decline To Self Identify")}
+<button type="button" id="submit">Submit application</button></form><script>
+ for (const i of document.querySelectorAll("[data-items]")) {
+   const control = i.closest(".select__control"), close = () => document.querySelectorAll(".menu").forEach(m => m.remove());
+   const open = () => { close(); const items = i.dataset.items.split("|").filter(t => t.toLowerCase().includes(i.value.toLowerCase())); if (i.dataset.search && !i.value) return;
+     const m = document.createElement("div"); m.className = "menu"; m.id = "menu-" + i.id; m.setAttribute("role", "listbox"); i.setAttribute("aria-controls", m.id);
+     if (!items.length) m.textContent = "No options";
+     for (const t of items) { const o = document.createElement("div"); o.setAttribute("role", "option"); o.textContent = t; o.addEventListener("click", () => { control.querySelector(".select__value").innerHTML = '<div class="select__single-value">' + t + "</div>"; i.value = ""; close(); }); m.append(o); } control.after(m); };
+   control.addEventListener("mousedown", open); i.addEventListener("input", () => setTimeout(open, i.dataset.search ? 500 : 0));
+   i.addEventListener("blur", () => { i.value = ""; close(); });
+ }
+ document.getElementById("first_name").__reactFiber = {};
+ document.getElementById("submit").addEventListener("click", () => { document.getElementById("application-form").remove(); document.body.insertAdjacentHTML("beforeend", "<h1>Thank you for applying.</h1>"); });
+ window.messages = [];
+ window.chrome = { runtime: { sendMessage: (m, cb) => { messages.push(m); setTimeout(() => cb?.(
+  m.type === "gh-data" ? { none: true } :
+  m.type === "pg-profile" ? ${JSON.stringify({ ...PROFILE, address: { city: "Chicago", state: "IL", zipCode: "60601", country: "United States" } })} :
+  m.type === "pg-resume" ? { base64: btoa("%PDF-1.4"), name: "resume.pdf" } :
+  m.type === "pg-answers" ? { id: 7, answers: [{ id: "question_1", value: "Yes" }], unanswered: [] } : { ok: true }), 5); } } };
+</script>`;
+    await page.route("https://job-boards.greenhouse.io/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://job-boards.greenhouse.io/embed/job_app?for=acme&token=123&gh_src=handshake");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: greenhouseFill });
+    await page.waitForFunction(() => window.__jhGreenhouse === "none");
+    // Only looking at the job changes nothing
+    assert.equal(await page.inputValue("#first_name"), "");
+
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 30000 });
+    const state = await page.evaluate(() => ({
+      first: document.getElementById("first_name").value, email: document.getElementById("email").value,
+      chosen: Object.fromEntries([...document.querySelectorAll("[data-items]")].map(i => [i.id, i.closest(".select__control").querySelector(".select__single-value")?.textContent])),
+      resume: document.getElementById("resume").files[0]?.name, letter: document.getElementById("cover_letter").files.length,
+      address: messages.find(m => m.type === "pg-answers").url,
+      missing: document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').textContent
+    }));
+    assert.deepEqual(state, {
+      first: "J", email: "j@x.com",
+      chosen: { country: "United States +1", "candidate-location": "Chicago, Illinois, United States", question_1: "Yes", gender: "Male" },
+      resume: "resume.pdf", letter: 0, address: "https://job-boards.greenhouse.io/acme/jobs/123", missing: ""
+    });
+
+    await page.click("#submit");
+    await page.waitForFunction(() => messages.some(m => m.type === "gh-submitted"), null, { timeout: 8000 });
+  } finally {
+    await browser.close();
+  }
+});
