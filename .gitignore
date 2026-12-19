@@ -10,6 +10,7 @@ dist/
 # Personal data: profile, documents, learned answers, backups
 backend/profile.json
 backend/*.pdf
+backend/*.docx
 backend/resume.txt
 backend/answers.json
 backend/backups/
