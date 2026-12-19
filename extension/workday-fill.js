@@ -355,9 +355,10 @@
 
   async function startApplication() {
     if (!(await isManaged())) return false;
-    // Job page that asks for a clearance or citizenship: don't apply
+    // Job page that asks for a clearance or citizenship: don't apply,
+    // unless the user looks for those jobs too
     const reason = byId(document, "adventureButton") && notEligible();
-    if (reason) {
+    if (reason && (await send({ type: "wd-profile" })).hideClearance !== false) {
       status(`⛔ Skip this job: it asks for "${reason}". Close this tab.`);
       return true;
     }

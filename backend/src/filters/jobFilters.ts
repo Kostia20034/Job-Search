@@ -20,6 +20,9 @@ export type JobFilters = {
   places: string[];
   needSponsorship: boolean;
   degree: string | null;
+  // Both were fixed rules once: on until the user turns them off
+  usOnly: boolean;
+  hideClearance: boolean;
 };
 
 // The roles the app looked for before filters existed, so nothing
@@ -36,7 +39,9 @@ export const DEFAULT_JOB_FILTERS: JobFilters = {
   excludeWords: [],
   places: [],
   needSponsorship: false,
-  degree: null
+  degree: null,
+  usOnly: true,
+  hideClearance: true
 };
 
 const SQL_FILE = fileURLToPath(new URL("../../sql/job_filters.sql", import.meta.url));
@@ -78,7 +83,9 @@ export function cleanJobFilters(input: any): JobFilters {
     excludeWords: list(input?.excludeWords, true),
     places: list(input?.places),
     needSponsorship: input?.needSponsorship === true,
-    degree: DEGREES.includes(input?.degree) ? input.degree : null
+    degree: DEGREES.includes(input?.degree) ? input.degree : null,
+    usOnly: input?.usOnly !== false,
+    hideClearance: input?.hideClearance !== false
   };
 }
 

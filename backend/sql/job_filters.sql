@@ -17,6 +17,17 @@ LANGUAGE sql IMMUTABLE AS $$
   END
 $$;
 
+-- A place in the U.S.: the country's name, or "City, ST". A job without a
+-- place counts: where it is is not known.
+CREATE OR REPLACE FUNCTION job_in_us(locations TEXT[]) RETURNS BOOLEAN
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT cardinality(locations) = 0 OR EXISTS (
+    SELECT 1 FROM unnest(locations) l
+    WHERE l ~* '\y(United States|USA|US)\y|U\.S\.'
+       OR upper(trim(split_part(l, ',', 2))) = ANY (string_to_array(
+         'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC', ' ')))
+$$;
+
 -- A word as a whole-word regex: no letter or digit right before or after
 -- (so "sr" doesn't match "Israel" and "c++" works); special characters
 -- escaped

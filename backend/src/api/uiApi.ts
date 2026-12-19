@@ -21,7 +21,7 @@ import { setManualReply, MANUAL_OUTCOMES, type ManualOutcome } from "../database
 import { fillSummary, fillReportText } from "../database/fillReports.js";
 import { getProfile, updateProfile, replaceResume, getAnswers, forgetAnswer } from "./profileApi.js";
 import { loadJobFilters, saveJobFilters } from "../filters/jobFilters.js";
-import { ELIGIBLE_JOB_SQL } from "../filters/eligibility.js";
+import { ELIGIBLE_JOB_SQL, PLACE_SQL } from "../filters/eligibility.js";
 import { progress } from "../services/runProgress.js";
 import { maxParallel } from "../auto_apply/applicationWorker.js";
 import { listNotifications, pushPublicKey, addPushSubscription, removePushSubscription } from "../services/notify.js";
@@ -138,7 +138,7 @@ async function jobFiltersView() {
   const [filters, matching, fields] = await Promise.all([
     loadJobFilters(),
     pool.query(`SELECT count(*)::int AS n FROM jobs j WHERE ${ELIGIBLE_JOB_SQL}`).then(r => r.rows[0].n as number),
-    pool.query(`SELECT job_field(category) AS field, count(*)::int AS n FROM jobs WHERE active GROUP BY 1`)
+    pool.query(`SELECT job_field(category) AS field, count(*)::int AS n FROM jobs j WHERE active AND ${PLACE_SQL} GROUP BY 1`)
       .then(r => Object.fromEntries(r.rows.map(x => [x.field, x.n])))
   ]);
   return { filters, matching, fields };

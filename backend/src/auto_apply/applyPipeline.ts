@@ -1,5 +1,6 @@
 
 import { requiresClearance } from "../filters/eligibility.js";
+import { loadJobFilters } from "../filters/jobFilters.js";
 import "dotenv/config";
 import { chromium } from "playwright";
 
@@ -263,8 +264,8 @@ async function main() {
     }
 
     // Not eligible: the job page asks for a security clearance or
-    // U.S. citizenship
-    if (!review && !submit && requiresClearance(
+    // U.S. citizenship, and the user hides those jobs
+    if (!review && !submit && (await loadJobFilters()).hideClearance && requiresClearance(
       `${jobDescription} ${await page.locator("body").innerText({ timeout: 5000 }).catch(() => "")}`
     )) {
       await updateApplicationStatus(url, "job_closed", "Not eligible: requires a security clearance or U.S. citizenship.");

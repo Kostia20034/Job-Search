@@ -778,7 +778,7 @@
     profile = profile || await send({ type: "pg-profile" });
     if (profile.error) { status(`❌ ${profile.error}`); return; }
 
-    const reason = notEligible();
+    const reason = profile.hideClearance === false ? null : notEligible();
     if (reason && !skipWarning) {
       skipWarning = true;
       status(`⛔ This job asks for "${reason}". You're probably not eligible: close the tab, or press "Fill again" to fill it anyway.`);

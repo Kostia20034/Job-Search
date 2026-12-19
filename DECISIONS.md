@@ -478,3 +478,14 @@ yes or no; nothing is pushed. For the owner's copy only: no server.
 **Why:** fixing each site by hand takes too long. A wrong fix puts wrong
 answers into real applications, and the reports hold text from web pages, so
 a person decides. A server for friends' reports comes after this works well.
+
+## No fixed job rules: U.S. only and clearance are settings
+
+Both were built in. They are now switches under "Which jobs I look for", on
+until the user turns them off. The fetch keeps every open job of the lists,
+and the filters decide at reading time. Still fixed: closed jobs, jobs already
+applied to and the same job posted twice are not shown.
+
+**Why:** the user decides which jobs they want, and friends may look in other
+countries or hold a clearance. On by default, so nobody's list changes by
+itself.

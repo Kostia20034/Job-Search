@@ -221,6 +221,26 @@ test("jobs that need a security clearance are never picked", { skip }, async () 
   assert.ok(ids.has(open));
 });
 
+test("the user decides about other countries and clearance jobs", { skip }, async () => {
+  const toronto = await addJob("Umbrella", "Software Engineer Intern", ["Toronto, ON, Canada"]);
+  const chicago = await addJob("Umbrella", "Software Engineer Intern II", ["Toronto, ON, Canada", "Chicago, IL"]);
+  const cleared = await addJob("Umbrella", "Software Engineer Intern III", ["Austin, TX"], { description: "Secret clearance required." });
+  const shown = async () => { const ids = await eligibleIds(); return [toronto, chicago, cleared].map(id => ids.has(id)); };
+  assert.deepEqual(await shown(), [false, true, false], "never saved: as before");
+  const save = (value: object) => client.query(
+    `INSERT INTO settings (name, value) VALUES ('job_filters', $1) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(value)]);
+  try {
+    await save({ titleWords: [] });
+    assert.deepEqual(await shown(), [false, true, false], "saved before these existed: as before");
+    await save({ usOnly: false });
+    assert.deepEqual(await shown(), [true, true, false]);
+    await save({ hideClearance: false });
+    assert.deepEqual(await shown(), [false, true, true]);
+  } finally {
+    await client.query("DELETE FROM settings WHERE name = 'job_filters'");
+  }
+});
+
 test("the user's job filters are applied in SQL", { skip }, async () => {
   const backend = await addJob("Hooli", "Backend Engineer Intern", ["Seattle, WA"]);
   const senior = await addJob("Hooli", "Senior Backend Engineer", ["Seattle, WA"]);

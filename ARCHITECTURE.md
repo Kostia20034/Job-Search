@@ -40,7 +40,7 @@ The six responsibilities are kept apart:
 | Module | What it does | Main files |
 |---|---|---|
 | Discovery | Syncs public job lists into PostgreSQL, dedupes reposts, fetches descriptions | `services/jobSyncService.ts`, `services/candidateDescriptions.ts` |
-| Filtering and ranking | The user's job filters (type, field, title words, places, degree, sponsorship) applied in SQL, eligibility (no clearance / citizenship-only jobs), match score 0-100 with plain reasons | `filters/jobFilters.ts`, `sql/job_filters.sql`, `filters/eligibility.ts`, `filters/matchScore.ts` |
+| Filtering and ranking | The user's job filters (type, field, title words, places, degree, sponsorship, U.S. only, clearance) applied in SQL, no job twice, match score 0-100 with plain reasons | `filters/jobFilters.ts`, `sql/job_filters.sql`, `filters/eligibility.ts`, `filters/matchScore.ts` |
 | Preparation | Opens the form, fills standard fields, extracts questions, resolves answers, verifies, saves | `auto_apply/applyPipeline.ts`, `auto_apply/resolveAnswers.ts`, `auto_apply/answerMapper.ts` |
 | Storage | Applications with all answers, sources and verification in JSONB; permanent submission history kept by a trigger | `sql/`, `database/` |
 | Review | Reopens a prepared form with saved answers so the user can correct and approve | `applyPipeline.ts --review`, web UI |
@@ -83,12 +83,12 @@ browser.
 
 ## From job list to sent application
 
-1. **Fetch:** the morning routine downloads the public lists. Open U.S.
+1. **Fetch:** the morning routine downloads the public lists. All open
    jobs are saved in `jobs`, whatever the user's filters say; closed ones
    are removed.
 2. **Filter:** when a list is shown or jobs are picked, SQL applies the
-   user's filters (Settings, "Which jobs I look for"), the eligibility
-   rules and "not applied to yet". New filters work at once, without
+   user's filters (Settings, "Which jobs I look for": also U.S. only and
+   clearance jobs) and "not applied to yet". New filters work at once, without
    fetching again.
 3. **Rank:** the rest get a match score; new jobs come first.
 4. **Choose:** Apply, Later and Not for me are rows in `job_choices`.
@@ -165,6 +165,21 @@ reports and the saved form structures to improve the filler, and
 | `fill_reports` | how well each form was filled: field names and results only |
 | `job_choices`, `field_issues`, `workday_accounts`, `settings` | the user's choices on Today, fields the app missed, encrypted site accounts, settings (including job filters) |
 | `notifications`, `push_subscriptions` | short notices for the phone, and the phones that get them |
+
+How the tables belong together:
+
+```
+jobs ──< job_choices      Apply / Later / Not for me (job_id)
+  └───< applications      one per job (job_id, application_url)
+             └─ trigger ─> submissions ──< email_replies (submission_id)
+field_issues, fill_reports   by website; no link to a job needed
+settings                     job_filters, schedule, sending switch
+workday_accounts, notifications, push_subscriptions   on their own
+```
+
+`jobs` is refilled from the lists and closed jobs are deleted, so
+`applications`, `job_choices` and `submissions` keep the company and title
+themselves; only `email_replies` has a foreign key.
 
 ## Updates
 

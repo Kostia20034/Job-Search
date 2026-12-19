@@ -163,7 +163,10 @@ skills to learn or mention.
 - It never guesses work permission, visa or citizenship answers: they
   come only from Profile.
 - It never accepts legal agreements unless the user allowed it.
-- Jobs that need a security clearance or U.S. citizenship are skipped.
+- Jobs outside the U.S., and jobs that need a security clearance or U.S.
+  citizenship, are hidden until the user turns that off: Settings, Which
+  jobs I look for. Always hidden: jobs already applied to, the same job
+  posted twice, and closed jobs.
 - AI answers are drafts until the user approves (or the user turned on
   sending by itself).
 - Questions it is unsure about are left for the user ("Needs you").

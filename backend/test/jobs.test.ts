@@ -102,6 +102,7 @@ test("Job filters keep only known values and tidy word lists", () => {
   assert.equal(f.degree, null);
   // Nothing given: every type and field
   assert.equal(cleanJobFilters({}).types.length, 2);
+  assert.deepEqual([cleanJobFilters({}).usOnly, cleanJobFilters({ usOnly: false }).usOnly, cleanJobFilters({ hideClearance: false }).hideClearance], [true, false, false]);
 });
 
 test("oldest job setting: 14 days unless changed, 0 = any age", () => {

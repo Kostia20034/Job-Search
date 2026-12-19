@@ -3,7 +3,7 @@ import { api } from "./api";
 
 type Filters = {
   types: string[]; fields: string[]; titleWords: string[]; excludeWords: string[];
-  places: string[]; needSponsorship: boolean; degree: string | null;
+  places: string[]; needSponsorship: boolean; degree: string | null; usOnly: boolean; hideClearance: boolean;
 };
 type View = { filters: Filters; matching: number; fields: Record<string, number> };
 
@@ -61,7 +61,7 @@ export function JobFiltersCard() {
       <label>Skip titles with these words
         <input value={text.excludeWords} onChange={e => setText({ ...text, excludeWords: e.target.value })} placeholder="senior, staff, manager, phd" />
       </label>
-      <label>Only these places (comma separated; empty = anywhere in the U.S.)
+      <label>Only these places (comma separated; empty = anywhere)
         <input value={text.places} onChange={e => setText({ ...text, places: e.target.value })} placeholder="Chicago, IL, Remote, New York" />
       </label>
       <label>My highest degree (hides jobs that ask only for a higher one)
@@ -71,6 +71,9 @@ export function JobFiltersCard() {
         </select>
       </label>
       <label className="toggle"><input type="checkbox" checked={draft.needSponsorship} onChange={e => setDraft({ ...draft, needSponsorship: e.target.checked })} /> I need visa sponsorship (hide jobs that say they don't sponsor)</label>
+      <label className="toggle"><input type="checkbox" checked={draft.usOnly} onChange={e => setDraft({ ...draft, usOnly: e.target.checked })} /> Only jobs in the U.S.</label>
+      <label className="toggle"><input type="checkbox" checked={draft.hideClearance} onChange={e => setDraft({ ...draft, hideClearance: e.target.checked })} /> Hide jobs that need a security clearance or U.S. citizenship</label>
+      <p className="muted small">With the second one off, I also stop warning you about this on job pages. I still never answer clearance or citizenship questions for you.</p>
 
       <div className="row">
         <button className="primary" onClick={save}>Save filters</button>

@@ -1,3 +1,4 @@
+import { loadJobFilters } from "../filters/jobFilters.js";
 import { AUTO_SEND_CAP } from "../settings.js";
 import { pool } from "../database/connection.js";
 
@@ -253,7 +254,9 @@ export async function workdayProfile() {
     // Voluntary self-identification, filled from the profile as on
     // Greenhouse and Lever; disability at the user's request
     eeo: profile.voluntaryIdentification,
-    heardAbout: profile.applicationInfo.heardAbout ?? ""
+    heardAbout: profile.applicationInfo.heardAbout ?? "",
+    // Warn on jobs that ask for a clearance or citizenship
+    hideClearance: (await loadJobFilters()).hideClearance
   };
 }
 

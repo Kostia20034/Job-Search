@@ -1,5 +1,6 @@
 
 import { pool } from "./connection.js";
+import { PLACE_SQL } from "../filters/eligibility.js";
 import type { StoredJob } from "../models/StoredJob.js";
 
 
@@ -120,7 +121,7 @@ export async function markDescriptionFailed(id: string): Promise<void> {
 // Jobs added by a sync that started at `since` (daily run summary)
 export async function countJobsSeenSince(since: Date): Promise<number> {
   const result = await pool.query(
-    `SELECT COUNT(*)::int AS n FROM jobs WHERE first_seen_at >= $1`,
+    `SELECT COUNT(*)::int AS n FROM jobs j WHERE first_seen_at >= $1 AND ${PLACE_SQL}`,
     [since]
   );
 
