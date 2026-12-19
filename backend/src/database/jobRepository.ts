@@ -5,40 +5,6 @@ import type { StoredJob } from "../models/StoredJob.js";
 
 
 
-interface DescriptionJob {
-    id: string;
-    application_url: string;
-    company_name: string;
-    title: string;
-}
-
-export async function getJobsWithoutDescription(): Promise<DescriptionJob[]> {
-    const result = await pool.query<DescriptionJob>(`
-        SELECT id, application_url, company_name, title
-        FROM jobs
-        WHERE active = TRUE
-          AND is_visible = TRUE
-          AND priority > 0
-          AND description IS NULL
-          AND application_url LIKE 'https://%'
-          AND (
-              description_failed_at IS NULL
-              OR description_failed_at < NOW() - INTERVAL '7 days'
-          )
-        ORDER BY priority DESC
-        LIMIT 50
-    `);
-
-    return result.rows;
-}
-
-interface AnalysisJob {
-    id: string;
-    company_name: string;
-    title: string;
-    description: string;
-}
-
 export async function deleteInactiveJobs(): Promise<void> {
   const result = await pool.query(`
     DELETE FROM jobs
@@ -46,69 +12,6 @@ export async function deleteInactiveJobs(): Promise<void> {
   `);
 
   console.log(`Deleted ${result.rowCount} inactive jobs.`);
-}
-
-export async function getJobsWithoutAnalysis(): Promise<AnalysisJob[]> {
-    const result = await pool.query<AnalysisJob>(`
-        SELECT id, company_name, title, description
-        FROM jobs
-        WHERE active = TRUE
-          AND is_visible = TRUE
-          AND priority > 0
-          AND description IS NOT NULL
-          AND job_analysis IS NULL
-          AND (
-              analysis_failed_at IS NULL
-              OR analysis_failed_at < NOW() - INTERVAL '7 days'
-          )
-        ORDER BY priority DESC
-        LIMIT 400
-    `);
-
-    return result.rows;
-}
-
-export async function saveJobAnalysis(
-    id: string,
-    analysis: unknown
-): Promise<void> {
-    await pool.query(`
-        UPDATE jobs
-        SET job_analysis = $2::jsonb,
-            analysis_failed_at = NULL
-        WHERE id = $1
-    `, [id, JSON.stringify(analysis)]);
-}
-
-export async function saveBrowserResult(
-    id: string,
-    description: string,
-    rawPageText: string,
-    analysis: unknown
-): Promise<void> {
-    await pool.query(`
-        UPDATE jobs
-        SET description = $2,
-            raw_page_text = $3,
-            job_analysis = $4::jsonb,
-            description_source = 'playwright+gemini',
-            description_fetched_at = NOW(),
-            description_failed_at = NULL,
-            analysis_failed_at = NULL
-        WHERE id = $1
-    `, [
-        id,
-        description,
-        rawPageText,
-        JSON.stringify(analysis)
-    ]);
-}
-
-export async function markAnalysisFailed(id: string): Promise<void> {
-    await pool.query(
-        `UPDATE jobs SET analysis_failed_at = NOW() WHERE id = $1`,
-        [id]
-    );
 }
 
 

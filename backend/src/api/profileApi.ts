@@ -1,6 +1,5 @@
 import fs from "node:fs/promises";
 import { keyStatus } from "./keysApi.js";
-import os from "node:os";
 import path from "node:path";
 import { normalize } from "../auto_apply/answerMemory.js";
 import { saveResumeText } from "../resume/resumeText.js";

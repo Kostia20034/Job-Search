@@ -73,13 +73,29 @@ fields, extract questions, fill an answer, submit and confirm):
 
 | Platform | Filled by | Sent by |
 |---|---|---|
-| Greenhouse | the app (Playwright, hidden browser) | the app, after approval |
+| Greenhouse | the app (Playwright, hidden browser), or the extension on a page the user opened | the app, after approval, or the user |
 | Lever, Ashby, company sites | the Chrome extension, in the user's browser | the user |
 | Workday | the Chrome extension (sign-up, each step, Next) | the user, or the extension under standing approval |
 
 Lever, Workday and many company sites block automated browsers, so they
 are filled in the user's own Chrome instead; the app never disguises its
 browser.
+
+## From job list to sent application
+
+1. **Fetch:** the morning routine downloads the public lists. Open U.S.
+   jobs are saved in `jobs`, whatever the user's filters say; closed ones
+   are removed.
+2. **Filter:** when a list is shown or jobs are picked, SQL applies the
+   user's filters (Settings, "Which jobs I look for"), the eligibility
+   rules and "not applied to yet". New filters work at once, without
+   fetching again.
+3. **Rank:** the rest get a match score; new jobs come first.
+4. **Choose:** Apply, Later and Not for me are rows in `job_choices`.
+5. **Fill:** Apply opens the page through the extension, which remembers
+   which job the tab belongs to and asks the app for the answers.
+6. **Record:** the site's thanks page, "I submitted this" or a
+   confirmation email marks the application as sent.
 
 ## Today and company forms
 
@@ -93,6 +109,11 @@ education row and a resume upload window when the site hides them, reads
 the form again after the upload, and sends the questions with their
 choices to the same answer rules as everywhere else. The user checks the
 attachment and submits.
+
+Every filled form leaves a report (`fill_reports`: field names and results,
+never answers), shown under More, Form filling. `npm run improve` uses the
+reports and the saved form structures to improve the filler, and
+`npm run replay` proves it on every saved form.
 
 ## Safety
 
@@ -141,6 +162,7 @@ attachment and submits.
 | `applications` | one row per application; `form_data` (JSONB) holds questions, options, answers, sources, verification and approval |
 | `submissions` | permanent history of sent applications (filled by a trigger, never deleted) |
 | `email_replies` | company replies: message ID, label, sender domain, date only |
+| `fill_reports` | how well each form was filled: field names and results only |
 | `job_choices`, `field_issues`, `workday_accounts`, `settings` | the user's choices on Today, fields the app missed, encrypted site accounts, settings (including job filters) |
 | `notifications`, `push_subscriptions` | short notices for the phone, and the phones that get them |
 

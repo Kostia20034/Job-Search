@@ -1,5 +1,4 @@
 import { mkdir } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 import type { Profile } from "../auto_apply/profile.js";

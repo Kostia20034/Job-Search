@@ -2,7 +2,6 @@ import type { Page } from "playwright";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { documentsDir } from "../config/account.js";
 

@@ -183,7 +183,6 @@ td a:hover { color: var(--accent-ink); }
 .theme-switch:hover { background: var(--soft); color: var(--text); }
 @media (max-width: 760px) { .theme-switch { display: none; } }
 .ok { color: var(--green); font-weight: 600; font-size: 13px; }
-.pair-code { font-family: var(--serif); font-size: 34px; letter-spacing: .18em; padding: 4px 14px; border: 1px dashed var(--line-strong); border-radius: 12px; }
 code { font-size: 13px; background: var(--soft); padding: 1px 6px; border-radius: 6px; }
 
 /* Assistant */

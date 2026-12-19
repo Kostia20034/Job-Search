@@ -9,10 +9,6 @@ export interface Job {
     url: string;
 }
 
-export interface RankedJob extends Job {
-    priority: number;
-}
-
 export function isJob(value: unknown): value is Job {
     if (typeof value !== "object" || value === null) {
         return false;
@@ -41,19 +37,3 @@ export function calculatePriority(title: string): number {
 
     return 0;
 }
-
-// export function filterJobs(rawJobs: unknown[]): RankedJob[] {
-//     return rawJobs
-//         .filter(isJob)
-//         .filter(job => job.active && job.is_visible)
-//         .filter(job =>
-//             !/\b(senior|sr\.?|staff|principal|director|manager)\b/i
-//                 .test(job.title)
-//         )
-//         .map(job => ({
-//             ...job,
-//             priority: calculatePriority(job.title)
-//         }))
-//         .filter(job => job.priority > 0)
-//         .sort((a, b) => b.priority - a.priority);
-// }
