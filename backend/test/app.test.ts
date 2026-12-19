@@ -194,3 +194,23 @@ test("Greenhouse sends go one at a time", async () => {
   assert.deepEqual(order, [1, 2, 3]);
   assert.equal(results[2]!.status, "fulfilled");
 });
+
+test("a saved form is read back for the replay: nesting, shadow roots, hidden parts", async () => {
+  const { parseForm } = await import("../src/replayForms.js");
+  const { url, body } = parseForm([
+    "https://jobs.example.com/apply", "", "Fields the app sees:", "Name (text)", "",
+    "<body>", " <x-field label=\"Say \"hi\" > now\" required=\"\">", "  #shadow", "   <input id=\"a\">", "  \"Your name\"", " <div> (not visible)", "  \"gone\""
+  ].join("\n"));
+  assert.equal(url, "https://jobs.example.com/apply");
+  const [field, hidden] = body.children as Exclude<typeof body.children[number], string>[];
+  assert.deepEqual(field!.attrs, [["label", 'Say "hi" > now'], ["required", ""]]);
+  assert.deepEqual((field!.shadow!.children[0] as typeof body).attrs, [["id", "a"]]);
+  assert.deepEqual(field!.children, ["Your name"]);
+  assert.deepEqual([hidden!.tag, hidden!.hidden, hidden!.children], ["div", true, ["gone"]]);
+});
+
+test("an improvement round may change only the form filler and its tests", async () => {
+  const { mayChange } = await import("../src/improveForms.js");
+  for (const file of ["extension/common.js", "extension/page-fill.js", "backend/test/extension.test.mjs"]) assert.equal(mayChange(file), true, file);
+  for (const file of ["extension/background.js", "extension/workday-fill.js", "extension/manifest.json", "backend/src/main.ts", "backend/package.json", "backend/test/../src/main.ts", ".github/workflows/ci.yml"]) assert.equal(mayChange(file), false, file);
+});

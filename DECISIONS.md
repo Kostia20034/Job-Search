@@ -466,3 +466,15 @@ fills` gives it to the developer.
 **Why:** filling forms is the app's main strength, and fixes should start with
 what is missed most. No screenshots: they would hold personal answers, and
 the form's structure says more about why a field was missed.
+
+## The form filler is improved in rounds, and the owner decides
+
+`npm run improve` (backend/improve-forms.cmd) lets Claude Code fix what the
+form reports show, in a separate copy without personal data. The script, not
+Claude, checks it: only the filler and its tests may change, the tests pass,
+and every saved form is filled at least as well as before. The owner answers
+yes or no; nothing is pushed. For the owner's copy only: no server.
+
+**Why:** fixing each site by hand takes too long. A wrong fix puts wrong
+answers into real applications, and the reports hold text from web pages, so
+a person decides. A server for friends' reports comes after this works well.

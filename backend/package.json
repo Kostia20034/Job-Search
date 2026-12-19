@@ -7,6 +7,8 @@
     "test": "node --import tsx --test \"test/*.test.ts\" \"test/*.test.mjs\"",
     "issues": "tsx src/fieldIssuesReport.ts",
     "fills": "tsx src/fillReport.ts",
+    "replay": "tsx src/replayForms.ts",
+    "improve": "tsx src/improveForms.ts",
     "setup": "tsx src/setup.ts"
   },
   "keywords": [],
