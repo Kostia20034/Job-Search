@@ -27,6 +27,8 @@ services.
 Jobs in the favourite places (Settings → Morning routine, e.g. Chicago,
 Remote) get a higher match score (up to 15 points), so they come up
 first. "Lowest match score I apply to" skips jobs below that score.
+"Oldest job I pick, in days" (14 at first, 0 = any age) keeps the morning
+routine away from old postings; on days with few new jobs it picks fewer.
 
 ## Screens
 - **Today**: the next step (what needs the user first), today's numbers,

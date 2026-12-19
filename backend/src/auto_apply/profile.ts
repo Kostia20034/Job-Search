@@ -98,9 +98,11 @@ export type Profile = {
       applications: number;
       // Favourite places: jobs there get a higher match score
       preferredLocations?: string[];
-      // Set in the web UI (src/settings.ts): who picks jobs, lowest match score
+      // Set in the web UI (src/settings.ts): who picks jobs, lowest match score,
+      // oldest posting in days
       pick?: "app" | "you";
       minScore?: number;
+      maxAgeDays?: number;
     };
     // Standing approval: fully verified applications on these
     // platforms are submitted without a button press, up to the cap

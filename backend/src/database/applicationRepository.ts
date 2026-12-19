@@ -9,6 +9,23 @@ export const APP_PLATFORM_SQL = `(
   OR j.application_url ILIKE 'https://jobs.eu.lever.co/%'
 )`;
 
+// Jobs the daily run may pick. maxAgeDays: only jobs posted in that many
+// days (0 = any age), so a short day is not filled up with old postings.
+export async function dailyCandidates(maxAgeDays = 0): Promise<any[]> {
+  const result = await pool.query(`
+    SELECT j.id, j.company_name, j.title, j.application_url, j.locations, ${NEW_JOB_SQL} AS is_new,
+           j.job_analysis->'required_skills' AS required_skills, j.description
+    FROM jobs j
+    WHERE ${ELIGIBLE_JOB_SQL} AND ${APP_PLATFORM_SQL}
+      AND ($1::int = 0 OR j.posted_at >= current_date - $1::int)
+      -- Skipped, saved for later (only the user's Apply sends those) or chosen
+      AND NOT EXISTS (SELECT 1 FROM job_choices c WHERE c.job_id = j.id::text)
+    ORDER BY is_new DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST
+    LIMIT 400
+  `, [maxAgeDays]);
+  return result.rows;
+}
+
 // Every new job (posted today or yesterday) first, even beyond the
 // limit (at most 30); then up to the limit by score (favourite places
 // raise the match score). The score is the match score moved by what the app
@@ -17,22 +34,13 @@ export const APP_PLATFORM_SQL = `(
 // (src/filters/eligibility.ts).
 export async function enqueueJobs(
   limit = 5,
-  preferred: { minScore?: number | undefined } = {}
+  preferred: { minScore?: number | undefined; maxAgeDays?: number | undefined } = {}
 ): Promise<{ rows: any[]; newJobs: number }> {
 
-  const candidates = await pool.query(`
-    SELECT j.id, j.company_name, j.title, j.application_url, j.locations, ${NEW_JOB_SQL} AS is_new,
-           j.job_analysis->'required_skills' AS required_skills, j.description
-    FROM jobs j
-    WHERE ${ELIGIBLE_JOB_SQL} AND ${APP_PLATFORM_SQL}
-      -- Skipped, saved for later (only the user's Apply sends those) or chosen
-      AND NOT EXISTS (SELECT 1 FROM job_choices c WHERE c.job_id = j.id::text)
-    ORDER BY is_new DESC, j.priority DESC NULLS LAST, j.posted_at DESC NULLS LAST
-    LIMIT 400
-  `);
+  const candidates = await dailyCandidates(preferred.maxAgeDays ?? 0);
 
   const context = await rankContext();
-  const scored = dropTwins(candidates.rows).map(r => ({ ...r, score: rankJob(r, context).score }));
+  const scored = dropTwins(candidates).map(r => ({ ...r, score: rankJob(r, context).score }));
   const picked = pickJobs(scored, limit, { minScore: preferred.minScore ?? 0 });
 
   // Inserted in pick order: preparation takes the oldest first

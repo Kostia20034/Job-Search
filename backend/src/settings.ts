@@ -16,6 +16,8 @@ export type AppSettings = {
     pick: "app" | "you";
     // Jobs below this match score (after learning) are not picked; 0 = off
     minScore: number;
+    // The daily run does not pick jobs posted longer ago than this; 0 = any age
+    maxAgeDays: number;
   };
   autoSubmit: {
     greenhouse: boolean;
@@ -28,7 +30,7 @@ export type AppSettings = {
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  dailyRun: { enabled: true, time: "08:00", applications: 10, preferredLocations: ["Chicago", "Remote"], pick: "app", minScore: 50 },
+  dailyRun: { enabled: true, time: "08:00", applications: 10, preferredLocations: ["Chicago", "Remote"], pick: "app", minScore: 50, maxAgeDays: 14 },
   autoSubmit: { greenhouse: true, workday: false, dailyCap: 10, testMode: false }
 };
 
@@ -93,7 +95,8 @@ export function validSettings(input: any, base: AppSettings): AppSettings {
         ? d.preferredLocations.map(String).map((l: string) => l.trim().slice(0, 40)).filter(Boolean).slice(0, 10)
         : base.dailyRun.preferredLocations,
       pick: d.pick === "app" || d.pick === "you" ? d.pick : base.dailyRun.pick,
-      minScore: Math.round(clamp(d.minScore, 0, 90, base.dailyRun.minScore))
+      minScore: Math.round(clamp(d.minScore, 0, 90, base.dailyRun.minScore)),
+      maxAgeDays: Math.round(clamp(d.maxAgeDays, 0, 365, base.dailyRun.maxAgeDays))
     },
     autoSubmit: {
       greenhouse: typeof a.greenhouse === "boolean" ? a.greenhouse : base.autoSubmit.greenhouse,

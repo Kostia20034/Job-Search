@@ -103,6 +103,21 @@ test("a repost of a job already applied to is not picked; the same title elsewhe
   assert.ok(ids.has(otherCity), "same title in another city is a different job");
 });
 
+test("the daily run leaves old postings out, unless any age is allowed", { skip }, async () => {
+  const posted = async (company: string, days: number | null) => {
+    const id = await addJob(company, "Software Engineer Intern", ["Chicago, IL"]);
+    await client.query("UPDATE jobs SET posted_at = current_date - $2::int WHERE id = $1", [id, days]);
+    return id;
+  };
+  const [today, edge, old, unknown] = [await posted("AgeNew", 0), await posted("AgeEdge", 14), await posted("AgeOld", 15), await posted("AgeUnknown", null)];
+  const picked = async (days: number) => {
+    const ids = new Set((await repo.dailyCandidates(days)).map(j => String(j.id)));
+    return [today, edge, old, unknown].map(id => ids.has(id));
+  };
+  assert.deepEqual(await picked(14), [true, true, false, false]);
+  assert.deepEqual(await picked(0), [true, true, true, true]);
+});
+
 test("jobs that need a security clearance are never picked", { skip }, async () => {
   const cleared = await addJob("Initech", "Software Engineer Intern", [], { description: "Applicants must hold an active Secret security clearance." });
   const open = await addJob("Initech", "Platform Engineer Intern", [], { description: "Build internal tools in Go." });

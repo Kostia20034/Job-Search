@@ -9,6 +9,7 @@ import { skillsIn } from "../src/filters/skills.js";
 import { cleanJobFilters } from "../src/filters/jobFilters.js";
 import { learnFrom, adjustFor, titleWords } from "../src/filters/learning.js";
 import { pickJobs } from "../src/filters/ranking.js";
+import { validSettings, DEFAULT_SETTINGS } from "../src/settings.js";
 import { payIn } from "../src/api/todayJobs.js";
 
 // Jobs the user is not eligible for
@@ -94,6 +95,11 @@ test("Job filters keep only known values and tidy word lists", () => {
   assert.equal(f.degree, null);
   // Nothing given: every type and field
   assert.equal(cleanJobFilters({}).types.length, 2);
+});
+
+test("oldest job setting: 14 days unless changed, 0 = any age", () => {
+  const age = (maxAgeDays?: unknown) => validSettings({ dailyRun: { maxAgeDays } }, DEFAULT_SETTINGS).dailyRun.maxAgeDays;
+  assert.deepEqual([age(), age(0), age(30), age(-5), age("x")], [14, 0, 30, 0, 14]);
 });
 
 // Learning from Apply / Skip: needs repeated choices, never one click

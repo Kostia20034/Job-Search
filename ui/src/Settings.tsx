@@ -191,6 +191,10 @@ export default function SettingsScreen() {
         <label>Lowest match score I apply to (0 = any): <b>{s.dailyRun.minScore}</b>
           <input type="range" min={0} max={90} step={5} value={s.dailyRun.minScore} onChange={e => daily({ minScore: Number(e.target.value) })} />
         </label>
+        <label>Oldest job I pick, in days since it was posted (0 = any age)
+          <input type="number" min={0} max={365} value={s.dailyRun.maxAgeDays} onChange={e => daily({ maxAgeDays: Number(e.target.value) })} />
+        </label>
+        <p className="muted small">On days with few new jobs I pick fewer instead of filling up with old ones.</p>
       </section>
 
       <section className="card">

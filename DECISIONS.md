@@ -394,3 +394,14 @@ were already open before they opened.
 
 **Why:** these fields were left empty on every Workday site, and "How
 did you hear" read the Country list left open by another field.
+
+## The morning routine doesn't pick old jobs
+
+The routine picks only jobs posted in the last 14 days (Settings →
+Morning routine, "Oldest job I pick"; 0 = any age). On a day with few
+new jobs it prepares fewer than the daily number.
+
+**Why:** it can prepare only Greenhouse and Lever jobs, few of those are
+new, and it filled the rest of the day's number with postings that were
+months old. New jobs are mostly on company sites, where the user applies
+with the extension.

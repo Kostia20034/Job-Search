@@ -93,7 +93,7 @@ async function appState() {
     },
     applications: counts,
     settings: settings ? {
-      mode: modeOf(settings as AppSettings), youPickJobs: settings.dailyRun?.pick === "you", lowestMatchScore: settings.dailyRun?.minScore,
+      mode: modeOf(settings as AppSettings), youPickJobs: settings.dailyRun?.pick === "you", lowestMatchScore: settings.dailyRun?.minScore, oldestJobDays: settings.dailyRun?.maxAgeDays,
       morningRoutine: settings.dailyRun?.enabled, time: settings.dailyRun?.time, jobsPerDay: settings.dailyRun?.applications,
       autoSendGreenhouse: settings.autoSubmit?.greenhouse, autoSendWorkday: settings.autoSubmit?.workday, dailyCap: settings.autoSubmit?.dailyCap
     } : null
