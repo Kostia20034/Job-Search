@@ -411,3 +411,20 @@ an application is being filled or sent.
 **Why:** a question, a 10-second pause and a 5-second wait made a restart
 feel like something was wrong. The wait only matters after a crash, so a
 broken app doesn't restart in a tight loop.
+
+## One way to choose in every dropdown on company sites
+
+"Fill this page" opens a dropdown, searches it by typing when needed,
+presses the matching option, leaves the field and checks the site kept the
+choice. When no option means the answer, a fixed list stays empty; text in
+a search box that offered nothing is outlined yellow. Fields are recognized
+by their label, then by the browser's autofill name and the field's own
+hidden name. Labels about someone else (a reference, a manager, an
+emergency contact) or about citizenship, nationality or birth never get the
+user's contact details or address. Only the first job and school block is
+filled.
+
+**Why:** dropdowns were half of the required ones left empty, and typing
+without choosing looked filled while the site threw the text away. "Country
+of citizenship" was filled with the address country, which is a guess about
+legal status, and a reference's email with the user's own.

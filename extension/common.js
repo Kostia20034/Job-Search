@@ -124,6 +124,222 @@
     return best;
   }
 
+  // ---------- dropdowns ----------
+  // One way to choose in any styled dropdown: open it, type when the list
+  // has to be searched, press the option, then check the site kept it.
+
+  const rootOf = el => el?.getRootNode?.() ?? document;
+
+  // Elements in the page and inside open shadow roots; our panel is skipped
+  function deepAll(root, selector) {
+    const found = [...root.querySelectorAll(selector)];
+    for (const el of root.querySelectorAll("*")) {
+      if (el.shadowRoot && el.id !== "jh-host") found.push(...deepAll(el.shadowRoot, selector));
+    }
+    return found;
+  }
+
+  const OPTION = '[role="option"], [role="menuitem"], [role="menuitemradio"], [role="gridcell"]';
+  const NOT_AN_OPTION = /^(?:no selection|select|choose|please select|no (?:results|options|matches|items)|loading|searching|-+$)/i;
+  const usable = o => visible(o) && o.getAttribute("aria-disabled") !== "true" && text(o) && !NOT_AN_OPTION.test(text(o)) &&
+    // A calendar's days are not choices
+    !(o.getAttribute("role") === "gridcell" && /^\d{1,2}$/.test(text(o)));
+
+  const allOptions = control => rootOf(control) === document
+    ? [...document.querySelectorAll(OPTION)] : deepAll(document, OPTION);
+  const shownNow = control => new Set(allOptions(control).filter(visible));
+
+  // The options a dropdown shows now: its own list (aria-controls), else
+  // the ones that were not on the page before it was opened
+  function optionsOf(control, before) {
+    const root = rootOf(control);
+    const ids = `${control.getAttribute("aria-controls") || ""} ${control.getAttribute("aria-owns") || ""}`.split(/\s+/).filter(Boolean);
+    for (const id of ids) {
+      const list = root.getElementById?.(id) ?? document.getElementById(id);
+      if (!visible(list)) continue;
+      const own = [...list.querySelectorAll(OPTION)].filter(usable);
+      if (own.length) return own;
+      const items = [...list.querySelectorAll("li")].filter(usable);
+      if (items.length) return items;
+    }
+    return allOptions(control).filter(o => !before.has(o) && usable(o));
+  }
+
+  async function until(check, ms) {
+    for (let waited = 0; ; waited += 100) {
+      const found = check();
+      if (found) return found;
+      if (waited >= ms) return null;
+      await sleep(100);
+    }
+  }
+
+  async function openDropdown(control, before) {
+    const shown = () => { const list = optionsOf(control, before); return list.length ? list : null; };
+    const isInput = control.tagName === "INPUT";
+    if (isInput) { control.focus(); press(control); } else control.click();
+    let list = await until(shown, isInput ? 700 : 1500);
+    if (!list) {
+      if (isInput) control.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", code: "ArrowDown", bubbles: true }));
+      else press(control);
+      list = await until(shown, isInput ? 500 : 800);
+    }
+    return list || [];
+  }
+
+  function closeDropdown(control, before) {
+    const target = control.tagName === "INPUT" ? control : document.activeElement || control;
+    target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+    if (control.tagName !== "INPUT" && optionsOf(control, before).length) control.click();
+    control.blur();
+  }
+
+  // What a dropdown shows as chosen ("" when nothing is). Some (react-select)
+  // keep the choice in an element beside an empty text box.
+  function dropdownValue(control) {
+    if (control.tagName !== "INPUT") {
+      const shown = text(control);
+      return NOT_AN_OPTION.test(shown) ? "" : shown;
+    }
+    if (control.value.trim()) return control.value.trim();
+    let box = control.parentElement;
+    for (let i = 0; i < 4 && box && box.querySelectorAll("input:not([type=hidden]), select, textarea").length <= 1; i++, box = box.parentElement) {
+      const chosen = [...box.querySelectorAll('[class*="single-value" i], [class*="singleValue" i], [class*="multi-value" i], [class*="multiValue" i], [class*="selected-item" i]')]
+        .map(text).filter(Boolean);
+      if (chosen.length) return chosen[0];
+    }
+    return "";
+  }
+
+  const STATES = {
+    AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
+    DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa",
+    KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota",
+    MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey",
+    NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon",
+    PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah",
+    VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming"
+  };
+  const COUNTRY = ["United States", "United States of America", "United States (US)", "USA", "US", "U.S.", "U.S.A."];
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+  // Other ways a site may write the same thing ("IL" / "Illinois",
+  // "August" / "Aug" / "08"), the value itself first
+  function sameMeaning(value) {
+    const v = String(value).trim();
+    const lower = v.toLowerCase();
+    const state = Object.entries(STATES).find(([code, name]) => v === code || name.toLowerCase() === lower);
+    if (state) return [v, state[1], state[0], `${state[1]} (${state[0]})`, `${state[0]} - ${state[1]}`];
+    if (COUNTRY.some(c => c.toLowerCase() === lower)) return [v, ...COUNTRY];
+    const month = MONTHS.findIndex(m => m.toLowerCase() === lower) + 1;
+    if (month) return [v, v.slice(0, 3), String(month).padStart(2, "0"), String(month)];
+    if (/^bachelor/i.test(v)) return [v, "Bachelor's Degree", "Bachelors Degree", "Bachelor's", "Bachelors", "Bachelor"];
+    if (/^master/i.test(v)) return [v, "Master's Degree", "Masters Degree", "Master's", "Masters", "Master"];
+    return [v];
+  }
+
+  const negative = s => /\b(?:no|not|never|non)\b|n['’]t\b/i.test(s);
+  const wordsOf = s => new Set(s.toLowerCase().match(/[a-z0-9]+/g) || []);
+
+  // The option that means the value: the same words, else nearly all the
+  // same words, else pickBest. One that differs by a "not" never counts.
+  function bestOption(options, value, read = text, prefer = null) {
+    const label = o => read(o).toLowerCase().trim();
+    const values = sameMeaning(value);
+    for (const v of values) {
+      const exact = options.find(o => label(o) === v.toLowerCase());
+      if (exact) return exact;
+    }
+    const wanted = wordsOf(values[0]);
+    const close = options.map(o => {
+      const have = wordsOf(label(o));
+      return [o, [...wanted].filter(w => have.has(w)).length / Math.max(wanted.size, have.size, 1)];
+    }).filter(([o, score]) => score >= 0.75 && negative(label(o)) === negative(value)).sort((a, b) => b[1] - a[1]);
+    if (close.length && close[0][1] !== close[1]?.[1]) return close[0][0];
+
+    // Two letters ("IL", "US") are only ever a whole option, never part of one
+    const loose = values[0].length <= 2 && values.length > 1 ? values[1] : values[0];
+    const found = pickBest(options, loose, read, prefer);
+    if (!found) return null;
+    const a = label(found);
+    const b = loose.toLowerCase();
+    return a.startsWith(b) || b.startsWith(a) || negative(a) === negative(b) ? found : null;
+  }
+
+  function typeInto(input, value) {
+    input.focus();
+    const key = { key: value.slice(-1) || "Backspace", bubbles: true };
+    input.dispatchEvent(new KeyboardEvent("keydown", key));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
+    input.dispatchEvent(new InputEvent("input", { bubbles: true, data: value, inputType: "insertText" }));
+    input.dispatchEvent(new KeyboardEvent("keyup", key));
+  }
+
+  // The choices of a dropdown, as text; it is closed again
+  async function dropdownOptions(control) {
+    const before = shownNow(control);
+    const options = (await openDropdown(control, before)).map(text);
+    closeDropdown(control, before);
+    await sleep(150);
+    return [...new Set(options)];
+  }
+
+  // "chosen", "typed" (the text is in the box but no option matched: the
+  // user should look) or false (left empty)
+  async function chooseInDropdown(control, value, prefer = null) {
+    const before = shownNow(control);
+    const isInput = control.tagName === "INPUT";
+    const match = () => bestOption(optionsOf(control, before), value, text, prefer);
+
+    async function take(option) {
+      option.scrollIntoView?.({ block: "nearest" });
+      // SAP's lists take a whole mouse press, not a bare click
+      if (control.tagName === "BUTTON") option.click(); else press(option);
+      await sleep(250);
+      if (optionsOf(control, before).length) closeDropdown(control, before);
+      else if (isInput) control.blur();
+      await sleep(150);
+      return Boolean(dropdownValue(control));
+    }
+
+    const listed = await openDropdown(control, before);
+    const direct = match();
+    if (direct && await take(direct)) return "chosen";
+    if (!isInput || control.readOnly) { closeDropdown(control, before); return false; }
+
+    // Search: the whole value, then its first part ("Chicago, IL" -> "Chicago")
+    let listSeen = listed.length > 0;
+    const searches = [...new Set([
+      ...sameMeaning(value).slice(0, 2).filter(v => v.length > 2 || /^\d+$/.test(v)),
+      String(value).split(",")[0].trim()
+    ])].filter(Boolean);
+    for (const search of searches) {
+      typeInto(control, search);
+      // The same answer twice in a row: the list has stopped changing
+      let last = null;
+      const option = await until(() => {
+        if (optionsOf(control, before).length) listSeen = true;
+        const now = match();
+        const steady = now && text(now) === last ? now : null;
+        last = now ? text(now) : null;
+        return steady;
+      }, listSeen ? 2000 : 1200);
+      if (option && await take(option)) return "chosen";
+      if (!listSeen) break;
+    }
+
+    // A fixed list without this answer: leave it empty, not half-typed
+    if (listed.length) {
+      typeInto(control, "");
+      closeDropdown(control, before);
+      return false;
+    }
+    setValue(control, String(value));
+    closeDropdown(control, before);
+    await sleep(150);
+    return dropdownValue(control) ? "typed" : false;
+  }
+
   // Styled checkboxes and radios (Workday and others) may ignore a click on
   // the hidden input; then its label is clicked
   function clickChoice(input) {
@@ -292,6 +508,7 @@
   window.__jobHunterCommon = {
     send, sleep, visible, text, setValue, fillText, openListbox, closeListbox,
     pick, pickBest, clickChoice, press, labelOf, humanCheck, uploadFile, notEligible, mountPanel,
-    learnWhenSent, flushLearn, goTo, showMissing
+    learnWhenSent, flushLearn, goTo, showMissing,
+    rootOf, deepAll, bestOption, chooseInDropdown, dropdownOptions, dropdownValue
   };
 })();

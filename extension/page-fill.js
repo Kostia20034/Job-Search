@@ -16,8 +16,9 @@
   }
 
   const {
-    send, sleep, visible, text, setValue, fillText, openListbox, closeListbox,
-    pickBest, clickChoice, press, labelOf, uploadFile, notEligible, learnWhenSent, flushLearn
+    send, sleep, visible, text, setValue, fillText, rootOf, deepAll,
+    bestOption, chooseInDropdown, dropdownOptions, dropdownValue,
+    pickBest, clickChoice, labelOf, uploadFile, notEligible, learnWhenSent, flushLearn
   } = window.__jobHunterCommon;
 
   // ---------- panel ----------
@@ -50,19 +51,6 @@
 
   const isOurs = el => panel.contains(el);
 
-  // Elements in the page and inside the open "shadow roots" of web
-  // components (SmartRecruiters and others build their forms there,
-  // where a plain querySelectorAll can't see). Our own panel is skipped.
-  function deepAll(root, selector) {
-    const found = [...root.querySelectorAll(selector)];
-    for (const el of root.querySelectorAll("*")) {
-      if (el.shadowRoot && el.id !== "jh-host") found.push(...deepAll(el.shadowRoot, selector));
-    }
-    return found;
-  }
-  // The document or shadow root an element lives in (labels and
-  // aria-labelledby ids are looked up there)
-  const rootOf = el => el?.getRootNode?.() ?? document;
   // Parent, crossing from a shadow root up to its host element
   const parentOf = el => el?.parentElement || (rootOf(el) instanceof ShadowRoot ? rootOf(el).host : null);
 
@@ -195,6 +183,17 @@
     return text(headings[headings.length - 1]) || "";
   }
 
+  // The select a styled dropdown stands for, when it is right beside it
+  function drawnOver(el) {
+    let box = el.parentElement;
+    for (let i = 0; i < 3 && box; i++, box = box.parentElement) {
+      if (box.querySelectorAll('[role="combobox"]').length > 1) return null;
+      const select = box.querySelector("select");
+      if (select) return select.options.length > 1 ? select : null;
+    }
+    return null;
+  }
+
   // One entry per question: radios and checkboxes grouped by name
   function readFields() {
     const root = formRoot();
@@ -206,11 +205,12 @@
       return groupIds.get(group);
     }
 
-    // Also dropdowns drawn as a <div role="combobox"> (SAP SuccessFactors);
-    // the hidden text box such a dropdown keeps beside it (aria-hidden) is
-    // not a field
+    // Also dropdowns drawn as a <div role="combobox"> (SAP SuccessFactors)
+    // or a labelled menu button; the hidden text box such a dropdown keeps
+    // beside it (aria-hidden) is not a field
     const controls = deepAll(root,
-      'input, textarea, select, button[aria-haspopup="listbox"], [role="combobox"][aria-haspopup="listbox"]:not(input)'
+      'input, textarea, select, button[aria-haspopup="listbox"], [role="combobox"]:not(input):not(select), ' +
+      'button[aria-haspopup="menu"][aria-labelledby], button[aria-haspopup="true"][aria-labelledby]'
     ).filter(el => !isOurs(el) && !el.disabled &&
       !(el.tagName === "INPUT" && el.getAttribute("aria-hidden") === "true" && !/^(?:file|radio|checkbox)$/.test(el.type)));
 
@@ -240,6 +240,11 @@
           required: isRequired([el], label), box: el.closest("div") || el });
         continue;
       }
+
+      // A box around the real text box, or the drawn half of a native
+      // select (select2): the real one counts
+      if (el.getAttribute("role") === "combobox" && el.tagName !== "INPUT" &&
+        (el.querySelector("input:not([type=hidden]), select") || drawnOver(el))) continue;
 
       // A native select hidden behind a styled dropdown still counts
       const styledSelect = el.tagName === "SELECT" && !visible(el) && visible(el.parentElement) && el.options.length > 1;
@@ -291,7 +296,7 @@
       case "radio":
       case "checkbox": return field.inputs.filter(isChecked).map(optionText).join("; ");
       case "select": return field.el.selectedOptions[0]?.text?.trim() || "";
-      case "combobox": return listLike(field.el) ? text(field.el) : field.el.value.trim();
+      case "combobox": return dropdownValue(field.el);
       case "file": return "";
       default: return field.el.value.trim();
     }
@@ -303,9 +308,7 @@
       case "checkbox": return !field.inputs.some(isChecked);
       case "file": return !(field.el.files?.length);
       case "select": return !field.el.value || /^(?:select|choose|please)/i.test(field.el.selectedOptions[0]?.text || "");
-      case "combobox": return listLike(field.el)
-        ? !text(field.el) || /^(?:select|choose|no selection|please select|-+$)/i.test(text(field.el))
-        : !field.el.value.trim();
+      case "combobox": return !dropdownValue(field.el);
       default: return !field.el.value.trim();
     }
   }
@@ -314,7 +317,7 @@
 
   function selectNative(select, value) {
     const options = [...select.options].filter(o => o.value && !/^(?:select|choose|please)/i.test(o.text));
-    const option = pickBest(options, value, o => o.text);
+    const option = bestOption(options, value, o => o.text);
     if (!option) return false;
     select.value = option.value;
     select.dispatchEvent(new Event("input", { bubbles: true }));
@@ -322,19 +325,13 @@
     return select.value === option.value;
   }
 
-  // A dropdown chosen from a list, not typed into: a button or a
-  // <div role="combobox">
-  const listLike = el => el.tagName !== "INPUT" && el.tagName !== "TEXTAREA";
-
-  async function selectCustom(el, value) {
-    const options = await openListbox(el);
-    const option = pickBest(options.filter(o => !/^(?:no selection|select|choose)\b/i.test(text(o))), value);
-    if (!option) { closeListbox(el); return false; }
-    // SAP's lists take a whole mouse press, not a bare click
-    if (el.tagName === "BUTTON") option.click(); else press(option);
-    await sleep(300);
-    if ([...document.querySelectorAll('[role="listbox"]')].some(visible)) closeListbox(el);
-    return true;
+  // Typed text no option matched stays for the user to check (yellow)
+  async function selectCustom(field, value) {
+    const zip = String(profile.address?.zipCode || "").slice(0, 5);
+    const prefer = /address|street/i.test(field.label) && /^\d{5}$/.test(zip) ? new RegExp(zip) : null;
+    const result = await chooseInDropdown(field.el, value, prefer);
+    if (result === "typed") markDraft(field);
+    return Boolean(result);
   }
 
   function choose(field, value, prefer = null) {
@@ -364,12 +361,18 @@
     if (!value) return false;
     switch (field.type) {
       case "select": return selectNative(field.el, value);
-      case "combobox": return listLike(field.el) ? selectCustom(field.el, value) : fillText(field.el, value);
+      case "combobox": return selectCustom(field, value);
       case "radio":
       case "checkbox": return choose(field, value);
       default: return fillText(field.el, value);
     }
   }
+
+  // Someone else's details, or a fact that only looks like an address
+  // ("Country of citizenship"): never filled from these patterns
+  const NOT_MINE = /\brefer(?:ence|ral|red|rer)|emergency|supervisor|manager|recruiter|spouse|parent|guardian|\bemployer|\bcompany|citizen|national(?:ity)?\b|\bbirth|\bext(?:ension)?\b|^state (?:your|why|the|any|how|if|what)\b/i;
+  // "Home State", "Your city", "What is your zip code?" -> the plain name
+  const plainLabel = label => label.replace(/^(?:(?:what is|enter|please enter) )?(?:your )?(?:(?:home|current|permanent|mailing|residential|primary|personal) )?/i, "");
 
   // Values from the profile, by label
   const PROFILE = [
@@ -379,6 +382,7 @@
     [/e-?mail/i, p => p.email],
     // "Phone Country Code": +1 for a U.S. address, else left for the user
     [/country code/i, p => /^(?:us|usa|united states)/i.test(p.address.country || "") ? "+1" : ""],
+    [/phone (?:device )?type/i, () => "Mobile"],
     [/phone|mobile/i, p => p.phone],
     [/address line 1|street|^address$/i, p => p.address.street],
     [/^city|town/i, p => p.address.city],
@@ -399,6 +403,43 @@
     [/disability/i, p => p.eeo?.disabilityStatus]
   ];
 
+  // The same by the field's own hints: the browser's autofill name, then
+  // its hidden name ("candidate[first_name]")
+  const AUTOFILL = {
+    "given-name": p => p.firstName, "family-name": p => p.lastName, name: p => `${p.firstName} ${p.lastName}`,
+    email: p => p.email, tel: p => p.phone, "tel-national": p => p.phone,
+    "street-address": p => p.address.street, "address-line1": p => p.address.street, "address-level2": p => p.address.city,
+    "address-level1": p => p.address.state, "postal-code": p => p.address.zipCode, country: p => p.address.country, "country-name": p => p.address.country
+  };
+  const HIDDEN_NAMES = [
+    [/first_?name$|given_?name$|^fname$/, AUTOFILL["given-name"]], [/last_?name$|family_?name$|surname$|^lname$/, AUTOFILL["family-name"]],
+    [/e_?mail(?:_?address)?$/, AUTOFILL.email], [/(?:phone|mobile)(?:_?number)?$/, AUTOFILL.tel],
+    [/(?:address_?(?:line_?)?1|street(?:_?address)?)$/, AUTOFILL["address-line1"]], [/(?:^|_)city$/, AUTOFILL["address-level2"]],
+    [/(?:^|_)(?:state|province|region)$/, AUTOFILL["address-level1"]], [/(?:zip|postal)(?:_?code)?$/, AUTOFILL["postal-code"]],
+    [/(?:^|_)country$/, AUTOFILL.country], [/linkedin(?:_?url)?$/, p => p.linkedin], [/github(?:_?url)?$/, p => p.github]
+  ];
+  function fromHints(field) {
+    // A long label or a question says what it wants better than its name
+    if (!field.el || field.label.length > 40 || /\?/.test(field.label)) return null;
+    const autofill = (field.el.getAttribute("autocomplete") || "").toLowerCase().split(/\s+/).pop();
+    if (Object.hasOwn(AUTOFILL, autofill)) return AUTOFILL[autofill];
+    for (const raw of [field.el.name, field.el.id]) {
+      const name = String(raw || "").replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+      if (!name || NOT_MINE.test(name.replace(/_/g, " "))) continue;
+      const known = HIDDEN_NAMES.find(([pattern]) => pattern.test(name));
+      if (known) return known[1];
+    }
+    return null;
+  }
+  const VOLUNTARY = /hispanic|latin[oa]|race|ethnicity|gender|\bsex\b|veteran|disability/i;
+  function profileValue(field) {
+    if (NOT_MINE.test(field.label)) return null;
+    const plain = plainLabel(field.label);
+    const byLabel = PROFILE.find(([pattern]) => pattern.test(field.label) || pattern.test(plain));
+    return byLabel ? byLabel[1] : fromHints(field);
+  }
+
+  const FULL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
   const monthNumber = m => Number(m) || MONTH_NAMES.indexOf(String(m || "").slice(0, 3).toLowerCase()) + 1 || null;
 
@@ -408,6 +449,11 @@
     if (!m || !year) return null;
     const mm = String(m).padStart(2, "0");
     const el = field.el;
+    // Month and year asked apart ("Start Date Month", "Start Date Year")
+    const asksMonth = /\bmonth\b/i.test(field.label);
+    const asksYear = /\byear\b/i.test(field.label);
+    if (asksYear && !asksMonth) return String(year);
+    if (asksMonth && !asksYear && el?.type !== "month") return field.type === "text" ? mm : FULL_MONTHS[m - 1];
     if (el?.type === "month" || el?.type === "date") return `${MONTH_NAMES[m - 1]} ${year}`;
     const hint = `${el?.placeholder || ""} ${field.label}`.toLowerCase();
     if (/yyyy-mm/.test(hint)) return `${year}-${mm}`;
@@ -416,26 +462,47 @@
     return `${mm}/${year}`;
   }
 
+  // "work" or "education": by the section's heading, else by the nearest
+  // field before it that only one of them has
+  function blockOf(field, all) {
+    const section = field.el ? sectionOf(field.el).toLowerCase() : "";
+    if (/reference|emergency/.test(section)) return null;
+    if (/educat|school|universit|academic/.test(section)) return "education";
+    if (/experience|employment|work history|employer|career|professional/.test(section)) return "work";
+    if (/^employer(?: name)?$/i.test(field.label)) return "work";
+    const at = all.findIndex(f => f.el === field.el);
+    for (let i = at - 1; i >= 0 && i >= at - 8; i--) {
+      if (/^(?:employer(?: name)?|job title)$/i.test(all[i].label)) return "work";
+      if (/^(?:school|university|college|degree|major|field of study)(?: name)?$/i.test(all[i].label)) return "education";
+    }
+    return null;
+  }
+
   // Work history and education dates by section; undefined when the
   // field is not one of these, null when it must stay empty (e.g.
   // "current employer" without a current job)
-  function contextValue(field) {
+  function contextValue(field, all) {
     if (field.type === "file" || field.type === "radio" || field.type === "checkbox") return undefined;
     const label = field.label;
-    const section = sectionOf(field.el).toLowerCase();
-    const inEducation = /educat|school|universit|academic/.test(section);
-    const inWork = /experience|employment|work history|employer|career|professional/.test(section);
+    const block = blockOf(field, all);
+    const inEducation = block === "education";
+    const inWork = block === "work";
+    // A second job or school block is the user's: the profile has one
+    const again = () => all.slice(0, all.findIndex(f => f.el === field.el))
+      .some(f => f.el && f.type !== "file" && f.label === label && blockOf(f, all) === block);
     const job = profile.employment;
     const school = profile.education;
 
     if (/current (?:employer|company)/i.test(label)) return job?.current ? job.company : null;
     if (/current (?:position|job|title|role)/i.test(label)) return job?.current ? job.title : null;
-    if (inWork && /^(?:company|employer|organization)(?: name)?$/i.test(label)) return job?.company ?? null;
-    if (inWork && /^(?:position|job)? ?title$|^role$|^position$/i.test(label)) return job?.title ?? null;
+    if (inWork && /^(?:company|employer|organization)(?: name)?$/i.test(label)) return again() ? null : job?.company ?? null;
+    if (inWork && /^(?:position|job)? ?title$|^role$|^position$/i.test(label)) return again() ? null : job?.title ?? null;
     if (/start date|^from$|date from|start month/i.test(label) && (inEducation || inWork)) {
+      if (again()) return null;
       return inEducation ? dateFor(field, school?.startMonth, school?.startYear) : dateFor(field, job?.startMonth, job?.startYear);
     }
     if (/end date|^to$|date to|end month|graduation date/i.test(label) && (inEducation || inWork)) {
+      if (again()) return null;
       return inEducation ? dateFor(field, school?.graduationMonth, school?.graduationYear)
         : job?.current ? null : dateFor(field, job?.endMonth, job?.endYear);
     }
@@ -551,6 +618,7 @@
 
     let filled = 0;
     const questions = [];
+    const retry = [];
     const keyOf = f => `${f.type}:${f.id}`;
 
     // Files first: an upload may re-draw the form, so the other
@@ -584,7 +652,7 @@
       if (/address line 2|^apt|apartment|suite/i.test(field.label) && !profile.address?.apartment) continue;
 
       // Work history and dates from the profile (null: leave empty)
-      const fromContext = contextValue(field);
+      const fromContext = contextValue(field, fields);
       if (fromContext !== undefined) {
         if (fromContext && await fill(field, fromContext)) filled++;
         continue;
@@ -602,10 +670,17 @@
       const choices = field.inputs ? field.inputs.map(optionText)
         : field.type === "select" ? [...field.el.options].map(o => o.text) : [];
       const yesNo = choices.some(t => /^\s*yes\b/i.test(t)) && choices.some(t => /^\s*no\b/i.test(t));
-      const known = !yesNo && PROFILE.find(([pattern]) => pattern.test(field.label));
-      if (known) {
-        const value = known[1](profile);
-        if (!await fill(field, value)) continue;
+      const known = !yesNo && profileValue(field);
+      const value = known ? known(profile) : null;
+      const done = known ? await fill(field, value) : false;
+      if (known && !done) {
+        // A list that may fill only after another one (city after state)
+        if (value && field.el) retry.push([field, value]);
+        // A list that words it differently: asked below with its choices.
+        // Never voluntary questions, addresses or a text box.
+        if (!value || VOLUNTARY.test(field.label) || LOCATION.test(plainLabel(field.label)) || !["select", "combobox"].includes(field.type)) continue;
+      }
+      if (done) {
         const into = LOCATION.test(field.label) ? await mergedInto(field, value) : null;
         if (!into) { filled++; continue; }
         // The site moved it into another field: not a field of its own.
@@ -630,10 +705,10 @@
           field.el.blur();
         }
         options = realOptions();
-      } else if (field.type === "combobox" && listLike(field.el)) {
-        options = (await openListbox(field.el)).map(text).filter(o => o && !/^(?:no selection|select|choose)\b/i.test(o));
-        closeListbox(field.el);
-        await sleep(150);
+      } else if (field.type === "combobox") {
+        // A very long list is searched by typing the answer instead
+        options = await dropdownOptions(field.el);
+        if (options.length > 80) options = [];
       } else if (field.type === "radio" || field.type === "checkbox") {
         options = field.inputs.map(i => optionText(i).replace(/\s*\*\s*$/, "")).filter(Boolean);
       }
@@ -646,6 +721,15 @@
         options,
         required: field.required
       });
+    }
+
+    for (const [field, value] of retry) {
+      if (!field.el.isConnected || !isEmpty(field)) continue;
+      if (await fill(field, value)) {
+        filled++;
+        const asked = questions.findIndex(q => q.field === field);
+        if (asked >= 0) questions.splice(asked, 1);
+      }
     }
 
     const answered = new Set();
@@ -701,7 +785,7 @@
     const drafted = finalFields.filter(f => drafts.has(draftKey(f))).length;
     status(`${filled} field(s) filled.` +
       (resumeDialog() ? "\nCheck the resume dialog and finish the upload." : "") +
-      (drafted ? `\n🟨 ${drafted} in yellow: AI drafts or the site's own guess. Read them, change anything.` : "") +
+      (drafted ? `\n🟨 ${drafted} in yellow: AI drafts, or text to check. Read them, change anything.` : "") +
       (missing ? "\nFill the red fields, check the page, then submit." : "\nCheck the page, then submit.") +
       "\nAfter submitting, press \"I submitted this\".");
   }

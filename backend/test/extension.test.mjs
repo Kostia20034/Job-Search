@@ -755,3 +755,71 @@ test("Fill this page fills a form inside a frame from another site", async () =>
     await browser.close();
   }
 });
+
+// Type-to-search dropdowns (Oracle: cleared on leaving when nothing was
+// chosen; react-select: the choice sits beside an empty box), month and
+// year asked apart, and names only the field's hints give away
+test("Fill this page chooses in searchable dropdowns and reads the field's own hints", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const search = (id, label, items, extra = "") => `<label for="${id}">${label} *</label><div><input id="${id}" role="combobox" aria-required="true" class="search" data-items="${items}" ${extra}></div>`;
+    const profile = { ...PROFILE, education: { ...PROFILE.education, university: "University of Illinois Chicago", degree: "Bachelor of Science" },
+      address: { street: "1 Main St", city: "Deerfield", state: "IL", zipCode: "60015", country: "United States" } };
+    const body = `<form>
+<label for="a1">Legal given</label><input id="a1" autocomplete="given-name">
+<label for="a2">Family</label><input id="a2" name="candidate[last_name]">
+<label for="a3">Home State</label><select id="a3"><option value="">Select</option><option>Indiana</option><option>Illinois</option></select>
+<label for="n1">Country of Citizenship</label><input id="n1"><label for="n2">Reference email</label><input id="n2">
+<label for="n3">Postal Code Extension</label><input id="n3"><label for="n4">Other contact</label><input id="n4" name="emergency_phone">
+${search("city", "City", "Deerfield|Deer Park|Chicago", 'data-after="state" data-slow="400"')}
+${search("state", "State", "Idaho|Illinois|Indiana")}
+${search("school", "School", "University of Illinois|University of Illinois at Chicago|University of Chicago", 'data-typed="1" data-slow="400"')}
+${search("smonth", "Start Date Month", "July|August|September")}${search("syear", "Start Date Year", "2022|2023|2024")}
+<label for="emp">Employer Name</label><input id="emp"><label for="jt">Job Title</label><input id="jt">
+${search("wmonth", "Start Date Month", "May|June|July")}
+<label for="emp2">Employer Name</label><input id="emp2">
+${search("vet", "Veteran status", "I am a protected veteran|I am a veteran")}
+${search("shift", "Which shift suits you?", "Morning|Evening")}
+<label for="rs">Favourite tool</label><div class="rs__control"><div class="rs__value"></div><input id="rs" role="combobox" aria-expanded="false"></div>
+<span id="dl">Office</span><div id="dd" role="combobox" aria-labelledby="dl" tabindex="0">Select an option</div>
+</form><script>
+ const close = () => document.querySelectorAll(".pop").forEach(p => p.remove());
+ const open = (items, choose) => { close(); const p = document.createElement("div"); p.className = "pop"; p.setAttribute("role", "grid");
+   for (const t of items) { const o = document.createElement("div"); o.setAttribute("role", "gridcell"); o.textContent = t; o.addEventListener("mousedown", e => e.preventDefault()); o.addEventListener("click", () => { choose(t); close(); }); p.append(o); } document.body.append(p); };
+ for (const i of document.querySelectorAll(".search")) { i.chosen = "";
+   const list = () => { const after = i.dataset.after && document.getElementById(i.dataset.after); if (after && !after.chosen) return; if (i.dataset.typed && !i.value) return;
+     setTimeout(() => { if (document.activeElement === i) open(i.dataset.items.split("|").filter(t => !i.value || i.value.toLowerCase().split(" ").every(w => t.toLowerCase().includes(w))), t => { i.value = i.chosen = t; }); }, +(i.dataset.slow || 0)); };
+   i.addEventListener("mousedown", list); i.addEventListener("input", () => { if (i.value !== i.chosen) i.chosen = ""; list(); });
+   i.addEventListener("blur", e => { if (!e.isTrusted) return; if (!i.chosen) i.value = ""; close(); }); }
+ const rs = document.getElementById("rs"); rs.addEventListener("mousedown", () => open(["Git", "Docker"], t => { rs.value = ""; document.querySelector(".rs__value").innerHTML = '<div class="rs__single-value">' + t + "</div>"; }));
+ const dd = document.getElementById("dd"); dd.addEventListener("click", () => open(["Chicago office", "Austin office"], t => { dd.textContent = t; }));
+ window.sent = [];
+ window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(m.type === "pg-profile" ? ${JSON.stringify(profile)} :
+  m.type === "pg-answers" ? (sent = m.questions, { answers: [{ id: "shift", value: "Evening" }, { id: "rs", value: "Docker" }, { id: "dd", value: "Chicago office" }], unanswered: [] }) : { ok: true }), 5) } };
+</script>`;
+    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://careers.acme.com/apply");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 60000 });
+
+    const state = await page.evaluate(() => ({
+      ...Object.fromEntries(["a1", "a2", "a3", "n1", "n2", "n3", "n4", "emp", "jt", "emp2"].map(id => [id, document.getElementById(id).value])),
+      ...Object.fromEntries([...document.querySelectorAll(".search")].map(i => [i.id, i.chosen])),
+      rs: document.querySelector(".rs__value").textContent, dd: document.getElementById("dd").textContent,
+      shiftOptions: sent.find(q => q.id === "shift")?.options
+    }));
+    assert.deepEqual(state, {
+      a1: "J", a2: "D", a3: "Illinois",
+      // Never guessed from the address or the user's own contact details
+      n1: "", n2: "", n3: "", n4: "",
+      emp: "Initech", jt: "Software Intern", emp2: "",
+      city: "Deerfield", state: "Illinois", school: "University of Illinois at Chicago",
+      smonth: "August", syear: "2023", wmonth: "June",
+      vet: "", shift: "Evening", rs: "Docker", dd: "Chicago office", shiftOptions: ["Morning", "Evening"]
+    });
+  } finally {
+    await browser.close();
+  }
+});
