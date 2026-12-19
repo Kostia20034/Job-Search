@@ -67,6 +67,24 @@ test("Update never overwrites personal files", async () => {
   assert.equal(await readFile(join(to, "backend/src/main.ts"), "utf8"), "NEW CODE");
 });
 
+// Applications table: a click on a column sorts, the next one reverses
+test("sorting applications", async () => {
+  const { sortApplications, nextSort } = await import("../../ui/src/sortApplications.js");
+  const row = (company: string, status: string, outcome: string | null, day: number) =>
+    ({ company, title: "Intern", platform: "workday", status, outcome, updatedAt: `2026-12-${String(day).padStart(2, "0")}T10:00:00Z` });
+  const rows = [row("beta", "submitted", "rejected", 1), row("Acme", "manual_review", null, 2), row("Core", "submitted", "interview", 3), row("Dune", "submitted", "applied", 4)];
+  const names = (key: Parameters<typeof nextSort>[1], reverse = false) => sortApplications(rows, { key, reverse }).map(r => r.company);
+  assert.deepEqual(names("updated"), ["Dune", "Core", "Acme", "beta"]);
+  assert.deepEqual(names("updated", true), ["beta", "Acme", "Core", "Dune"]);
+  assert.deepEqual(names("company"), ["Acme", "beta", "Core", "Dune"]);
+  assert.deepEqual(names("status"), ["Acme", "Dune", "Core", "beta"]);
+  // No reply yet goes last
+  assert.deepEqual(names("reply"), ["Core", "beta", "Dune", "Acme"]);
+  assert.deepEqual(rows.map(r => r.company), ["beta", "Acme", "Core", "Dune"], "the list itself is not changed");
+  assert.deepEqual(nextSort({ key: "status", reverse: false }, "status"), { key: "status", reverse: true });
+  assert.deepEqual(nextSort({ key: "status", reverse: true }, "reply"), { key: "reply", reverse: false });
+});
+
 // Today's "ready in about N min": running ones finish first, waiting
 // ones take the first free slot
 test("time until applications are ready", async () => {

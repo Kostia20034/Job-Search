@@ -115,6 +115,10 @@ ul.plain { display: grid; gap: 6px; }
 table { width: 100%; border-collapse: collapse; margin-top: 14px; }
 th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
 th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; border-bottom-color: var(--text); }
+th .sort { font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+th .sort span { opacity: .4; }
+th .sort:hover, th .sort.active { color: var(--text); }
+th .sort.active span { opacity: 1; }
 tbody tr:hover { background: var(--row-hover); }
 .status { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .problem { color: var(--red); max-width: 260px; }

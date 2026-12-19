@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, openJob, hasExtension, type Application } from "./api";
+import { nextSort, sortApplications, type Sort, type SortKey } from "./sortApplications";
 
 // Plain words for each status
 const STATUS: Record<string, [string, string]> = {
@@ -13,6 +14,7 @@ const STATUS: Record<string, [string, string]> = {
   job_closed: ["Closed", "gray"]
 };
 const OUTCOME: Record<string, string> = { rejected: "Rejected", interview: "Interview", assessment: "Test", next_step: "Next step", offer: "Offer" };
+const COLUMNS: [SortKey, string][] = [["company", "Company"], ["title", "Job"], ["platform", "Where"], ["status", "Status"], ["reply", "Reply"], ["updated", "Updated"]];
 const FILTERS = ["all", "needs you", "sent", "replies"] as const;
 
 // Buttons, in plain words
@@ -87,6 +89,7 @@ export default function Applications() {
   const [details, setDetails] = useState<number | null>(null);
   const [letter, setLetter] = useState<{ id: number; company: string; paragraphs: string[] } | null>(null);
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<Sort>({ key: "updated", reverse: false });
   const [message, setMessage] = useState("");
 
   const load = useCallback(() => { api<Application[]>("/applications").then(setList).catch(() => setList(l => l ?? [])); }, []);
@@ -122,12 +125,12 @@ export default function Applications() {
 
   if (!list) return <div className="muted">Loading…</div>;
 
-  const shown = list.filter(a =>
+  const shown = sortApplications(list.filter(a =>
     (filter === "all" ||
       (filter === "needs you" && ["manual_review", "ready_for_review", "approved"].includes(a.status)) ||
       (filter === "sent" && a.status === "submitted") ||
       (filter === "replies" && a.outcome && a.outcome !== "applied")) &&
-    `${a.company} ${a.title}`.toLowerCase().includes(search.toLowerCase()));
+    `${a.company} ${a.title}`.toLowerCase().includes(search.toLowerCase())), sort);
 
   const showLetter = async (a: Application) => {
     if (letter?.id === a.id) return setLetter(null);
@@ -151,7 +154,19 @@ export default function Applications() {
         </div>
       )}
       <table>
-        <thead><tr><th>Company</th><th>Job</th><th>Where</th><th>Status</th><th>Reply</th><th>Updated</th><th></th></tr></thead>
+        <thead><tr>
+          {COLUMNS.map(([key, name]) => {
+            const active = sort.key === key;
+            return (
+              <th key={key} aria-sort={active ? (sort.reverse ? "descending" : "ascending") : undefined}>
+                <button className={active ? "sort active" : "sort"} title={`Sort by ${name.toLowerCase()}`} onClick={() => setSort(s => nextSort(s, key))}>
+                  {name} <span aria-hidden>{active ? (sort.reverse ? "▲" : "▼") : "↕"}</span>
+                </button>
+              </th>
+            );
+          })}
+          <th></th>
+        </tr></thead>
         <tbody>
           {shown.map(a => {
             const [label, color] = STATUS[a.status] ?? [a.status, "gray"];

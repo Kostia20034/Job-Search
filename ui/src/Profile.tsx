@@ -23,6 +23,7 @@ export default function Profile() {
   const [answers, setAnswers] = useState<Answers | null>(null);
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
+  const [showAnswers, setShowAnswers] = useState(false);
 
   useEffect(() => {
     api<ProfileData>("/profile").then(setData).catch(() => setMessage("Can't load your profile."));
@@ -97,7 +98,9 @@ export default function Profile() {
       </div>
 
       <section className="card">
-        <h2>Answers I learned from you {answers && <span className="muted">({answers.reusable.length} reused for any job)</span>}</h2>
+        <h2>Answers I learned from you</h2>
+        <button onClick={() => setShowAnswers(v => !v)} aria-expanded={showAnswers}>{showAnswers ? "Hide answers" : `Show answers I learned${answers ? ` (${answers.reusable.length})` : ""}`}</button>
+        {showAnswers && <>
         <p className="muted small">When you fix an answer during review, I remember it for similar questions. Remove one if it's wrong.</p>
         <input className="search" placeholder="Search answers" value={search} onChange={e => setSearch(e.target.value)} />
         <table>
@@ -112,6 +115,7 @@ export default function Profile() {
           </tbody>
         </table>
         {!shown.length && <p className="muted">No learned answers{search ? " match" : " yet"}.</p>}
+        </>}
       </section>
     </div>
   );
