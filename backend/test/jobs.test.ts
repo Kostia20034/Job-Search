@@ -7,7 +7,7 @@ import { serverOf } from "../src/services/candidateDescriptions.js";
 import { jobKey } from "../src/database/manualApplications.js";
 import { cleanTitle, smartRecruitersCompany, boardTitle } from "../src/api/pageApplications.js";
 import { skillsIn } from "../src/filters/skills.js";
-import { cleanJobFilters } from "../src/filters/jobFilters.js";
+import { cleanJobFilters, placeWords } from "../src/filters/jobFilters.js";
 import { rankJob } from "../src/filters/ranking.js";
 import { payIn } from "../src/api/todayJobs.js";
 
@@ -88,21 +88,24 @@ test("technologies named in a posting", async () => {
   assert.deepEqual(skillsIn("We use Python, React and AWS. Experience with Docker is a plus."), ["Python", "React", "AWS", "Docker"]);
 });
 
-test("Job filters keep only known values and tidy word lists", () => {
+test("Today's filter bar keeps only known values", () => {
   const f = cleanJobFilters({
-    types: ["internships", "fullTime"], fields: ["Software", "Cooking"],
-    titleWords: ["  Backend ", "backend", "", "C++", "x".repeat(80)], excludeWords: "senior",
-    places: ["Chicago, IL", "Remote"], needSponsorship: "yes", degree: "Doctor"
+    types: ["internships", "fullTime"], days: 3, place: "  Illinois ", remote: "yes",
+    keyword: "  front\u0000end ", fields: ["Cooking"], titleWords: ["chef"], degree: "PhD"
   });
   assert.deepEqual(f.types, ["internships"]);
-  assert.deepEqual(f.fields, ["Software"]);
-  assert.deepEqual(f.titleWords, ["backend", "c++", "x".repeat(40)]);
-  assert.deepEqual(f.excludeWords, []);
-  assert.deepEqual(f.places, ["Chicago, IL", "Remote"]);
-  assert.equal(f.needSponsorship, false);
-  assert.equal(f.degree, null);
-  // Nothing given: every type and field
-  assert.equal(cleanJobFilters({}).types.length, 2);
+  assert.equal(f.days, 3);
+  assert.deepEqual([f.place, f.placeMatch], ["Illinois", ["illinois", "il"]]);
+  assert.equal(f.remote, false);
+  assert.equal(f.keyword, "front end");
+  // The old, longer filters are gone; the software titles stay for an empty keyword
+  assert.ok(!("fields" in f) && !("degree" in f));
+  assert.ok(f.titleWords.includes("software engineer"));
+  // Nothing given: both types, the past week, anywhere
+  assert.deepEqual([cleanJobFilters({}).types.length, cleanJobFilters({}).days, cleanJobFilters({ days: 5 }).days], [2, 7, 7]);
+  assert.deepEqual(cleanJobFilters({ types: [] }).types, ["internships", "newGrad"]);
+  assert.deepEqual(placeWords("IL"), ["il", "illinois"]);
+  assert.deepEqual(placeWords("Chicago"), ["chicago"]);
   assert.deepEqual([cleanJobFilters({}).usOnly, cleanJobFilters({ usOnly: false }).usOnly, cleanJobFilters({ hideClearance: false }).hideClearance], [true, false, false]);
 });
 

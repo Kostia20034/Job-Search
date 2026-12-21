@@ -2,88 +2,107 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { pool } from "../database/connection.js";
 
-// Settings → "Which jobs I look for". Kept in settings row 'job_filters'
-// and applied in the database by job_wanted() (sql/job_filters.sql) as
-// part of ELIGIBLE_JOB_SQL, so Today, the job check, the
-// extension's job list all use the same filters.
+// The filter bar on Today: job type, date posted, place (or remote) and
+// a keyword. Kept in settings row 'job_filters' and applied in the
+// database by job_wanted() (sql/job_filters.sql) as part of
+// ELIGIBLE_JOB_SQL, so Today, the job check and the extension's job list
+// all use the same filters; the date is applied by the Today list.
+// U.S. only and hiding clearance / citizenship jobs stay on quietly.
 // Hiding a job never deletes it: changing a filter applies at once.
 
 export const JOB_TYPES = ["internships", "newGrad"] as const;
-export const JOB_FIELDS = ["Software", "AI/ML/Data", "Hardware", "Product", "Quant", "Other"] as const;
-export const DEGREES = ["Bachelor's", "Master's", "PhD"] as const;
+// Date posted, in days (0 = any time)
+export const DAYS = [1, 3, 7, 30, 0] as const;
 
 export type JobFilters = {
   types: string[];
-  fields: string[];
+  days: number;
+  // As typed ("Chicago", "Illinois", "IL"); placeMatch is what is looked
+  // for in the job's places, made from it
+  place: string;
+  placeMatch: string[];
+  remote: boolean;
+  keyword: string;
+  // Without a keyword: titles with one of these words (software jobs)
   titleWords: string[];
-  excludeWords: string[];
-  places: string[];
-  needSponsorship: boolean;
-  degree: string | null;
-  // Both were fixed rules once: on until the user turns them off
   usOnly: boolean;
   hideClearance: boolean;
 };
 
-// The roles the app looked for before filters existed, so nothing
-// changes until the user edits them
+// The roles the app looks for when no keyword is typed
+const SOFTWARE_TITLES = [
+  "backend", "back-end", "back end", "software engineer", "software engineering", "software developer",
+  "software development", "swe", "security engineer", "application security", "sdet", "qa automation",
+  "test automation", "devops", "data engineer", "data engineering", "ai engineer", "ai engineering",
+  "ml engineer", "ml engineering", "security engineering"
+];
+
 export const DEFAULT_JOB_FILTERS: JobFilters = {
   types: [...JOB_TYPES],
-  fields: [...JOB_FIELDS],
-  titleWords: [
-    "backend", "back-end", "back end", "software engineer", "software engineering", "software developer",
-    "software development", "swe", "security engineer", "application security", "sdet", "qa automation",
-    "test automation", "devops", "data engineer", "data engineering", "ai engineer", "ai engineering",
-    "ml engineer", "ml engineering", "security engineering"
-  ],
-  excludeWords: [],
-  places: [],
-  needSponsorship: false,
-  degree: null,
+  days: 7,
+  place: "",
+  placeMatch: [],
+  remote: false,
+  keyword: "",
+  titleWords: SOFTWARE_TITLES,
   usOnly: true,
   hideClearance: true
 };
 
+const STATES: Record<string, string> = {
+  alabama: "al", alaska: "ak", arizona: "az", arkansas: "ar", california: "ca", colorado: "co",
+  connecticut: "ct", delaware: "de", florida: "fl", georgia: "ga", hawaii: "hi", idaho: "id",
+  illinois: "il", indiana: "in", iowa: "ia", kansas: "ks", kentucky: "ky", louisiana: "la",
+  maine: "me", maryland: "md", massachusetts: "ma", michigan: "mi", minnesota: "mn",
+  mississippi: "ms", missouri: "mo", montana: "mt", nebraska: "ne", nevada: "nv",
+  "new hampshire": "nh", "new jersey": "nj", "new mexico": "nm", "new york": "ny",
+  "north carolina": "nc", "north dakota": "nd", ohio: "oh", oklahoma: "ok", oregon: "or",
+  pennsylvania: "pa", "rhode island": "ri", "south carolina": "sc", "south dakota": "sd",
+  tennessee: "tn", texas: "tx", utah: "ut", vermont: "vt", virginia: "va", washington: "wa",
+  "west virginia": "wv", wisconsin: "wi", wyoming: "wy", "district of columbia": "dc"
+};
+
+// A typed place and its other spelling: "Illinois" also "il", "IL" also
+// "illinois"; a city as typed
+export function placeWords(place: string): string[] {
+  const text = place.toLowerCase().replace(/\s+/g, " ").trim();
+  if (!text) return [];
+  const short = STATES[text];
+  const long = Object.keys(STATES).find(name => STATES[name] === text);
+  return [text, ...(short ? [short] : []), ...(long ? [long] : [])];
+}
+
 const SQL_FILE = fileURLToPath(new URL("../../sql/job_filters.sql", import.meta.url));
 
-// The filter function, and the default filters on a new install
+// The filter function, and the filters saved again in today's shape (a
+// new install gets the defaults; the older, longer filters are dropped)
 export async function ensureJobFilters(): Promise<void> {
   await pool.query(await readFile(SQL_FILE, "utf8"));
-  await pool.query(
-    `INSERT INTO settings (name, value) VALUES ('job_filters', $1::jsonb) ON CONFLICT (name) DO NOTHING`,
-    [JSON.stringify(DEFAULT_JOB_FILTERS)]
-  );
+  const row = (await pool.query(`SELECT value FROM settings WHERE name = 'job_filters'`)).rows[0];
+  await saveJobFilters(row?.value ?? {});
 }
 
 export async function loadJobFilters(): Promise<JobFilters> {
   const row = (await pool.query(`SELECT value FROM settings WHERE name = 'job_filters'`)).rows[0];
-  return { ...DEFAULT_JOB_FILTERS, ...(row?.value ?? {}) };
+  return cleanJobFilters(row?.value ?? {});
 }
 
-// Words and places: short plain text only
-function list(value: unknown, lower = false): string[] {
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<string>();
-  for (const item of value) {
-    const plain = String(item ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
-    const text = lower ? plain.toLowerCase() : plain;
-    if (text && !/[\u0000-\u001f]/.test(text)) seen.add(text);
-    if (seen.size >= 60) break;
-  }
-  return [...seen];
-}
+// Short plain text only
+const plain = (value: unknown) =>
+  typeof value === "string" ? value.replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) : "";
 
 export function cleanJobFilters(input: any): JobFilters {
-  const pick = (value: unknown, allowed: readonly string[]) =>
-    Array.isArray(value) ? allowed.filter(a => value.includes(a)) : [...allowed];
+  const types = Array.isArray(input?.types) ? JOB_TYPES.filter(t => input.types.includes(t)) : [...JOB_TYPES];
+  const place = plain(input?.place);
   return {
-    types: pick(input?.types, JOB_TYPES),
-    fields: pick(input?.fields, JOB_FIELDS),
-    titleWords: list(input?.titleWords, true),
-    excludeWords: list(input?.excludeWords, true),
-    places: list(input?.places),
-    needSponsorship: input?.needSponsorship === true,
-    degree: DEGREES.includes(input?.degree) ? input.degree : null,
+    // Neither ticked would show nothing: both
+    types: types.length ? types : [...JOB_TYPES],
+    days: DAYS.includes(input?.days) ? input.days : DEFAULT_JOB_FILTERS.days,
+    place,
+    placeMatch: placeWords(place),
+    remote: input?.remote === true,
+    keyword: plain(input?.keyword),
+    titleWords: SOFTWARE_TITLES,
     usOnly: input?.usOnly !== false,
     hideClearance: input?.hideClearance !== false
   };
@@ -94,6 +113,6 @@ export async function saveJobFilters(input: unknown): Promise<JobFilters> {
   await pool.query(`
     INSERT INTO settings (name, value) VALUES ('job_filters', $1::jsonb)
     ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
-  `, [JSON.stringify({ ...filters, ...(filters.degree ? {} : { degree: undefined }) })]);
+  `, [JSON.stringify(filters)]);
   return filters;
 }

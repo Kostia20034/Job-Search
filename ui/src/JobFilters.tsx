@@ -1,84 +1,62 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 
-type Filters = {
-  types: string[]; fields: string[]; titleWords: string[]; excludeWords: string[];
-  places: string[]; needSponsorship: boolean; degree: string | null; usOnly: boolean; hideClearance: boolean;
-};
-type View = { filters: Filters; matching: number; fields: Record<string, number> };
+// The filter bar on top of Today, like a job site's: date posted, job
+// type, place (or remote) and a keyword. Saved in the app at once
+// (backend: src/filters/jobFilters.ts); U.S. only and hiding clearance /
+// citizenship jobs stay on without a switch.
 
-const TYPES: [string, string][] = [["internships", "Internships"], ["newGrad", "New grad jobs"]];
-const FIELDS = ["Software", "AI/ML/Data", "Hardware", "Product", "Quant", "Other"];
-const words = (text: string) => text.split(",").map(w => w.trim()).filter(Boolean);
+type Filters = { types: string[]; days: number; place: string; remote: boolean; keyword: string };
+type View = { filters: Filters; matching: number };
 
-// Settings: which jobs the app shows and applies to
-export function JobFiltersCard() {
-  const [view, setView] = useState<View | null>(null);
-  const [draft, setDraft] = useState<Filters | null>(null);
-  const [text, setText] = useState({ titleWords: "", excludeWords: "", places: "" });
-  const [saved, setSaved] = useState("");
+const DAYS: [number, string][] = [[1, "Past 24 hours"], [3, "Past 3 days"], [7, "Past week"], [30, "Past month"], [0, "Any time"]];
+const TYPES: [string, string][] = [["internships", "Internships"], ["newGrad", "New grad"]];
 
-  const show = (v: View) => {
-    setView(v);
-    setDraft(v.filters);
-    setText({ titleWords: v.filters.titleWords.join(", "), excludeWords: v.filters.excludeWords.join(", "), places: v.filters.places.join(", ") });
-  };
-  useEffect(() => { api<View>("/job-filters").then(show).catch(() => {}); }, []);
-  if (!view || !draft) return null;
+export function FilterBar({ onChange }: { onChange: () => void }) {
+  const [filters, setFilters] = useState<Filters | null>(null);
+  const [text, setText] = useState({ place: "", keyword: "" });
+  const [problem, setProblem] = useState("");
 
-  const toggle = (key: "types" | "fields", value: string) =>
-    setDraft({ ...draft, [key]: draft[key].includes(value) ? draft[key].filter(v => v !== value) : [...draft[key], value] });
-  const save = async () => {
-    const next = { ...draft, titleWords: words(text.titleWords), excludeWords: words(text.excludeWords), places: words(text.places) };
+  const show = (v: View) => { setFilters(v.filters); setText({ place: v.filters.place, keyword: v.filters.keyword }); };
+  useEffect(() => { api<View>("/job-filters").then(show).catch(() => setProblem("Can't load the filters.")); }, []);
+  if (!filters) return problem ? <p className="muted small">{problem}</p> : null;
+
+  const save = async (patch: Partial<Filters>) => {
+    const next = { ...filters, ...text, ...patch };
+    setFilters(next);
     const v = await api<View>("/job-filters", { method: "PUT", body: JSON.stringify(next) }).catch(() => null);
-    if (!v) { setSaved("Couldn't save."); return; }
+    if (!v) { setProblem("Couldn't save the filters. Is the app running?"); return; }
+    setProblem("");
     show(v);
-    setSaved(`Saved: ${v.matching} open jobs match.`);
+    onChange();
   };
+  // Neither type ticked would show nothing: the other one stays on
+  const toggleType = (type: string) => {
+    const types = filters.types.includes(type) ? filters.types.filter(t => t !== type) : [...filters.types, type];
+    if (types.length) void save({ types });
+  };
+  // Typed text is saved on Enter or when leaving the box
+  const typed = (key: "place" | "keyword") => ({
+    value: text[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setText({ ...text, [key]: e.target.value }),
+    onBlur: () => { if (text[key] !== filters[key]) void save({}); },
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }
+  });
 
   return (
-    <section className="card">
-      <h2>Which jobs I look for</h2>
-      <p className="muted">Only jobs that pass these filters are shown on Today. Nothing is deleted: change them any time. <b>{view.matching}</b> open jobs match now.</p>
-
-      <div className="filter-group">
-        <span className="small muted">Job type</span>
-        {TYPES.map(([v, label]) => (
-          <label key={v} className="toggle"><input type="checkbox" checked={draft.types.includes(v)} onChange={() => toggle("types", v)} /> {label}</label>
+    <section className="filter-bar" aria-label="Filters">
+      <input type="search" placeholder="Search job titles (empty: software jobs)" aria-label="Keyword" {...typed("keyword")} />
+      <input type="search" placeholder="City or state" aria-label="Location" {...typed("place")} />
+      <label className="toggle"><input type="checkbox" checked={filters.remote} onChange={e => void save({ remote: e.target.checked })} /> Remote</label>
+      <select aria-label="Date posted" value={filters.days} onChange={e => void save({ days: Number(e.target.value) })}>
+        {DAYS.map(([d, label]) => <option key={d} value={d}>{label}</option>)}
+      </select>
+      <div className="chips">
+        {TYPES.map(([t, label]) => (
+          <button key={t} className={filters.types.includes(t) ? "chip active" : "chip"} onClick={() => toggleType(t)}>{label}</button>
         ))}
       </div>
-
-      <div className="filter-group">
-        <span className="small muted">Fields</span>
-        {FIELDS.map(f => (
-          <label key={f} className="toggle"><input type="checkbox" checked={draft.fields.includes(f)} onChange={() => toggle("fields", f)} /> {f} <span className="muted small">({view.fields[f] ?? 0} open)</span></label>
-        ))}
-      </div>
-
-      <label>Title must have one of these words (comma separated; empty = any title in the fields above)
-        <textarea rows={3} value={text.titleWords} onChange={e => setText({ ...text, titleWords: e.target.value })} placeholder="software engineer, backend, frontend, data engineer" />
-      </label>
-      <label>Skip titles with these words
-        <input value={text.excludeWords} onChange={e => setText({ ...text, excludeWords: e.target.value })} placeholder="senior, staff, manager, phd" />
-      </label>
-      <label>Only these places (comma separated; empty = anywhere)
-        <input value={text.places} onChange={e => setText({ ...text, places: e.target.value })} placeholder="Chicago, IL, Remote, New York" />
-      </label>
-      <label>My highest degree (hides jobs that ask only for a higher one)
-        <select value={draft.degree ?? ""} onChange={e => setDraft({ ...draft, degree: e.target.value || null })}>
-          <option value="">Don't filter by degree</option>
-          <option>Bachelor's</option><option>Master's</option><option>PhD</option>
-        </select>
-      </label>
-      <label className="toggle"><input type="checkbox" checked={draft.needSponsorship} onChange={e => setDraft({ ...draft, needSponsorship: e.target.checked })} /> I need visa sponsorship (hide jobs that say they don't sponsor)</label>
-      <label className="toggle"><input type="checkbox" checked={draft.usOnly} onChange={e => setDraft({ ...draft, usOnly: e.target.checked })} /> Only jobs in the U.S.</label>
-      <label className="toggle"><input type="checkbox" checked={draft.hideClearance} onChange={e => setDraft({ ...draft, hideClearance: e.target.checked })} /> Hide jobs that need a security clearance or U.S. citizenship</label>
-      <p className="muted small">With the second one off, I also stop warning you about this on job pages. I still never answer clearance or citizenship questions for you.</p>
-
-      <div className="row">
-        <button className="primary" onClick={save}>Save filters</button>
-        {saved && <span className="muted small">{saved}</span>}
-      </div>
+      {problem && <span className="warn small">{problem}</span>}
     </section>
   );
 }

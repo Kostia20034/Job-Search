@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { AiKeys } from "./Keys";
 import { ReportProblem } from "./Report";
 import { GmailCard } from "./Gmail";
-import { JobFiltersCard } from "./JobFilters";
 import { themeChoice, setTheme, type ThemeChoice } from "./theme";
 import { api, currentToken } from "./api";
 
@@ -77,7 +76,6 @@ export default function SettingsScreen() {
       <PhoneAccess />
       <AiKeys />
       <Appearance />
-      <JobFiltersCard />
 
       <GmailCard />
 

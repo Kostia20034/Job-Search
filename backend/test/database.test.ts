@@ -99,43 +99,50 @@ test("a repost of a job already applied to is not picked; the same title elsewhe
   assert.ok(ids.has(otherCity), "same title in another city is a different job");
 });
 
-test("Today leaves old company-site jobs out too", { skip }, async () => {
+test("Today shows jobs from the chosen dates, newest first", { skip }, async () => {
   const { todayJobs } = await import("../src/api/todayJobs.js");
+  const { saveJobFilters } = await import("../src/filters/jobFilters.js");
   const back = await useExampleProfile();
   try {
     const ids: number[] = [];
-    for (const days of [0, 14, 15]) {
+    for (const days of [0, 7, 8]) {
       const id = await addJob(`Site${days}`, "Software Engineer Intern", ["Chicago, IL"]);
       await client.query("UPDATE jobs SET posted_at = current_date - $2::int, application_url = $3 WHERE id = $1", [id, days, `https://careers.site${days}.com/jobs/${id}`]);
       ids.push(Number(id));
     }
-    const shown = async () => { const list = (await todayJobs(30)).map(j => j.id); return ids.map(id => list.includes(id)); };
+    const shown = async () => { const list = (await todayJobs()).map(j => j.id); return ids.map(id => list.includes(id)); };
+    // The past week at first
+    await saveJobFilters({});
     assert.deepEqual(await shown(), [true, true, false]);
+    await saveJobFilters({ days: 0 });
+    assert.deepEqual(await shown(), [true, true, true]);
+    const order = (await todayJobs()).map(j => j.id).filter(id => ids.includes(id));
+    assert.deepEqual(order, ids, "newest first");
+    await saveJobFilters({ days: 1 });
+    assert.deepEqual(await shown(), [true, false, false]);
   } finally {
     back();
+    await client.query("DELETE FROM settings WHERE name = 'job_filters'");
   }
 });
 
-// Today lists every platform (the routine no longer prepares Greenhouse
-// and Lever); scored jobs come first, unknown ones stay
-test("Today lists Greenhouse and Lever jobs", { skip }, async () => {
+// Today lists every platform (Greenhouse and Lever too), whatever the
+// match score: newest first, the score is not shown
+test("Today lists Greenhouse and Lever jobs, whatever their score", { skip }, async () => {
   const { todayJobs } = await import("../src/api/todayJobs.js");
   const back = await useExampleProfile();
   try {
     await writeFile("resume.txt", "Projects in Python, React and SQL.");
-    const good = await addJob("GoodFit", "Software Engineer Intern", ["Chicago, IL"], { description: "You will use Python, React and SQL." });
     const poor = await addJob("PoorFit", "Software Engineer Intern", ["Chicago, IL"], { description: "You will use Rust, Go and Kubernetes." });
-    const unknown = await addJob("NoSkills", "Software Engineer Intern", ["Chicago, IL"]);
+    const lever = await addJob("NoSkills", "Software Engineer Intern", ["Chicago, IL"]);
     await client.query("UPDATE jobs SET posted_at = current_date, application_url = $2 WHERE id = $1",
-      [unknown, `https://jobs.lever.co/noskills/${unknown}`]);
-    await client.query("UPDATE jobs SET posted_at = current_date WHERE id = ANY($1::bigint[])", [[good, poor]]);
-    const list = await todayJobs(30);
+      [lever, `https://jobs.lever.co/noskills/${lever}`]);
+    await client.query("UPDATE jobs SET posted_at = current_date - 1 WHERE id = $1", [poor]);
+    const list = await todayJobs();
     const ids = list.map(j => String(j.id));
-    assert.ok(ids.includes(good), "a Greenhouse job that fits is shown");
-    assert.ok(ids.indexOf(good) < ids.indexOf(poor), "a better fit comes first");
-    assert.ok(ids.includes(unknown), "a Lever job with unknown skills stays");
-    assert.ok(ids.indexOf(good) < ids.indexOf(unknown), "scored jobs come first");
-    assert.equal(list.find(j => String(j.id) === unknown)?.platform, "lever");
+    assert.ok(ids.includes(poor), "a low score is still shown");
+    assert.ok(ids.indexOf(lever) < ids.indexOf(poor), "the newer job first");
+    assert.equal(list.find(j => String(j.id) === lever)?.platform, "lever");
   } finally {
     back();
   }
@@ -254,26 +261,42 @@ test("the user decides about other countries and clearance jobs", { skip }, asyn
   }
 });
 
-test("the user's job filters are applied in SQL", { skip }, async () => {
+test("Today's filter bar is applied in SQL", { skip }, async () => {
+  const { cleanJobFilters } = await import("../src/filters/jobFilters.js");
   const backend = await addJob("Hooli", "Backend Engineer Intern", ["Seattle, WA"]);
-  const senior = await addJob("Hooli", "Senior Backend Engineer", ["Seattle, WA"]);
   const design = await addJob("Hooli", "Product Designer Intern", ["Seattle, WA"], { category: "Product" });
   const newGrad = await addJob("Hooli", "Backend Engineer, New Grad", ["Seattle, WA"], { feed: "newGrad" });
   const farAway = await addJob("Hooli", "Backend Engineer Intern II", ["Miami, FL"]);
-  const filters = { types: ["internships"], fields: ["Software"], titleWords: ["backend"], excludeWords: ["senior"], places: ["Seattle", "Remote"] };
-  await client.query(
+  const remote = await addJob("Hooli", "Software Engineer Intern", ["Remote in USA"]);
+  const chicago = await addJob("Hooli", "Software Engineer Intern", ["Chicago, IL"]);
+  const indiana = await addJob("Hooli", "Software Engineer Intern II", ["Indianapolis, IN"]);
+  const save = (filters: object) => client.query(
     `INSERT INTO settings (name, value) VALUES ('job_filters', $1)
-     ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(filters)]);
+     ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(cleanJobFilters(filters))]);
   try {
-    const ids = await eligibleIds();
+    // No keyword: software titles only
+    await save({ types: ["internships"], place: "Seattle", remote: true });
+    let ids = await eligibleIds();
     assert.ok(ids.has(backend), "matches every filter");
-    assert.ok(!ids.has(senior), "skipped title word");
-    assert.ok(!ids.has(design), "other field and no wanted title word");
+    assert.ok(!ids.has(design), "not a software title");
     assert.ok(!ids.has(newGrad), "new grad not wanted");
-    assert.ok(!ids.has(farAway), "not in a chosen place");
+    assert.ok(!ids.has(farAway), "not in the chosen place");
+    assert.ok(ids.has(remote), "remote is on");
+    assert.ok(!ids.has(chicago), "another place");
+
+    // A keyword finds any title; a state finds its cities
+    await save({ keyword: "designer" });
+    ids = await eligibleIds();
+    assert.ok(ids.has(design) && !ids.has(backend));
+    await save({ place: "Illinois" });
+    ids = await eligibleIds();
+    assert.ok(ids.has(chicago) && !ids.has(backend) && !ids.has(remote));
+    await save({ place: "Indiana" });
+    ids = await eligibleIds();
+    assert.ok(ids.has(indiana) && !ids.has(chicago), "IN is Indiana");
 
     // A user's words are data, never SQL
-    await client.query("UPDATE settings SET value = $1 WHERE name = 'job_filters'", [JSON.stringify({ titleWords: ["c++", "'); DROP TABLE jobs; --"] })]);
+    await save({ keyword: "'); DROP TABLE jobs; --", place: "c++ (.*" });
     await eligibleIds();
     assert.equal(Number((await client.query("SELECT count(*) FROM jobs")).rows[0].count) > 0, true);
   } finally {

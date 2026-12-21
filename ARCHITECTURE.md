@@ -37,7 +37,7 @@ The six responsibilities are kept apart:
 | Module | What it does | Main files |
 |---|---|---|
 | Discovery | Syncs public job lists into PostgreSQL, dedupes reposts, fetches descriptions | `services/jobSyncService.ts`, `services/candidateDescriptions.ts` |
-| Filtering and ranking | The user's job filters (type, field, title words, places, degree, sponsorship, U.S. only, clearance) applied in SQL, no job twice, match score = share of the job's skills on the resume | `filters/jobFilters.ts`, `sql/job_filters.sql`, `filters/eligibility.ts`, `filters/matchScore.ts` |
+| Filtering and ranking | Today's filter bar (keyword, place / remote, job type; date in the list; U.S. only and clearance always on) applied in SQL, no job twice, newest first; skills found on the resume | `filters/jobFilters.ts`, `sql/job_filters.sql`, `filters/eligibility.ts`, `filters/matchScore.ts` |
 | Answers | The extension reads a form's questions; the app answers them from the profile, answer memory and AI | `auto_apply/resolveAnswers.ts`, `api/pageApplications.ts`, `api/workday.ts`, `extension/` |
 | Storage | Applications with all answers and sources in JSONB; permanent submission history kept by a trigger | `sql/`, `database/` |
 | Records | Sent applications (thanks page, "I submitted this", email), company replies from Gmail, statuses | `api/extensionApi.ts`, `services/gmailResponses.ts` |
@@ -81,10 +81,10 @@ and never gets past a human check.
    jobs are saved in `jobs`, whatever the user's filters say; closed ones
    are removed.
 2. **Filter:** when a list is shown, SQL applies the
-   user's filters (Settings, "Which jobs I look for": also U.S. only and
-   clearance jobs) and "not applied to yet". New filters work at once, without
+   filter bar on Today (also U.S. only and clearance jobs) and "not
+   applied to yet". New filters work at once, without
    fetching again.
-3. **Rank:** the rest get a match score; new jobs come first.
+3. **Order:** newest first; the skills found on the resume are listed.
 4. **Choose:** Apply, Later and Not for me are rows in `job_choices`.
 5. **Fill:** Apply opens the page through the extension, which remembers
    which job the tab belongs to and asks the app for the answers.

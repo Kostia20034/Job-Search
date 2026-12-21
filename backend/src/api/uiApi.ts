@@ -19,7 +19,7 @@ import { gmailStatus, startGmailConnect, disconnectGmail } from "../services/gma
 import { setManualReply, MANUAL_OUTCOMES, type ManualOutcome } from "../database/manualReplies.js";
 import { getProfile, updateProfile, replaceResume, getAnswers, forgetAnswer } from "./profileApi.js";
 import { loadJobFilters, saveJobFilters } from "../filters/jobFilters.js";
-import { ELIGIBLE_JOB_SQL, PLACE_SQL } from "../filters/eligibility.js";
+import { ELIGIBLE_JOB_SQL } from "../filters/eligibility.js";
 import { progress } from "../services/runProgress.js";
 import { listNotifications, pushPublicKey, addPushSubscription, removePushSubscription } from "../services/notify.js";
 
@@ -96,16 +96,13 @@ async function chooseJob(jobId: number) {
   return { ok: true };
 }
 
-// The filters, how many jobs they let through, and how many open jobs
-// each field has (for the Settings card)
+// The filters and how many open jobs they let through (Today's filter bar)
 async function jobFiltersView() {
-  const [filters, matching, fields] = await Promise.all([
+  const [filters, matching] = await Promise.all([
     loadJobFilters(),
-    pool.query(`SELECT count(*)::int AS n FROM jobs j WHERE ${ELIGIBLE_JOB_SQL}`).then(r => r.rows[0].n as number),
-    pool.query(`SELECT job_field(category) AS field, count(*)::int AS n FROM jobs j WHERE active AND ${PLACE_SQL} GROUP BY 1`)
-      .then(r => Object.fromEntries(r.rows.map(x => [x.field, x.n])))
+    pool.query(`SELECT count(*)::int AS n FROM jobs j WHERE ${ELIGIBLE_JOB_SQL}`).then(r => r.rows[0].n as number)
   ]);
-  return { filters, matching, fields };
+  return { filters, matching };
 }
 
 async function applications() {

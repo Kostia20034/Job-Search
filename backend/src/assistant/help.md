@@ -19,15 +19,23 @@ services.
 
 ## Which jobs Today shows
 Today lists jobs on every site (Greenhouse, Lever, Workday, Ashby,
-company sites): every job posted today or yesterday (up to 30), then the
-best older ones (up to 10), all posted in the last 14 days. The user
-picks which to apply to and how many. Places and job titles are chosen
-under "Which jobs I look for"; an empty title box means any title.
+company sites), newest first (up to 60). The user picks which to apply
+to and how many. The filter bar on top of Today:
+- Search job titles: a word in the title ("frontend", "data"). Empty:
+  the usual software jobs (software engineer, backend, data engineer…).
+- City or state: "Chicago", "Illinois" or "IL" (a state finds its
+  cities). Remote: also jobs whose place says remote. Empty: anywhere.
+- Date posted: past 24 hours, 3 days, week (at first), month, any time.
+- Internships / New grad: at least one stays on.
+Typed text is used when the user presses Enter or leaves the box. Jobs
+outside the U.S. and jobs that need a security clearance or U.S.
+citizenship are always hidden. The match score is not shown; the card
+shows how long ago the job was posted.
 
 ## Screens
 - **Today**: the next step (what needs the user first), today's numbers,
-  "Picked for you": one job at a time with the share of its skills
-  on the resume, with Apply, Later, Not for me and Read more. "Up next"
+  the filter bar, "Picked for you": one job at a time with how long ago
+  it was posted, with Apply, Later, Not for me and Read more. "Up next"
   lists the following jobs. Below: New jobs (when the app last looked,
   and "Check for new jobs") and replies from companies.
 - **Applications**: every application with a plain status. Filters: All,
@@ -52,7 +60,7 @@ under "Which jobs I look for"; an empty title box means any title.
   (upload a new PDF), and "Show answers I learned": the answers the app
   learned from the user, with a way to forget each.
 - **More → Settings**: Updates, phone access, AI keys, appearance
-  (light/dark), which jobs to look for, email, Updates (Update now: newest
+  (light/dark), email, Updates (Update now: newest
   version from GitHub; profile, answers, keys, resume and applications
   are kept), and "Something not working?": write what happened, add a job
   link if it helps, and press Send; it goes to the app's owner by email
@@ -116,12 +124,11 @@ starts by itself when Windows starts). While it runs, Today shows the
 step (finding jobs, reading descriptions). At 8:00 (or when the PC is on
 after that) the phone gets one short note: new jobs and tests due soon.
 
-## Match score
-The share of the job's skills that are on the resume, 0-100. Nothing else
-counts: not the title, the place or the date. No AI. The skills come from
-the job's description; "?" means they are not known (no description could
-be read, or it names none). A job that names one or two skills is counted
-as naming three. "Not on your resume" lists the skills to learn or mention.
+## Skills
+The score is no longer shown (a better one may come later). The card and
+Read more still list the job's skills found on the resume and "Not on
+your resume": skills to learn or mention. They come from the job's
+description, without AI.
 
 ## Rules the app keeps (answer "why" questions with these)
 - It never invents experience, skills or numbers.
@@ -129,8 +136,7 @@ as naming three. "Not on your resume" lists the skills to learn or mention.
   come only from Profile.
 - It never accepts legal agreements unless the user allowed it.
 - Jobs outside the U.S., and jobs that need a security clearance or U.S.
-  citizenship, are hidden until the user turns that off: Settings, Which
-  jobs I look for. Always hidden: jobs already applied to, the same job
+  citizenship, are hidden. Always hidden: jobs already applied to, the same job
   posted twice, and closed jobs.
 - AI answers are drafts: the user checks them before pressing Submit.
 - Questions it is unsure about are left for the user ("Needs you").
@@ -174,11 +180,9 @@ as naming three. "Not on your resume" lists the skills to learn or mention.
   Greenhouse emails a code, a box appears at the top of the app to paste
   it; mark replies in Applications with the Reply
   menu (No reply yet, Next step, Test, Interview, Rejected, Offer).
-- Which jobs I look for (Settings): job type (internships, new grad),
-  fields (Software, AI/ML/Data, Hardware, Product, Quant), words the title
-  must have or must not have, only certain places, highest degree, and
-  "I need visa sponsorship". Only matching jobs show on Today and are
-  Nothing is deleted; changes apply at once.
+- Too few jobs on Today: widen the filter bar (Any time, empty city,
+  empty search, both job types). Nothing is deleted; changes apply at
+  once.
 - Phone: opened through phone access, the app shows only Notifications
   (applying needs the PC); the full app opens only on the PC. "Turn on notifications" sends the
   morning summary, "applications are ready", company replies, what the app sent, and code requests

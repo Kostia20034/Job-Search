@@ -80,7 +80,7 @@ const askExtension = (type: string, extra: Record<string, unknown>, ms: number) 
 });
 
 export type Job = { id: number; company: string; title: string; url: string; platform: string; location: string; isNew: boolean;
-  score: number | null; reasons: string[]; newSkills: string[]; savedAt?: string };
+  score: number | null; reasons: string[]; newSkills: string[]; savedAt?: string; postedAt?: string | null };
 export type JobDetails = Job & { postedAt: string | null; locations: string[]; pay: string | null; description: string;
   haveSkills: string[]; missingSkills: string[] };
 

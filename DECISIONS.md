@@ -118,15 +118,24 @@ button on Profile.
 titles ("apply"). The filters in Settings already say which jobs the user
 wants, in plain sight.
 
-## The user decides which jobs count
+## A simple filter bar on Today, newest jobs first
 
-Job type, field, title words, places, degree and sponsorship are filters
-the user sets in the app; they are applied in the database whenever jobs
-are picked. Hidden jobs are never deleted.
+(Replaces "The user decides which jobs count", 2026-12-21.) Today has one
+filter bar, like a job site's: a keyword for the title, a city or state
+(a state also finds its cities: "Illinois" finds "Chicago, IL"), Remote,
+date posted (past 24 hours, 3 days, week, month, any time; a week at
+first) and Internships / New grad. Each change is saved and applied at
+once, in the database, as before. With no keyword the usual software
+titles are shown. Field, title words to have or skip, degree and
+sponsorship are gone, and so is the Settings card. U.S. only and hiding
+clearance / citizenship jobs stay on, with no switch. Jobs are listed
+newest first and the match score is not shown (the card shows how long
+ago the job was posted).
 
-**Why:** the first version had the owner's taste built in (backend,
-software, QA), which hid three quarters of the jobs. Every user should
-get the jobs they want, and the defaults keep the original behavior.
+**Why:** the user found the old filters too complicated and the score not
+useful. People know this kind of bar from LinkedIn and other job sites.
+New postings get the most answers, so newest first is the order that
+matters. A better score may come later.
 
 ## The phone is for notifications
 
@@ -370,9 +379,9 @@ did you hear" read the Country list left open by another field.
 
 ## The morning routine doesn't pick old jobs
 
-Today's list shows only jobs posted in the last 14 days (Settings →
-Morning routine, "Oldest job I show"; 0 = any age). On a day with few
-new jobs the list is shorter.
+(Now the filter bar's "Date posted", 2026-12-21.) Today's list showed only
+jobs posted in the last 14 days. On a day with few new jobs the list was
+shorter.
 
 **Why:** it can prepare only Greenhouse and Lever jobs, few of those are
 new, and it filled the rest of the day's number with postings that were
@@ -461,8 +470,9 @@ a person decides. A server for friends' reports comes after this works well.
 
 ## No fixed job rules: U.S. only and clearance are settings
 
-Both were built in. They are now switches under "Which jobs I look for", on
-until the user turns them off. The fetch keeps every open job of the lists,
+Both were built in. They became switches under "Which jobs I look for", on
+until the user turns them off (since 2026-12-21 they are always on, with no
+switch: the filter bar on Today keeps only the simple filters). The fetch keeps every open job of the lists,
 and the filters decide at reading time. Still fixed: closed jobs, jobs already
 applied to and the same job posted twice are not shown.
 
