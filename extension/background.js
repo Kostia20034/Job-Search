@@ -41,6 +41,13 @@ async function resumeFile() {
 // names no job (SuccessFactors, Handshake) is saved under it.
 const newTabKey = () => crypto.randomUUID().replace(/-/g, "").slice(0, 20);
 
+// The app runs in its own app window, which holds no tabs: Chrome puts a
+// new tab in a normal window that may sit behind it, so that window is
+// brought to the front
+async function showTab(tab) {
+  await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+}
+
 async function rememberTab(tabId, job) {
   if (!tabId || !job?.url) return;
   const { tabJobs = {} } = await chrome.storage.session.get("tabJobs");
@@ -153,27 +160,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Popup: "I submitted this" for the job in the current tab
   // (the job filled in that tab, when the page has changed since)
   // "I submitted this" (popup), or Handshake's own "submitted" message
-  // (handshake.js, from the tab itself). `info`: company and title read
+  // (applied-watch.js, from the tab itself). `info`: company and title read
   // from the page, for a job the app doesn't know yet
-  const handshakeApplied = message.type === "handshake-applied" && sender.tab?.id;
-  if (message.type === "tab-submitted" || handshakeApplied) {
-    const tabId = handshakeApplied ? sender.tab.id : message.tabId;
-    const url = handshakeApplied ? sender.tab.url : String(message.url ?? "");
+  const siteApplied = message.type === "site-applied" && sender.tab?.id;
+  if (message.type === "tab-submitted" || siteApplied) {
+    const tabId = siteApplied ? sender.tab.id : message.tabId;
+    const url = siteApplied ? sender.tab.url : String(message.url ?? "");
     (async () => {
       const job = Number.isInteger(tabId) ? await tabJob(tabId) : null;
       const result = await (await api("/api/tab/submitted", { method: "POST", body: JSON.stringify({
         url, applicationId: job?.id ?? null, jobUrl: job?.url ?? null, tabKey: job?.tabKey ?? null, info: message.info ?? null
       }) })).json();
       if (/^[✅✔]/.test(result.result || "")) await forgetTab(tabId);
-      if (handshakeApplied) await setStatus(`Handshake: ${result.result || result.error || "not recorded"}`);
+      if (siteApplied) await setStatus(`${new URL(url).hostname.replace(/^www\./, "")}: ${result.result || result.error || "not recorded"}`);
       return result;
     })().then(sendResponse).catch(error => sendResponse({ error: error.message }));
     return true;
   }
 
-  // The user allowed Handshake in the popup
-  if (message.type === "handshake-on") {
-    registerHandshake().then(() => sendResponse({ ok: true }), error => sendResponse({ error: error.message }));
+  // The user allowed Handshake or LinkedIn in the popup
+  if (message.type === "watch-on") {
+    registerWatchers().then(() => sendResponse({ ok: true }), error => sendResponse({ error: error.message }));
     return true;
   }
 
@@ -199,6 +206,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!/^https:\/\//.test(String(message.url))) return false;
     chrome.tabs.create({ url: message.url, active: true })
       .then(async tab => {
+        await showTab(tab);
         await rememberTab(tab.id, { url: message.url });
         if (new URL(message.url).hostname === "jobs.ashbyhq.com") fillWhenLoaded(tab.id);
         sendResponse({ ok: true });
@@ -361,8 +369,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           .map(url => ({ url }));
       // Tabs the extension opened may be clicked through (Apply, Sign In)
       const { workdayTabs = [] } = await chrome.storage.session.get("workdayTabs");
+      // One job from Apply opens in front; a batch opens behind
+      const inFront = !message.next && jobs.length === 1;
       for (const job of jobs) {
-        const tab = await chrome.tabs.create({ url: job.url, active: false });
+        const tab = await chrome.tabs.create({ url: job.url, active: inFront });
+        if (inFront) await showTab(tab);
         await rememberTab(tab.id, { url: job.url });
         workdayTabs.push(tab.id);
       }
@@ -426,13 +437,16 @@ function fillWhenLoaded(tabId) {
 
 // Handshake's watcher runs only once the user allowed the site (popup
 // button, optional permission); registered again when Chrome starts
-async function registerHandshake() {
-  if (!await chrome.permissions.contains({ origins: ["https://*.joinhandshake.com/*"] })) return;
-  const known = await chrome.scripting.getRegisteredContentScripts({ ids: ["handshake"] });
-  if (known.length) return;
-  await chrome.scripting.registerContentScripts([{
-    id: "handshake", matches: ["https://*.joinhandshake.com/*"], js: ["job-info.js", "handshake.js"], runAt: "document_idle"
-  }]);
+// Sites where applied-watch.js records jobs the user applied to on the
+// site itself, each once the user allowed it in the popup. Registered
+// again at every start (an older version named the script handshake.js).
+const WATCHED = { handshake: "https://*.joinhandshake.com/*", linkedin: "https://www.linkedin.com/*" };
+async function registerWatchers() {
+  for (const [id, origin] of Object.entries(WATCHED)) {
+    if ((await chrome.scripting.getRegisteredContentScripts({ ids: [id] })).length) await chrome.scripting.unregisterContentScripts({ ids: [id] });
+    if (!await chrome.permissions.contains({ origins: [origin] })) continue;
+    await chrome.scripting.registerContentScripts([{ id, matches: [origin], js: ["job-info.js", "applied-watch.js"], runAt: "document_idle" }]);
+  }
 }
-chrome.runtime.onStartup.addListener(() => { registerHandshake().catch(() => {}); });
-chrome.runtime.onInstalled.addListener(() => { registerHandshake().catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { registerWatchers().catch(() => {}); });
+chrome.runtime.onInstalled.addListener(() => { registerWatchers().catch(() => {}); });
