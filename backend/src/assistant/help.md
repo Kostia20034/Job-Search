@@ -26,8 +26,9 @@ to and how many. The filter bar on top of Today:
 - City or state: "Chicago", "Illinois" or "IL" (a state finds its
   cities). Remote: also jobs whose place says remote. Empty: anywhere.
 - Date posted: past 24 hours, 3 days, week (at first), month, any time.
-- Internships / New grad: at least one stays on.
-Typed text is used when the user presses Enter or leaves the box. Jobs
+- Internships / New grad: checkboxes; at least one stays on.
+Typed text is used when the user presses Search or Enter; the other
+choices apply at once. Jobs
 outside the U.S. and jobs that need a security clearance or U.S.
 citizenship are always hidden. Each card shows the match score, when the
 job was posted and its top 5 missing skills.

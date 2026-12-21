@@ -35,12 +35,11 @@ export function FilterBar({ onChange }: { onChange: () => void }) {
     const types = filters.types.includes(type) ? filters.types.filter(t => t !== type) : [...filters.types, type];
     if (types.length) void save({ types });
   };
-  // Typed text is saved on Enter or when leaving the box
+  // Typed text is used on Search or Enter
   const typed = (key: "place" | "keyword") => ({
     value: text[key],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => setText({ ...text, [key]: e.target.value }),
-    onBlur: () => { if (text[key] !== filters[key]) void save({}); },
-    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") void save({}); }
   });
 
   return (
@@ -51,11 +50,10 @@ export function FilterBar({ onChange }: { onChange: () => void }) {
       <select aria-label="Date posted" value={filters.days} onChange={e => void save({ days: Number(e.target.value) })}>
         {DAYS.map(([d, label]) => <option key={d} value={d}>{label}</option>)}
       </select>
-      <div className="chips">
-        {TYPES.map(([t, label]) => (
-          <button key={t} className={filters.types.includes(t) ? "chip active" : "chip"} onClick={() => toggleType(t)}>{label}</button>
-        ))}
-      </div>
+      {TYPES.map(([t, label]) => (
+        <label key={t} className="toggle"><input type="checkbox" checked={filters.types.includes(t)} onChange={() => toggleType(t)} /> {label}</label>
+      ))}
+      <button className="primary" onClick={() => void save({})}>Search</button>
       {problem && <span className="warn small">{problem}</span>}
     </section>
   );

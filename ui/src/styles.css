@@ -245,7 +245,7 @@ code { font-size: 13px; background: var(--soft); padding: 1px 6px; border-radius
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 0 0 16px; }
 .filter-bar input[type="search"] { flex: 1 1 200px; min-width: 0; }
 .filter-bar .toggle { display: flex; align-items: center; gap: 6px; font-size: 14px; }
-.filter-bar .chip { text-transform: none; }
+.filter-bar .toggle input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--text); }
 .phone-app { max-width: 640px; margin: 0 auto; padding: 16px 14px 40px; }
 .phone-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .phone-top .logo { padding-left: 0; display: block; }
