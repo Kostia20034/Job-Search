@@ -650,6 +650,7 @@
           else if (q.type === "checkbox") ok = fillCheckboxes(q.field.container, answer.value);
           else ok = fillText(q.field.control, answer.value);
           if (ok) { filled++; q.done = true; }
+          if (ok && answer.source === "AI") markDraft(q.field);
         }
       }
       // Questions still empty: learn what the user types (sent at Next / Submit)
@@ -667,7 +668,9 @@
     }
 
     const missing = outlineMissing();
+    const drafted = readFields().filter(f => drafts.has(f.id) && !isEmpty(f)).length;
     status(`${stepName() || "This step"}: ${filled} field(s) filled.` +
+      (drafted ? `\n🟨 ${drafted} in yellow: AI drafts. Read them, change anything.` : "") +
       (missing ? "\nFill the red fields, then click Next." : "\nCheck the page, then click Next (or Submit on Review)."));
 
     // Field structure for the bot log (labels and types, no values)
@@ -695,13 +698,25 @@
     '[data-automation-id="pageFooterNextButton"], [data-automation-id="bottom-navigation-next-button"], button'
   )].filter(visible).find(b => /^submit$/i.test(text(b))) || null;
 
-  // Red outline and a list for required fields that are still empty
+  // Fields an AI draft filled (by id): outlined in yellow until the
+  // user changes them
+  const drafts = new Set();
+  function markDraft(field) {
+    drafts.add(field.id);
+    const clear = () => { drafts.delete(field.id); outlineMissing(); };
+    field.container.addEventListener("input", clear, { once: true });
+    field.container.addEventListener("change", clear, { once: true });
+  }
+
+  // Red outline and a list for required fields that are still empty;
+  // yellow for AI drafts
   function outlineMissing() {
     const missing = [];
     for (const field of readFields()) {
       const empty = field.required && isEmpty(field);
-      field.container.style.outline = empty ? "2px solid #dc2626" : "";
-      field.container.style.outlineOffset = empty ? "3px" : "";
+      const draft = !empty && drafts.has(field.id) && !isEmpty(field);
+      field.container.style.outline = empty ? "2px solid #dc2626" : draft ? "2px solid #eab308" : "";
+      field.container.style.outlineOffset = empty || draft ? "3px" : "";
       if (empty) missing.push({ label: field.label, box: field.container });
     }
     window.__jobHunterCommon.showMissing(panel.querySelector('[data-jh="missing"]'), missing);

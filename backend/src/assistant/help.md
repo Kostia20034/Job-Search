@@ -88,9 +88,10 @@ list away from old postings.
   (iCIMS, Jobvite and similar inside the company's page), Chrome first
   asks once to allow the extension on that one site; allow it, or the
   form can't be filled. The extension's box then shows inside the form.
-  On company sites the AI drafts more (written
-  answers, skill self-ratings from the resume, the closest "how did you
-  hear" choice) because you check everything there; its drafts are
+  On every site (Workday, Greenhouse and Lever too) the AI drafts what
+  the app doesn't know (written answers, skill self-ratings from the
+  resume, the closest "how did you hear" choice) because you check
+  everything before Submit; its drafts are
   outlined in yellow until you change them. Work permission, citizenship,
   sponsorship and legal agreements still stay for you (red if required). It still works after Submit moved the tab to a
   thanks page or another address: the extension remembers the job it

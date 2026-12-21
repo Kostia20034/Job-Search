@@ -225,20 +225,21 @@ are entered and tested in the app.
 
 **Why:** any student looking for a job should be able to set it up in minutes, without installing developer tools by hand.
 
-## Company sites: more AI drafts, shown in yellow
+## AI drafts on every site, shown in yellow
 
-On company sites ("Fill this page") the AI drafts more than elsewhere:
+On every site (company sites, Greenhouse, Lever and Workday) the AI drafts
+what the profile and learned answers don't cover:
 written answers, skill self-ratings based only on the resume, a real
 resume project, the closest "how did you hear" choice. Every field it
 drafted is outlined in yellow until the user changes it. Work permission,
 citizenship, sponsorship, legal terms and facts not in the profile or
-resume still stay for the user. Greenhouse and Lever keep the careful
-rules.
+resume still stay for the user.
 
 **Why:** about a third of company-site fields were left empty. The user
 reviews every field there before pressing the site's Submit, so a
 grounded draft saves typing, and the yellow outline shows exactly what to
-read. Auto-sent applications must stay careful.
+read. Since the app no longer sends anything by itself (2026-12-21), every
+site is reviewed like this, so Workday, Greenhouse and Lever draft too.
 
 ## The extension fills Greenhouse too
 

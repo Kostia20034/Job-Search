@@ -74,7 +74,9 @@ export async function answerForApplication(
       ? jobDescription.slice(0, JOB_DESCRIPTION_LIMIT)
       : "",
     mode: "batch",
-    draftMore: platform === "page"
+    // The user checks every field before Submit, so the AI drafts the
+    // rest too (shown in yellow); never work permission or legal terms
+    draftMore: true
   });
 
   // Keep answers and questions of every step, newest first
