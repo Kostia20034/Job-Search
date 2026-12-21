@@ -1,8 +1,6 @@
 import { pool } from "../database/connection.js";
 import { ELIGIBLE_JOB_SQL, NEW_JOB_SQL } from "../filters/eligibility.js";
-import { rankContext, rankJob, dropTwins } from "../filters/ranking.js";
 import { loadJobFilters } from "../filters/jobFilters.js";
-import { skillsIn } from "../filters/skills.js";
 import { fetchJobDescription } from "../fetchers/jobDescriptionFetcher.js";
 import { updateJobDescription } from "../database/jobRepository.js";
 
@@ -19,11 +17,6 @@ export type TodayJob = {
   location: string;
   isNew: boolean;
   postedAt: string | null;
-  // Share of the job's skills on the resume, null when they are not
-  // known (src/filters/matchScore.ts)
-  score: number | null;
-  reasons: string[];
-  newSkills: string[];
 };
 
 const platformOf = (url: string): TodayJob["platform"] =>
@@ -51,10 +44,20 @@ export async function todayJobs(limit = 60): Promise<TodayJob[]> {
     LIMIT $3
   `, [window, days, limit]).then(r => r.rows);
   const first = await query(300);
-  const [rows, context] = await Promise.all([first.length === limit ? first : query(null), rankContext()]);
+  const rows = first.length === limit ? first : await query(null);
+  return dropTwins(rows).map(toTodayJob);
+}
 
-  // Newest first; the skills found are kept for "Read more"
-  return dropTwins(rows).map(r => toTodayJob({ ...r, match: rankJob(r, context) }));
+// The same job listed twice (other link or Workday site) counts once;
+// the same title in other cities is a different job
+function dropTwins<T extends { company_name: string; title: string; locations: string[] | null }>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter(r => {
+    const key = `${r.company_name}|${r.title}|${[...(r.locations ?? [])].sort().join(",")}`.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function toTodayJob(r: any): TodayJob {
@@ -66,15 +69,11 @@ function toTodayJob(r: any): TodayJob {
     platform: platformOf(r.application_url),
     location: Array.isArray(r.locations) ? String(r.locations[0] ?? "") : "",
     isNew: r.is_new === true,
-    postedAt: r.posted_at ? new Date(r.posted_at).toISOString() : null,
-    score: r.match.score,
-    reasons: r.match.reasons,
-    newSkills: r.match.newSkills.slice(0, 5)
+    postedAt: r.posted_at ? new Date(r.posted_at).toISOString() : null
   };
 }
 
-const JOB_COLUMNS = `j.id, j.company_name, j.title, j.application_url, j.locations, j.posted_at, ${NEW_JOB_SQL} AS is_new,
-  j.job_analysis->'required_skills' AS required_skills, j.description`;
+const JOB_COLUMNS = `j.id, j.company_name, j.title, j.application_url, j.locations, j.posted_at, ${NEW_JOB_SQL} AS is_new, j.description`;
 
 // "Later" jobs (still open, newest choice first) and hidden jobs
 // ("Not for me", and skips from before job_choices), for the lists
@@ -106,8 +105,7 @@ export async function savedJobs(kind: "later" | "hidden" | "applied"): Promise<(
         LEFT JOIN applications a ON a.job_id = j.id::text AND COALESCE((a.form_data->>'skipped')::boolean, false)
         WHERE c.job_id IS NOT NULL OR a.id IS NOT NULL
         ORDER BY saved_at DESC LIMIT 200`);
-  const context = await rankContext();
-  return result.rows.map(r => ({ ...toTodayJob({ ...r, match: rankJob(r, context) }), savedAt: r.saved_at }));
+  return result.rows.map(r => ({ ...toTodayJob(r), savedAt: r.saved_at }));
 }
 
 // "Not for me" undone: the job can be shown and picked again
@@ -152,17 +150,11 @@ export async function jobDetails(jobId: number) {
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"')
     .replace(/[ \t]+/g, " ").replace(/\n\s*\n\s*/g, "\n\n").trim();
 
-  const match = rankJob({ ...row, description }, await rankContext());
-  const required: string[] = Array.isArray(row.required_skills) && row.required_skills.length
-    ? row.required_skills : description ? skillsIn(description) : [];
-
   return {
-    ...toTodayJob({ ...row, match }),
+    ...toTodayJob(row),
     postedAt: row.posted_at,
     locations: Array.isArray(row.locations) ? row.locations : [],
     pay: payIn(text),
-    description: text.slice(0, 20000),
-    haveSkills: required.filter(skill => !match.newSkills.includes(skill)).slice(0, 15),
-    missingSkills: match.newSkills.slice(0, 15)
+    description: text.slice(0, 20000)
   };
 }

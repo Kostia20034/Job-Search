@@ -30,13 +30,13 @@ to and how many. The filter bar on top of Today:
 Typed text is used when the user presses Search or Enter; the other
 choices apply at once. Jobs
 outside the U.S. and jobs that need a security clearance or U.S.
-citizenship are always hidden. Each card shows the match score, when the
-job was posted and its top 5 missing skills.
+citizenship are always hidden. Each card shows where the job is and when
+it was posted. There is no match score.
 
 ## Screens
 - **Today**: the next step (what needs the user first), today's numbers,
-  the filter bar, "Picked for you": one job at a time with the share of
-  its skills on the resume and the top 5 missing skills, with Apply, Later, Not for me and Read more. "Up next"
+  the filter bar, "Picked for you": one job at a time, newest first,
+  with Apply, Later, Not for me and Read more. "Up next"
   lists the following jobs. Below: New jobs (when the app last looked,
   and "Check for new jobs") and replies from companies.
 - **Applications**: every application with a plain status. Filters: All,
@@ -126,15 +126,6 @@ the jobs are on Today for the user to pick. The PC must be on (the app
 starts by itself when Windows starts). While it runs, Today shows the
 step (finding jobs, reading descriptions). At 8:00 (or when the PC is on
 after that) the phone gets one short note: new jobs and tests due soon.
-
-## Match score
-The share of the job's skills that are on the resume, 0-100. Nothing else
-counts: not the title, the place or the date. No AI. The skills come from
-the job's description (read from the job site, or by the app opening the
-job page in a hidden browser, up to 25 pages every 2 hours); "?" means
-they are not known yet (no description could be read, or it names none). A job that names one or two skills is counted
-as naming three. "Top missing skills" lists up to 5 skills to learn or
-mention. Jobs are still listed newest first, not by score.
 
 ## Rules the app keeps (answer "why" questions with these)
 - It never invents experience, skills or numbers.

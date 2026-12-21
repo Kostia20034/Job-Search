@@ -7,7 +7,7 @@
 <p align="center">Finds internship and new-grad software jobs every morning, fills in the applications for you, and sends only the ones you allow.<br>Runs on your own computer. Free.</p>
 
 <p align="center">
-  <img src="docs/today.png" width="49%" alt="Today: one job at a time with the share of its skills on the resume">
+  <img src="docs/today.png" width="49%" alt="Today: one job at a time, newest first">
   <img src="docs/extension.png" width="49%" alt="The Chrome extension fills a company's form and outlines the one required field it left for you">
 </p>
 
@@ -106,7 +106,7 @@ Optional, any time later in **More → Settings**:
 
 ## What it does
 
-- **Finds jobs** (Greenhouse, Lever, Ashby, Workday, company sites) every 2 hours, newest first, with how many of each job's skills are on your resume and the top missing ones.
+- **Finds jobs** (Greenhouse, Lever, Ashby, Workday, company sites) every 2 hours, newest first, with a simple filter bar.
 - **Fills applications** from your own profile and resume. Never makes up experience, never guesses your work permission.
 - **You stay in control:** the app never sends anything. The extension fills the form in your own Chrome; you check it and press Submit.
 - **Simple filters, like a job site:** search titles, city or state, remote, date posted, internships or new grad.

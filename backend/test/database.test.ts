@@ -126,9 +126,9 @@ test("Today shows jobs from the chosen dates, newest first", { skip }, async () 
   }
 });
 
-// Today lists every platform (Greenhouse and Lever too), whatever the
-// match score: newest first, the score is not shown
-test("Today lists Greenhouse and Lever jobs, whatever their score", { skip }, async () => {
+// Today lists every platform (Greenhouse and Lever too), newest first,
+// whatever skills the job asks for
+test("Today lists Greenhouse and Lever jobs, newest first", { skip }, async () => {
   const { todayJobs } = await import("../src/api/todayJobs.js");
   const back = await useExampleProfile();
   try {
@@ -140,7 +140,7 @@ test("Today lists Greenhouse and Lever jobs, whatever their score", { skip }, as
     await client.query("UPDATE jobs SET posted_at = current_date - 1 WHERE id = $1", [poor]);
     const list = await todayJobs();
     const ids = list.map(j => String(j.id));
-    assert.ok(ids.includes(poor), "a low score is still shown");
+    assert.ok(ids.includes(poor), "a job asking for other skills is still shown");
     assert.ok(ids.indexOf(lever) < ids.indexOf(poor), "the newer job first");
     assert.equal(list.find(j => String(j.id) === lever)?.platform, "lever");
   } finally {

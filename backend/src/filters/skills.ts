@@ -1,7 +1,13 @@
-import { onResume } from "./matchScore.js";
+// Technical skills a text mentions, from a fixed list (no AI). Used to
+// check that a cover letter names no skill the resume and job lack.
 
-// Technical skills a job description mentions, from a fixed list (no
-// AI). Used for the match score when the job has no AI analysis.
+// The skill is named in the text ("Node.js", "C++", "PostgreSQL")
+export function onResume(skill: string, resumeText: string): boolean {
+  const name = skill.trim().toLowerCase();
+  if (name.length < 1 || name.length > 40) return false;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|[^a-z0-9+#])${escaped}(?![a-z0-9+#])`, "i").test(resumeText);
+}
 
 const SKILLS = [
   "Java", "Python", "C++", "C#", "Golang", "Rust", "Kotlin", "Swift", "Scala", "Ruby", "PHP",

@@ -10,7 +10,6 @@ runs their own copy with their own database, profile and API keys.
  Public job lists                    ┌──────────────── Your computer ────────────────┐
  (SimplifyJobs, Greenhouse,  ─sync─► │  Bot process (Node.js, one per install)       │
   Lever, Ashby, Workday)             │   ├─ Scheduler: jobs and email every 2 hours  │
-                                     │   ├─ Ranking: match score                     │
                                      │   ├─ Local HTTP server 127.0.0.1:4317         │
                                      │   │    ├─ Web UI (React)                      │
                                      │   │    ├─ API for the UI                      │
@@ -37,7 +36,7 @@ The six responsibilities are kept apart:
 | Module | What it does | Main files |
 |---|---|---|
 | Discovery | Syncs public job lists into PostgreSQL, dedupes reposts, fetches descriptions | `services/jobSyncService.ts`, `services/candidateDescriptions.ts` |
-| Filtering and ranking | Today's filter bar (keyword, place / remote, job type; date in the list; U.S. only and clearance always on) applied in SQL, no job twice, newest first; skills found on the resume | `filters/jobFilters.ts`, `sql/job_filters.sql`, `filters/eligibility.ts`, `filters/matchScore.ts` |
+| Filtering | Today's filter bar (keyword, place / remote, job type; date in the list; U.S. only and clearance always on) applied in SQL, no job twice, newest first | `filters/jobFilters.ts`, `sql/job_filters.sql`, `filters/eligibility.ts` |
 | Answers | The extension reads a form's questions; the app answers them from the profile, answer memory and AI | `auto_apply/resolveAnswers.ts`, `api/pageApplications.ts`, `api/workday.ts`, `extension/` |
 | Storage | Applications with all answers and sources in JSONB; permanent submission history kept by a trigger | `sql/`, `database/` |
 | Records | Sent applications (thanks page, "I submitted this", email), company replies from Gmail, statuses | `api/extensionApi.ts`, `services/gmailResponses.ts` |

@@ -1,15 +1,13 @@
-// Which jobs are picked and how they are scored
+// Which jobs are picked
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { requiresClearance } from "../src/filters/eligibility.js";
-import { matchJob, onResume } from "../src/filters/matchScore.js";
 import { serverOf } from "../src/services/candidateDescriptions.js";
 import { jobPostingDescription } from "../src/fetchers/pageFetcher.js";
 import { jobKey } from "../src/database/manualApplications.js";
 import { cleanTitle, smartRecruitersCompany, boardTitle } from "../src/api/pageApplications.js";
-import { skillsIn } from "../src/filters/skills.js";
+import { skillsIn, onResume } from "../src/filters/skills.js";
 import { cleanJobFilters, placeWords } from "../src/filters/jobFilters.js";
-import { rankJob } from "../src/filters/ranking.js";
 import { payIn } from "../src/api/todayJobs.js";
 
 // Jobs the user is not eligible for
@@ -22,24 +20,8 @@ test("eligibility", () => {
   }
 });
 
-// Match score and skills named in a description
-test("match score", () => {
-  const resume = "Skills: Java, TypeScript, Node.js, PostgreSQL, React, C++, Playwright, Linux";
-  // Only the job's skills count: the share that is on the resume
-  const match = matchJob(["TypeScript", "Node.js", "Playwright", "Go"], resume);
-  assert.equal(match.score, 75);
-  assert.deepEqual(match.newSkills, ["Go"]);
-  assert.deepEqual(match.reasons, ["You have 3 of 4 skills: TypeScript, Node.js, Playwright"]);
-  assert.equal(matchJob(["Scala", "Spark", "Kafka"], resume).score, 0);
-  // One named skill is not a full match; no known skills, no score
-  assert.equal(matchJob(["Java"], resume).score, 33);
-  assert.equal(matchJob([], resume).score, null);
-  assert.equal(matchJob(null, resume).score, null);
-  // A tester job scores like any other job with these skills
-  const row = { id: 1, company_name: "A", application_url: "", locations: [], is_new: false, required_skills: null, description: "Java, Playwright and Linux" };
-  assert.equal(rankJob({ ...row, title: "Software Tester" }, { resumeText: resume }).score, 100);
-  assert.equal(rankJob({ ...row, title: "Backend Engineer" }, { resumeText: resume }).score, 100);
-
+// Skills named in a text (the cover letter check)
+test("skills named in a text", () => {
   // "Java" is not "JavaScript"; "C++" is not "C"
   assert.equal(onResume("Java", "JavaScript only"), false);
   assert.equal(onResume("C++", "We use C++ and Rust"), true);
@@ -120,28 +102,4 @@ test("job description from a company page's posting block", () => {
   assert.equal(jobPostingDescription(page([{ "@type": "BreadcrumbList" }, { "@type": "JobPosting", description: "Go" }])), "Go");
   assert.equal(jobPostingDescription(page({ "@type": "Organization", description: "We make chips" })), null);
   assert.equal(jobPostingDescription('<script type="application/ld+json">{broken</script>'), null);
-});
-
-// Company pages that build themselves with scripts are read in the hidden
-// browser; a page asking for a human check is left alone
-test("job description from a page drawn by scripts", async () => {
-  const { createServer } = await import("node:http");
-  const { openPageReader } = await import("../src/fetchers/browserFetcher.js");
-  const posting = "We build payment systems. You will use Python, React and PostgreSQL every day. ".repeat(8);
-  const pages: Record<string, string> = {
-    "/job": `<html><body><nav>Home Careers</nav><main id="m"></main><script>setTimeout(() => { document.getElementById("m").innerText = ${JSON.stringify(posting)}; }, 300)</script></body></html>`,
-    "/check": "<html><head><title>Attention Required</title></head><body>Please complete the captcha.</body></html>"
-  };
-  const server = createServer((req, res) => { res.setHeader("content-type", "text/html"); res.end(pages[req.url ?? ""] ?? ""); });
-  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
-  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-  const reader = await openPageReader();
-  try {
-    assert.equal(await reader.read(`${base}/job`), posting.trim());
-    await assert.rejects(reader.read(`${base}/check`), /Human check/);
-    await assert.rejects(reader.read(`${base}/empty`), /No posting text/);
-  } finally {
-    await reader.close();
-    server.close();
-  }
 });
