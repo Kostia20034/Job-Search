@@ -4,7 +4,7 @@ import { api, type Settings } from "./api";
 // The chat helper (backend: src/assistant/assistant.ts). Opening a
 // screen happens right away; any other action is a button to press.
 
-export type Screen = "today" | "applications" | "profile" | "settings" | "forms";
+export type Screen = "today" | "applications" | "profile" | "settings";
 type Action =
   | { type: "open"; screen: Screen }
   | { type: "run"; what: "morning" | "email" | "restart" }

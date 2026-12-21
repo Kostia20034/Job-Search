@@ -4,7 +4,6 @@ import Setup, { type ProfileData } from "./Setup";
 import Today from "./Today";
 import Applications from "./Applications";
 import SettingsScreen from "./Settings";
-import Forms from "./Forms";
 import Profile from "./Profile";
 import { applyTheme, setTheme } from "./theme";
 import { RestartButton } from "./Restart";
@@ -32,8 +31,7 @@ const TABS = [
 // Inside "More"
 const MORE = [
   { id: "profile", label: "Profile" },
-  { id: "settings", label: "Settings" },
-  { id: "forms", label: "Form filling" }
+  { id: "settings", label: "Settings" }
 ] as const;
 
 type Tab = typeof TABS[number]["id"];
@@ -131,7 +129,6 @@ export default function App() {
             </div>
             {more === "profile" && <Profile />}
             {more === "settings" && <SettingsScreen />}
-            {more === "forms" && <Forms />}
           </>
         )}
       </main>

@@ -303,10 +303,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       method: "POST",
       body: JSON.stringify({ url: message.url, id: message.id, fields: message.fields, unseen: message.unseen, finished: message.finished, structure: message.structure })
     }).then(r => r.json()),
-    "pg-structure": () => api("/api/page/structure", {
-      method: "POST",
-      body: JSON.stringify({ url: message.url, structure: message.structure, fields: message.fields })
-    }).then(r => r.json()),
     "pg-submitted": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/submitted", {
       method: "POST",
       body: JSON.stringify({ url: message.url, ref })

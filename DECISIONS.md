@@ -405,10 +405,10 @@ legal status, and a reference's email with the user's own.
 
 On sites built from web components the extension follows the page in the
 order it is drawn, through the components, to find a question's text and
-which choices belong together. "A field was missed? Save this form" in the
-extension's box saves how the form is built to backend/logs/forms on the
-user's computer: tags and the page's own text, with the user's name, email,
-phone, address and links blanked, and never what was typed or chosen.
+which choices belong together. A form with a miss keeps how it is built in
+backend/logs/forms on the user's computer: tags and the page's own text,
+with the user's name, email, phone, address and links blanked, and never
+what was typed or chosen.
 
 **Why:** on SmartRecruiters every Yes/No is its own component with repeated
 names, so questions were merged, mislabelled or lost. Sites like Tesla and
@@ -432,11 +432,14 @@ by the user and once by the app.
 After "Fill this page", and again at Submit, the app saves each field's name,
 type and result: filled, left empty, could not be put in, changed or filled by
 the user, or not seen at all. When something was missed it also keeps how the
-form is built, read before filling. More, Form filling shows it; `npm run
-fills` gives it to the developer.
+form is built, read before filling. Nothing of it is shown in the app (the
+Form filling screen and the "A field was missed? Save this form" button
+were removed on 2026-12-21); `npm run fills` gives it to the developer.
 
 **Why:** filling forms is the app's main strength, and fixes should start with
-what is missed most. No screenshots: they would hold personal answers, and
+what is missed most. The user only wants to fill forms, not look at
+reports: missed fields are recorded quietly and the AI drafts what it can
+in yellow. No screenshots: they would hold personal answers, and
 the form's structure says more about why a field was missed.
 
 ## The form filler is improved in rounds, and the owner decides

@@ -102,14 +102,6 @@ list away from old postings.
   thanks page or another address: the extension remembers the job it
   filled in that tab (until the tab is closed). Or press "I sent it" in
   Applications (also for Greenhouse jobs sent after "Open & fill").
-- **How well forms are filled**: More, then Form filling. It shows the share
-  of required fields filled, and per form what was left empty, changed by the
-  user or not seen. Field names only, never answers; it stays on this
-  computer. "Copy report" copies it as text. Greenhouse and Lever forms
-  filled from answers the app prepared are not counted.
-- **A field the extension missed**: in its box press "A field was missed?
-  Save this form". It saves how the form is built (not the answers) on the
-  user's own computer, in backend/logs/forms, so it can be fixed.
 - **Handshake and jobs found anywhere else**: apply on the site yourself,
   then open the extension. It shows the company and job title it read
   from the page (fix them if they're wrong) and "I submitted this" records

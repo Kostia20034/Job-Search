@@ -44,8 +44,7 @@
     '<div style="display:flex;gap:6px;margin-top:6px">' +
     '<button data-jh="fill" style="flex:1;padding:6px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer">Fill again</button>' +
     '<button data-jh="done" style="flex:1;padding:6px;border:0;border-radius:6px;background:#16a34a;color:#fff;font-weight:600;cursor:pointer">I submitted this</button>' +
-    '</div>' +
-    '<button data-jh="missed" title="Saves how this form is built on your computer, without your answers" style="width:100%;margin-top:6px;padding:4px;border:0;background:none;color:#555;font-weight:400;text-decoration:underline;cursor:pointer">A field was missed? Save this form</button>';
+    '</div>';
 
   const status = message => { panel.querySelector('[data-jh="status"]').textContent = message; };
 
@@ -55,17 +54,6 @@
     status(result.ok
       ? `🎉 Recorded as submitted${result.company ? ` (${result.company})` : ""}.`
       : "The app has no application for this page. After you submit, press \"I submitted this\" in the extension.");
-  });
-
-  // For fixing missed fields: how the form is built, saved by the app in
-  // backend/logs/forms (on this computer only, never the answers)
-  panel.querySelector('[data-jh="missed"]').addEventListener("click", async () => {
-    // Chosen answers are shown as text on the page: hidden too
-    const chosen = readFields().filter(f => f.type === "combobox").map(valueOf).filter(v => v.length > 3);
-    const structure = pageStructure([...personal(), ...chosen]);
-    const fields = readFields().map(f => `${f.required ? "* " : ""}${f.label} (${f.type})`);
-    const result = await send({ type: "pg-structure", url: location.href, structure, fields });
-    status(result.ok ? "✅ Saved on your computer. This form can now be used to fix the missed fields." : `❌ Not saved: ${result.error || "try again"}`);
   });
 
   // ---------- reading the form ----------

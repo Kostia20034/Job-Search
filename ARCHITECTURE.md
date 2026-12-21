@@ -105,7 +105,7 @@ choices to the same answer rules as everywhere else. The user checks the
 attachment and submits.
 
 Every filled form leaves a report (`fill_reports`: field names and results,
-never answers), shown under More, Form filling. `npm run improve` uses the
+never answers), kept quietly for the developer. `npm run improve` uses the
 reports and the saved form structures to improve the filler, and
 `npm run replay` proves it on every saved form.
 

@@ -928,10 +928,9 @@ ${yesNo("enr", "Are you currently enrolled in a degree program?", "whole")}
    i.addEventListener("click", () => { p.innerHTML = el.dataset.items.split("|").map(t => '<div role="option">' + t + "</div>").join(""); });
    p.addEventListener("click", e => { i.value = e.target.textContent; p.innerHTML = ""; }); });
  const answers = { "legally authorized": "Yes", "sponsorship": "No", "previously worked": "No", "enrolled": "Yes", "I certify": "I certify that my answers are complete." };
- window.sent = []; window.saved = null;
+ window.sent = [];
  window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(
   m.type === "pg-profile" ? ${JSON.stringify({ ...PROFILE, address: { state: "Illinois", zipCode: "60015", country: "United States" } })} :
-  m.type === "pg-structure" ? (saved = m, { ok: true }) :
   m.type === "pg-answers" ? (sent = m.questions, { answers: m.questions.flatMap(q => { const k = Object.keys(answers).find(k => q.label.includes(k)); return k ? [{ id: q.id, value: answers[k] }] : []; }), unanswered: [] }) : { ok: true }), 5) } };
 </script>`;
     await page.route("https://jobs.acme.com/**", r => r.fulfill({ contentType: "text/html", body }));
@@ -961,14 +960,6 @@ ${yesNo("enr", "Are you currently enrolled in a degree program?", "whole")}
       missing: ["Still empty (1): go to the first ↓", "• I agree to the privacy notice."]
     });
 
-    // "A field was missed?" saves how the form is built, never the answers
-    await page.evaluate(() => document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missed"]').click());
-    await page.waitForFunction(() => saved);
-    const saved = await page.evaluate(() => saved);
-    assert.match(saved.structure, /#shadow[\s\S]*type="radio"/);
-    assert.match(saved.structure, /What is your postal code/);
-    assert.doesNotMatch(saved.structure, /60015/);
-    assert.equal(saved.fields.length, 9);
   } finally {
     await browser.close();
   }

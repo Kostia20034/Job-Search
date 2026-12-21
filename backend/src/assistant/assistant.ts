@@ -19,7 +19,7 @@ export type Action =
   | { type: "setting"; name: SettingName; value: string | number | boolean }
   | { type: "link"; url: string };
 
-const SCREENS = ["today", "applications", "profile", "settings", "forms"] as const;
+const SCREENS = ["today", "applications", "profile", "settings"] as const;
 type Screen = typeof SCREENS[number];
 const SETTINGS = ["dailyOn", "dailyTime", "dailyCount"] as const;
 type SettingName = typeof SETTINGS[number];
@@ -37,7 +37,7 @@ features.
 Return JSON: {"reply": "...", "action": null or one action}
 
 Actions (only these, only when they clearly help):
-- {"type":"open","screen":"today|applications|profile|settings|forms"}
+- {"type":"open","screen":"today|applications|profile|settings"}
   opens the screen right away (a "Go to" button is shown too).
 - {"type":"run","what":"morning|email|restart"}: the morning routine,
   checking email for replies, restarting the bot. The user confirms.
