@@ -319,11 +319,15 @@ never filled with a profile value like the school name; plain fields
 ("What is your zip code?") still are. The filler opens an empty
 Education section (when it has a single Add button) and a resume upload
 window when the site hides them, but the user checks the upload and
-submits.
+submits. Closed form sections are opened first ("Expand all sections",
+else each section heading whose closed part holds fields); opening a
+section only shows fields, it sends nothing.
 
 **Why:** a question can contain the same words as a profile field
 (university, phone). Some sites (SuccessFactors) hide fields until a
-button is pressed, so the first look at the page missed them.
+button is pressed, so the first look at the page missed them. Corning's
+SuccessFactors form starts with six of seven sections closed, and its
+resume "+" is named only for screen readers (aria-labelledby).
 
 ## A job stays on Today until it is confirmed sent
 

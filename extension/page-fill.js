@@ -668,14 +668,41 @@
   // Only open an explicit resume dialog, never a generic attachment picker.
   // "Upload a Resume" (SAP repeats it for screen readers: "Upload a
   // ResumeUpload a Resume Opens a dialog")
-  const buttonWords = b => `${b.getAttribute("aria-label") || ""} ${text(b)}`.trim();
+  // SAP's "+" icon has no text: its name is in aria-labelledby ("Resume/CV
+  // Upload a Resume Opens a dialog")
+  const buttonWords = b => `${b.getAttribute("aria-label") || ""} ${text(b) || labelledParts(b).join(" ")}`.trim();
   const resumeButton = () => deepAll(document, 'button, [role="button"]:not(input,a[href])')
     .find(b => visible(b) && !b.disabled && !isOurs(b) &&
-      /^(?:upload|attach) (?:a |your )?(?:resume|cv)\b/i.test(buttonWords(b)) && buttonWords(b).length < 90);
+      /(?:^|[\s*/])(?:upload|attach) (?:a |your )?(?:resume|cv)\b/i.test(buttonWords(b)) && buttonWords(b).length < 90);
+  // The dialog the resume button opened, named or not
+  let openedDialog = null;
   const resumeDialog = () => [...document.querySelectorAll('dialog[open], [role="dialog"]')]
-    .find(d => visible(d) && /resume|\bcv\b/i.test(d.getAttribute("aria-label") || labelledParts(d).join(" ") || text(d.querySelector("h1,h2,h3,[role=heading]"))));
+    .find(d => visible(d) && (d === openedDialog || /resume|\bcv\b/i.test(d.getAttribute("aria-label") || labelledParts(d).join(" ") || text(d.querySelector("h1,h2,h3,[role=heading]")))));
+
+  // Forms split into closed sections (SuccessFactors: "Profile
+  // Information", the questions, ...): their fields can't be seen, so
+  // they are opened first. "Expand all sections" if the page has it, else
+  // each heading button whose closed part holds form fields.
+  async function openSections() {
+    const hiddenFields = box => [...(box?.querySelectorAll('input:not([type=hidden]), select, textarea, [role="combobox"]') || [])]
+      .some(el => !visible(el));
+    const all = deepAll(document, 'button, a, [role="button"]')
+      .find(b => visible(b) && !isOurs(b) && /^expand all(?: sections)?$/i.test(text(b)));
+    // Clicking a section too would close it again
+    if (all) { all.click(); await sleep(500); return; }
+    let opened = 0;
+    for (const bar of deepAll(document, ':is(h1,h2,h3,h4,[role="heading"]) [aria-expanded="false"]:is(button,[role="button"])')) {
+      const controlled = bar.getAttribute("aria-controls");
+      const part = (controlled && rootOf(bar).getElementById?.(controlled)) || bar.closest(":is(h1,h2,h3,h4,[role='heading'])").parentElement;
+      if (!visible(bar) || isOurs(bar) || !hiddenFields(part)) continue;
+      bar.click();
+      opened++;
+    }
+    if (opened) await sleep(300);
+  }
 
   async function prepareSections() {
+    await openSections();
     // "Education Information" or SAP's "Formal Education": the smallest
     // box with that heading, an empty table and one Add button
     const addButtons = box => [...box.querySelectorAll('button, [role="button"]:not(input,a[href])')]
@@ -695,7 +722,11 @@
     if (!button || resumeDialog() || readFields().some(f => f.type === "file" && /resume|\bcv\b/i.test(f.label))) return;
     if (button.getAttribute("aria-haspopup") !== "dialog" && !/opens a dialog/i.test(buttonWords(button))) return;
     button.click();
-    for (let i = 0; i < 12 && !resumeDialog()?.querySelector('input[type=file]'); i++) await sleep(100);
+    for (let i = 0; i < 12 && !resumeDialog()?.querySelector('input[type=file]'); i++) {
+      await sleep(100);
+      openedDialog = [...document.querySelectorAll('dialog[open], [role="dialog"]')]
+        .find(d => visible(d) && d.querySelector('input[type=file]')) || null;
+    }
   }
 
   // ---------- report: what was filled, missed or not seen ----------

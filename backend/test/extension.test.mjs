@@ -672,6 +672,46 @@ test("Fill this page on a SAP SuccessFactors form", async () => {
   }
 });
 
+// SuccessFactors (Corning): the form is split into closed sections (or has
+// "Expand all sections"), and the resume "+" icon is named only by
+// aria-labelledby and opens an unnamed dialog
+test("SuccessFactors: closed sections are opened and the resume + is found", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const section = (title, inner, open) => `<div class="sec"><h2><button type="button" aria-expanded="${open}" onclick="this.setAttribute('aria-expanded','true');this.closest('.sec').querySelector('.body').hidden=false">${title}</button></h2>
+      <div class="body"${open ? "" : " hidden"}>${inner}</div></div>`;
+    const docs = `<label id="l38">* Resume/CV</label><span id="act" style="position:absolute;clip:rect(0 0 0 0)">Upload a Resume Opens a dialog</span>
+      <span role="button" tabindex="0" aria-labelledby="l38 act" style="display:inline-block;width:16px;height:16px" onclick="dlg.hidden=false"></span>`;
+    const pageWith = top => `${top}<form>
+      ${section("My Documents", docs, true)}
+      ${section("Profile Information", '<label>First Name<input id="fn"></label><label>Last Name<input id="ln"></label>', false)}
+      ${section("Contact", '<label>Email<input id="em"></label>', false)}
+    </form>
+    <div role="dialog" id="dlg" hidden><h3>Attach</h3><input type="file"></div>
+    <script>
+      window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(
+        m.type === "pg-profile" ? ${JSON.stringify(PROFILE)} :
+        m.type === "pg-resume" ? { base64: btoa("%PDF-1.4"), name: "resume.pdf" } :
+        m.type === "pg-answers" ? { answers: [], unanswered: [] } : { ok: true }), 10) } };
+    </script>`;
+    const expandAll = `<a role="button" tabindex="0" onclick="document.querySelectorAll('.sec').forEach(s=>{s.querySelector('button').setAttribute('aria-expanded','true');s.querySelector('.body').hidden=false})">Expand all sections</a>`;
+    const results = [];
+    for (const top of ["", expandAll]) {
+      await page.route("https://career4.successfactors.com/**", r => r.fulfill({ contentType: "text/html", body: pageWith(top) }));
+      await page.goto("https://career4.successfactors.com/portalcareer?_s.crb=abc");
+      await page.addScriptTag({ content: common });
+      await page.addScriptTag({ content: pageFill });
+      await page.waitForFunction(`/filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || "")`, null, { timeout: 20000 });
+      results.push(await page.evaluate(`[fn.value, ln.value, em.value, document.querySelector("#dlg input").files[0]?.name || ""]`));
+      await page.unroute("https://career4.successfactors.com/**");
+    }
+    assert.deepEqual(results, [["J", "D", "j@x.com", "resume.pdf"], ["J", "D", "j@x.com", "resume.pdf"]]);
+  } finally {
+    await browser.close();
+  }
+});
+
 // "I submitted this" records the company and title read from the page:
 // the page's JobPosting data, Handshake's job page, else its title
 test("the job's company and title are read from its page", async () => {
