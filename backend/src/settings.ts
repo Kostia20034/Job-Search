@@ -15,43 +15,23 @@ export type AppSettings = {
     // The daily run does not pick jobs posted longer ago than this; 0 = any age
     maxAgeDays: number;
   };
-  // The user's standing approval, one switch: finished Greenhouse
-  // applications are sent and Workday's Submit is pressed. Off: the app
-  // sends nothing by itself, also not after Apply.
-  autoSend: boolean;
 };
-
-// Most the app sends by itself per day, on each platform
-export const AUTO_SEND_CAP = 10;
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  dailyRun: { enabled: true, time: "08:00", applications: 10, minScore: 50, maxAgeDays: 14 },
-  autoSend: false
+  dailyRun: { enabled: true, time: "08:00", applications: 10, minScore: 50, maxAgeDays: 14 }
 };
 
-// Copies from before the one switch (modes, a switch per platform, test
-// mode, pause): on only when everything it now covers was already on, so
-// an update never starts sending something the user had not allowed.
-export function autoSendFrom(saved: any, profileInfo: any, paused: boolean): boolean {
-  if (typeof saved?.autoSend === "boolean") return saved.autoSend;
-  if (typeof profileInfo?.autoSend === "boolean") return profileInfo.autoSend;
-  const old = { ...profileInfo?.autoSubmit, ...saved?.autoSubmit };
-  const pick = saved?.dailyRun?.pick ?? profileInfo?.dailyRun?.pick;
-  return old.greenhouse === true && old.workday === true && old.testMode !== true && pick !== "you" && !paused;
-}
-
-// Saved overrides only (empty when nothing was changed in the UI), and
-// whether an older version was left paused
-export async function savedSettings(): Promise<{ saved: any; paused: boolean }> {
+// Saved overrides only (empty when nothing was changed in the UI). An
+// older copy may still hold autoSend: validSettings drops it, since the
+// app never sends applications by itself.
+export async function savedSettings(): Promise<any> {
   try {
-    const { rows } = await pool.query(`SELECT name, value FROM settings WHERE name IN ('app', 'paused')`);
-    const value = (name: string) => rows.find(r => r.name === name)?.value;
-    return { saved: value("app") ?? {}, paused: value("paused")?.on === true };
+    const { rows } = await pool.query(`SELECT value FROM settings WHERE name = 'app'`);
+    return rows[0]?.value ?? {};
   } catch (error) {
-    // Table not created yet: profile.json values apply. Any other
-    // failure must not look like "sending is allowed"
-    if ((error as { code?: string })?.code === "42P01") return { saved: {}, paused: false };
-    return { saved: { autoSend: false }, paused: false };
+    // Table not created yet, or the database is down: profile.json values apply
+    if ((error as { code?: string })?.code !== "42P01") console.error("Settings could not be read:", error instanceof Error ? error.message : error);
+    return {};
   }
 }
 
@@ -70,8 +50,7 @@ export function validSettings(input: any, base: AppSettings): AppSettings {
       applications: Math.round(clamp(d.applications, 0, 30, base.dailyRun.applications)),
       minScore: Math.round(clamp(d.minScore, 0, 90, base.dailyRun.minScore)),
       maxAgeDays: Math.round(clamp(d.maxAgeDays, 0, 365, base.dailyRun.maxAgeDays))
-    },
-    autoSend: typeof input?.autoSend === "boolean" ? input.autoSend : base.autoSend
+    }
   };
 }
 

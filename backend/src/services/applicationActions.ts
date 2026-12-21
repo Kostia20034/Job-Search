@@ -1,276 +1,8 @@
 import { pool } from "../database/connection.js";
-import { runApplication } from "../auto_apply/runApplication.js";
-import { platformFor } from "../auto_apply/platforms.js";
-import { loadProfile } from "../auto_apply/profile.js";
-import { AUTO_SEND_CAP } from "../settings.js";
-import { claimSend, dueSends, SEND_DELAY_MINUTES, waitingToSend } from "../database/sendQueue.js";
-import { gmailConnected, waitForEmailCode, GREENHOUSE_CODE } from "./gmailCodes.js";
-import { waitForCode } from "./codeRequests.js";
-import { notify } from "./notify.js";
 
-// What the app does with a prepared application when the user presses a
-// button in the web UI (Review, Send, Try again, "I sent it", "Not
-// sent"), and the Greenhouse applications it sends by itself (the
-// send queue).
-
-type Row = {
-  id: number;
-  company_name: string;
-  title: string;
-  application_url: string;
-  status: string;
-  last_error: string | null;
-  form_data: {
-    validation?: { filled?: number; required?: number };
-    unresolved?: { required?: boolean }[];
-    submission?: { clickedAt?: string };
-    // The user pressed Apply on this job
-    chosen?: boolean;
-    sendCancelled?: boolean;
-  };
-};
-
-const REVIEWABLE = ["ready_for_review", "manual_review", "approved"];
-
-// SQL condition for applications the app submits itself (Greenhouse);
-// matches the hosts in auto_apply/platforms.ts
-const IS_GREENHOUSE = "(application_url ILIKE 'https://%greenhouse.io/%')";
-const SUBMITTABLE = ["ready_for_review", "approved"];
-
-// Applications with an open browser in this bot process
-const busy = new Set<number>();
-
-// True while a review or sending window is open
-export const browserWindowsOpen = () => busy.size > 0;
-
-// Greenhouse sends (Send presses and the send queue) run one at a time,
-// so each security code email belongs to the one send that is waiting
-let sendLine: Promise<unknown> = Promise.resolve();
-export function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
-  const run = sendLine.then(work, work);
-  sendLine = run.catch(() => undefined);
-  return run;
-}
-
-// With Gmail connected the code is read from it first; otherwise the
-// user types it in the app's code box
-async function codeFromGmail(): Promise<string | null> {
-  if (!gmailConnected()) return null;
-  try {
-    // The email is sent when submit is clicked, shortly before
-    // the code prompt is detected
-    return await waitForEmailCode(GREENHOUSE_CODE, Date.now() - 2 * 60 * 1000);
-  } catch (error) {
-    console.error("Gmail code lookup failed:", String(error));
-    return null;
-  }
-}
-
-async function askForCode(id: number, company: string, attempt: "first" | "retry"): Promise<string | null> {
-  const fromGmail = await codeFromGmail();
-  if (fromGmail) return fromGmail;
-
-  // The app's code box shows it at once
-  const waiting = waitForCode(id, company, attempt === "retry");
-  void notify("code", `${company} needs a verification code`, "Open the app on your PC and paste the code from the email (10 minutes).");
-  const code = await waiting;
-  if (!code) console.log(`No code received for #${id}; submission stopped.`);
-  return code;
-}
-
-async function load(ids: number[]): Promise<Row[]> {
-  const result = await pool.query(
-    `SELECT id, company_name, title, application_url, status, last_error, form_data
-     FROM applications WHERE id = ANY($1::int[]) ORDER BY id`,
-    [ids]
-  );
-
-  return result.rows;
-}
-
-// Only Greenhouse is submitted by the app; other platforms reject
-// automated browsers and are submitted with the Chrome extension
-function botSubmits(row: Row): boolean {
-  return platformFor(row.application_url)?.name === "greenhouse";
-}
-
-// A visible window: the user fixes the red fields, then "Save & submit"
-async function review(id: number) {
-  const [row] = await load([id]);
-  if (!row || !REVIEWABLE.includes(row.status)) return;
-  busy.add(id);
-  try {
-    await runApplication(row.application_url, "--review", undefined, submitOptions(id, row.company_name))
-      .finally(() => releaseCrashedSubmission(id));
-  } catch (error) {
-    console.error("Review failed:", error);
-  } finally {
-    busy.delete(id);
-  }
-}
-
-// via: "button" (the user's Send button in the app), "auto" (standing
-// approval) or "choice" (Apply on Today). The last two only while
-// automatic sending is on.
-async function submitOne(id: number, via: "button" | "auto" | "choice" = "button"): Promise<string> {
-  let standingAllowed = false;
-  if (via !== "button") {
-    // Switched off: it keeps its place and waits (Today: held)
-    if (!await autoSendOn()) return `Automatic sending is off: #${id}`;
-    standingAllowed = via === "auto" && await autoSubmittedToday() < AUTO_SEND_CAP;
-  }
-  const app = await claimSend(id, via, standingAllowed);
-
-  if (!app && via === "auto" && !standingAllowed) {
-    return `⏸ #${id}: the daily limit is reached, left for you`;
-  }
-
-  if (!app) {
-    const [row] = await load([id]);
-    return `⚠️ #${id} not submitted (status: ${row?.status ?? "missing"}).`;
-  }
-
-  busy.add(id);
-
-  try {
-    await runApplication(app.application_url, "--submit", undefined, submitOptions(id, app.company_name));
-  } catch (error) {
-    console.error("Submission failed:", error);
-  } finally {
-    busy.delete(id);
-  }
-
-  await releaseCrashedSubmission(id);
-
-  const [row] = await load([id]);
-
-  if (!row) return `⚠️ #${id} disappeared.`;
-
-  if (row.status === "submitted") {
-    return `🎉 Submitted: ${row.company_name} — ${row.title}`;
-  }
-
-  return `⛔ Not submitted: ${row.company_name} (${row.status})\n${row.last_error ?? ""}`.trim();
-}
-
-// Code relay and CAPTCHA notice for a run that may submit
-function submitOptions(id: number, company: string) {
-  return {
-    onCodeRequest: (attempt: "first" | "retry") => askForCode(id, company, attempt),
-    onHumanRequest: (reason: string) => {
-      void notify("code", `${company} needs you`, `${reason}. Solve it in the browser window on your PC within 5 minutes.`);
-    }
-  };
-}
-
-// A crash may leave the row in processing. If the submit
-// button was clicked, never make it submittable again.
-async function releaseCrashedSubmission(id: number): Promise<void> {
-  await pool.query(`
-    UPDATE applications
-    SET status = CASE WHEN form_data->'submission' ? 'clickedAt'
-                      THEN 'failed' ELSE 'approved' END,
-        last_error = CASE WHEN form_data->'submission' ? 'clickedAt'
-                      THEN 'Submission crashed after clicking submit. Check your email before retrying.'
-                      ELSE 'Submission crashed before clicking submit.' END,
-        updated_at = NOW()
-    WHERE id = $1 AND status = 'processing'
-  `, [id]);
-}
-
-// Send presses wait their turn behind any send already running
-function queueSubmissions(ids: number[]) {
-  for (const id of ids) {
-    void oneAtATime(() => submitOne(id))
-      .catch(error => `❌ #${id}: ${String(error).slice(0, 300)}`)
-      .then(message => console.log(`Send: ${message}`));
-  }
-}
-
-const autoSendOn = async () => (await loadProfile()).applicationInfo.autoSend === true;
-
-async function autoSubmittedToday(): Promise<number> {
-  const result = await pool.query(`
-    SELECT COUNT(*)::int AS n FROM applications
-    WHERE submitted_at >= date_trunc('day', NOW())
-      AND form_data->'approval'->>'via' = 'auto'
-      AND ${IS_GREENHOUSE}
-  `);
-
-  return Number(result.rows[0].n);
-}
-
-// Verified Greenhouse applications from a batch: the ones the user
-// chose (Apply on Today) and the routine's own, up to the daily cap;
-// none while automatic sending is off. They are not sent now: each gets a send time a minute
-// ahead (form_data.sendAt) and is sent by startSendQueue unless the
-// user cancels it. Returns the ids that will be sent.
-export async function autoSubmitReady(ids: number[]): Promise<number[]> {
-  if (!ids.length || !await autoSendOn()) return [];
-
-  const ready = (await load(ids)).filter(row =>
-    row.status === "ready_for_review" &&
-    platformFor(row.application_url)?.name === "greenhouse" &&
-    !row.form_data?.sendCancelled
-  );
-
-  // The user pressed Apply on this very job (approval
-  // via "choice"); outside the daily cap
-  const picked = ready.filter(row => row.form_data?.chosen === true).map(row => row.id);
-
-  const remaining = AUTO_SEND_CAP - await autoSubmittedToday() - await waitingToSend("auto");
-  const standing = ready
-    .filter(row => !picked.includes(row.id))
-    .slice(0, Math.max(0, remaining))
-    .map(row => row.id);
-
-  const sendAt = new Date(Date.now() + SEND_DELAY_MINUTES * 60_000).toISOString();
-  for (const [list, via] of [[picked, "choice"], [standing, "auto"]] as const) {
-    if (!list.length) continue;
-    await pool.query(`
-      UPDATE applications
-      SET form_data = form_data || jsonb_build_object('sendAt', $2::text, 'sendVia', $3::text)
-      WHERE id = ANY($1::int[]) AND status = 'ready_for_review'
-    `, [list, sendAt, via]);
-  }
-
-  return [...picked, ...standing];
-}
-
-// Every 30 seconds: sends the applications whose minute is over.
-// Held (not dropped) while automatic sending is off. Each send claims its row when its turn comes.
-let checking = false;
-export async function sendDue(): Promise<void> {
-  if (checking) return;
-  checking = true;
-  try {
-    if (!await autoSendOn()) return;
-
-    const due = await dueSends();
-    if (!due.length) return;
-
-    const lines: string[] = [];
-    for (const { id, via } of due) {
-      lines.push(await oneAtATime(() => submitOne(id, via)).catch(error => `❌ #${id}: ${String(error).slice(0, 200)}`));
-    }
-    const rows = await load(due.map(d => d.id));
-    const sent = rows.filter(r => r.status === "submitted");
-    console.log(`Send queue: ${lines.join(" | ")}`);
-    if (sent.length) {
-      await notify("sent", `Sent ${sent.length} application${sent.length === 1 ? "" : "s"}`,
-        sent.map(r => `${r.company_name}: ${r.title}`).join("\n"));
-    }
-  } catch (error) {
-    console.error("Send queue check failed:", error instanceof Error ? error.message : error);
-  } finally {
-    checking = false;
-  }
-}
-
-export function startSendQueue(): void {
-  setInterval(sendDue, 30_000);
-  void sendDue();
-}
+// What the app does with an application when the user presses a button
+// in the web UI (Try again, "I sent it", "Not sent"). The app never
+// sends applications: the user submits in their own browser.
 
 // startWorker runs the preparation queue (used by Retry)
 // Only failed runs that never clicked submit go back to the queue
@@ -330,11 +62,11 @@ export function setStartWorker(start: () => void) {
 
 // Buttons in the web UI's Applications screen
 export async function applicationAction(
-  action: "review" | "submit" | "retry" | "not-sent" | "sent",
+  action: "retry" | "not-sent" | "sent",
   id: number
 ): Promise<{ ok: boolean; message: string }> {
-  const [row] = await load([id]);
-  if (!row) return { ok: false, message: "Application not found." };
+  const found = await pool.query("SELECT 1 FROM applications WHERE id = $1", [id]);
+  if (!found.rowCount) return { ok: false, message: "Application not found." };
 
   if (action === "retry") {
     const requeued = await requeueFailed(id);
@@ -346,7 +78,7 @@ export async function applicationAction(
   if (action === "not-sent") {
     const reopened = await reopenNotSent(id);
     return reopened.rowCount
-      ? { ok: true, message: "Noted: it was not sent. You can send it again." }
+      ? { ok: true, message: "Noted: it was not sent. Open it in your browser to send it." }
       : { ok: false, message: "Not available for this application." };
   }
 
@@ -359,16 +91,5 @@ export async function applicationAction(
       : { ok: false, message: "Not available for this application." };
   }
 
-  if (!botSubmits(row)) return { ok: false, message: "This one is sent with the Chrome extension in your browser." };
-  if (busy.has(id)) return { ok: false, message: "A browser window is already open for this application." };
-
-  if (action === "review") {
-    if (!REVIEWABLE.includes(row.status)) return { ok: false, message: `Can't review it now (${row.status}).` };
-    void review(id).catch(console.error);
-    return { ok: true, message: "Opening a browser window on your computer. Fix the red fields, then press \"🚀 Save & submit\"." };
-  }
-
-  if (!SUBMITTABLE.includes(row.status)) return { ok: false, message: `Not ready to send (${row.status}).` };
-  queueSubmissions([id]);
-  return { ok: true, message: "Sending… answers are restored and checked first. It stops if anything changed." };
+  return { ok: false, message: "The app does not send applications: open it and press Submit in your browser." };
 }

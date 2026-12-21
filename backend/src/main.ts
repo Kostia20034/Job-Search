@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { applicationAction, setStartWorker, startSendQueue } from "./services/applicationActions.js";
+import { applicationAction, setStartWorker } from "./services/applicationActions.js";
 import { loadProfile } from "./auto_apply/profile.js";
 import { scheduleDaily, recordRun } from "./scheduler.js";
 import { startExtensionApi } from "./api/extensionApi.js";
@@ -20,7 +20,7 @@ import { routineStep, countdownBeforeRun, decideCountdown } from "./services/run
 import { pool } from "./database/connection.js";
 
 // The app's background process: the local server (web UI and Chrome
-// extension), the morning routine, the send queue and daily backups.
+// extension), the morning routine, email checks and daily backups.
 
 // Read again on every use: settings change in the web UI
 const dailySettings = async () => (await loadProfile()).applicationInfo.dailyRun!;
@@ -152,9 +152,6 @@ async function main() {
     if (await countdownBeforeRun(60_000)) await dailyOnce();
     else console.log("Morning routine cancelled for today.");
   });
-
-  // Applications waiting out their minute are sent when due
-  startSendQueue();
 
   // Company replies: every 2 hours, besides the morning routine
   scheduleEmailChecks();

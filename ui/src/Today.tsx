@@ -10,44 +10,7 @@ type TodayData = {
   later: Job[];
   // Apply pressed, not confirmed sent yet
   applied?: Job[];
-  autoSend: boolean;
-  sending: Sending[];
 };
-
-type Sending = { id: number; company: string; title: string; sendAt: string };
-
-// Undo send: what the app sends by itself waits 1 minute here
-function SendingSoon({ items, onCancel, onDue, held }: { items: Sending[]; onCancel: (s: Sending) => void; onDue: () => void; held: string }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  // Reload shortly after a send time passes (the app sends every 30 s)
-  useEffect(() => {
-    const next = Math.min(...items.map(s => new Date(s.sendAt).getTime()));
-    if (!Number.isFinite(next)) return;
-    const t = setTimeout(onDue, Math.max(0, next - Date.now()) + 35_000);
-    return () => clearTimeout(t);
-  }, [items, onDue]);
-  const left = (s: Sending) => {
-    const ms = new Date(s.sendAt).getTime() - now;
-    if (ms <= 0) return held ? `held: ${held}` : "sending now…";
-    const m = Math.floor(ms / 60000), sec = Math.floor((ms % 60000) / 1000);
-    return `sends in ${m}:${String(sec).padStart(2, "0")}`;
-  };
-  return (
-    <section>
-      <div className="section-head"><h2>Sending soon</h2><span className="muted small">Changed your mind? Cancel keeps it unsent; you can still send it from Applications.</span></div>
-      <ul className="lines sending">
-        {items.map(s => (
-          <li key={s.id}>
-            <span className="grow"><b>{s.company}</b> <span className="muted small">· {s.title}</span></span>
-            <span className="countdown">{left(s)}</span>
-            <button className="ghost" onClick={() => onCancel(s)}>Cancel</button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 type Progress = {
   running: boolean;
@@ -277,7 +240,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
     }, 5000);
   };
 
-  // Apply: the OK to fill (and, with automatic sending on, send) this one job.
+  // Apply: the OK to fill this one job; the user sends it.
   // Greenhouse and Lever are prepared by the app; others open for the
   // extension (on the PC). On a phone, other jobs wait for the PC.
   const applyTo = useCallback((target: Job | undefined) => {
@@ -372,7 +335,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
   const next = counts.need_you > 0
     ? { text: `${counts.need_you} application${counts.need_you > 1 ? "s" : ""} need${counts.need_you > 1 ? "" : "s"} you.`, hint: "Answer what I couldn't, then send.", go: onApplications, button: "Open applications" }
     : counts.ready > 0
-    ? { text: `${counts.ready} application${counts.ready > 1 ? "s are" : " is"} ready to send.`, hint: "Check and press Send.", go: onApplications, button: "Open applications" }
+    ? { text: `${counts.ready} application${counts.ready > 1 ? "s are" : " is"} ready to send.`, hint: "Open & fill each one, check it and press Submit.", go: onApplications, button: "Open applications" }
     : left > 0
     ? { text: `${left} job${left > 1 ? "s" : ""} picked for you.`, hint: onPc ? "Swipe right or press Apply; I fill the form." : "Swipe now, apply later on your PC.", go: null, button: "" }
     : { text: "You're all caught up.", hint: counts.preparing ? `I'm preparing ${counts.preparing} application(s).` : "New jobs come with the morning routine.", go: null, button: "" };
@@ -408,18 +371,6 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
       </section>
 
       <RunProgress kick={kick} onDone={load} />
-
-      {data.sending.length > 0 && (
-        <SendingSoon items={data.sending} onDue={load} held={data.autoSend ? "" : "automatic sending is off"} onCancel={async s => {
-          await api(`/applications/${s.id}/cancel-send`, { method: "POST" }).catch(() => {});
-          setData(d => d && { ...d, sending: d.sending.filter(x => x.id !== s.id) });
-          setNote(`${s.company} won't be sent. It's under Applications if you change your mind.`);
-        }} />
-      )}
-
-      {!data.autoSend && counts.ready > 0 && (
-        <section className="notice">I filled these but don't send them by myself. Want me to? Settings → Morning routine → "Send finished applications for me".</section>
-      )}
 
       {interview && (
         <section className="notice">
@@ -465,8 +416,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
                 </div>
                 <p className="muted small">
                   {job.savedAt ? `Saved for later on ${day(job.savedAt)}. ` : ""}
-                  {data.autoSend && job.platform === "greenhouse" ? "Apply: I fill it and send it when every field is filled."
-                    : byApp(job) ? "Apply: I fill it; you check it and press Submit."
+                  {byApp(job) ? "Apply: I fill it; you check it and press Submit."
                     : !onPc ? "On your phone: Apply saves it for your PC."
                     : job.platform === "workday" ? "Apply opens it; I sign in and fill every step."
                     : "Apply opens it; then press Fill this page in the extension."}

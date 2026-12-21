@@ -19,8 +19,7 @@ const RUN: Record<string, [string, string]> = {
   restart: ["Restart the bot", "/run/restart"]
 };
 const SETTING: Record<string, string> = {
-  dailyOn: "Morning routine on", dailyTime: "Morning routine time", dailyCount: "Jobs per day",
-  autoSend: "Send finished applications for me"
+  dailyOn: "Morning routine on", dailyTime: "Morning routine time", dailyCount: "Jobs per day"
 };
 
 function actionLabel(a: Action): string {
@@ -35,7 +34,6 @@ async function applySetting(name: string, value: string | number | boolean) {
   if (name === "dailyOn") s.dailyRun.enabled = Boolean(value);
   if (name === "dailyTime") s.dailyRun.time = String(value);
   if (name === "dailyCount") s.dailyRun.applications = Number(value);
-  if (name === "autoSend") s.autoSend = Boolean(value);
   await api("/settings", { method: "PUT", body: JSON.stringify(s) });
 }
 

@@ -91,11 +91,9 @@ export function fillLever(applicationId: number) {
 export type Application = {
   id: number; company: string; title: string; url: string; platform: string; status: string;
   outcome: string | null; filled: number; required: number; updatedAt: string; submittedAt: string | null;
-  problem: string | null; coverLetter: boolean; actions: ("review" | "submit" | "retry" | "not-sent" | "sent")[];
+  problem: string | null; coverLetter: boolean; actions: ("fill" | "retry" | "not-sent" | "sent")[];
 };
 export type Settings = {
   dailyRun: { enabled: boolean; time: string; applications: number;
     minScore: number; maxAgeDays: number };
-  // Finished applications are sent without a button press
-  autoSend: boolean;
 };

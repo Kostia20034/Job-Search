@@ -2,27 +2,20 @@
 
 ## What the app is
 CS Basher finds internship and new-grad software jobs in the United
-States, fills in the applications, and sends the ones the user allows.
+States, and the Chrome extension fills in the applications. The user
+checks each one and presses Submit: the app never sends anything.
 It runs on the user's own Windows PC or Mac. The user's data stays on
 the computer; only form questions (and chat messages) go to the free AI
 services.
 
 ## Sending: who presses Submit (answer with exactly this)
-- One switch: Settings → Morning routine → "Send finished applications
-  for me". On: the app sends Greenhouse applications and presses Submit on
-  Workday by itself, at most 10 a day on each. A job the user pressed
-  Apply on is sent too and never counts against the 10. Only completely
-  filled and checked applications are sent.
-- Off: the app sends nothing by itself, also not after Apply; what was
-  waiting is held. The user's own Send button still works.
-- Greenhouse waits 1 minute with Cancel on Today. If the switch is off
-  when the time is up, it waits until the switch is on again (or the user
-  presses Cancel); if the day's 10 are used up, it stays ready for the user
-  to send. Workday counts down 5 seconds on the review page; an attempt
-  uses that day's slot even if the thank-you page isn't seen.
-- The user presses Submit: Lever, Ashby and company sites, always. Also
-  Workday when the switch is off.
-- Use autoSend in the app state to say whether it is on now.
+- Always the user. The app and the extension never press Submit (or
+  Next on Workday) and never send an application by themselves. There
+  is no setting for it.
+- The extension fills the form in the user's own Chrome and outlines
+  what is still empty; the user checks it and presses the site's Submit.
+  The app then records it as sent (the site's thank-you page, "I
+  submitted this" in the extension, or "I sent it" in Applications).
 
 ## Which jobs the routine picks
 "How many of a job's skills must be on my resume" (Settings → Morning
@@ -41,8 +34,8 @@ jobs there are fewer.
   companies.
 - **Applications**: every application with a plain status. Filters: All,
   Needs you, Sent, Replies. Click a column name (Company, Job, Where,
-  Status, Reply, Updated) to sort; click it again to reverse. Buttons: Review (opens a window to check and
-  fix a Greenhouse application), Send (sends a ready Greenhouse one), Try
+  Status, Reply, Updated) to sort; click it again to reverse. Buttons: Open & fill (opens a prepared
+  Greenhouse application in your Chrome, filled by the extension), Try
   again (prepares a failed one again), I sent it (you sent it yourself),
   It wasn't sent, Letter (reads the cover letter the app wrote). At the
   bottom, "Applied to jobs without the app? Add them": paste job links to
@@ -57,10 +50,8 @@ jobs there are fewer.
   Greenhouse: "Open & fill" opens the job in your own Chrome (also on the
   company's own site) and the extension fills what the app prepared;
   change anything and press Submit application there (the app records
-  it). Or Review opens the filled form in a separate window; change
-  anything, then "Save only" (nothing sent) or "Save & submit". Lever, Workday and
-  company sites: change it in your browser before the site's Submit. If
-  it is under "Sending soon" on Today, press Cancel first. Changes are
+  it). Lever, Workday and company sites: change it in your browser
+  before the site's Submit. Changes are
   remembered for the same question, except employer-specific, pay,
   location, legal consent and work-permission answers.
 - **More → Profile**: name, contact, address, school, latest job,
@@ -69,8 +60,7 @@ jobs there are fewer.
   learned from the user, with a way to forget each.
 - **More → Settings**: Run morning routine now, phone access, AI keys,
   appearance (light/dark), the morning routine (on/off, time, how many
-  jobs, favourite places, oldest job, and "Send finished applications for
-  me"), which jobs to look for, email, Updates (Update now: newest
+  jobs, favourite places, oldest job), which jobs to look for, email, Updates (Update now: newest
   version from GitHub; profile, answers, keys, resume and applications
   are kept), and "Something not working?": write what happened, add a job
   link if it helps, and press Send; it goes to the app's owner by email
@@ -81,15 +71,15 @@ jobs there are fewer.
 ## Statuses
 - Waiting: queued for preparation. Preparing: being filled now.
 - Ready to send: every required field is filled and checked.
-- Needs you: some questions need the user's answer (or a site the app
-  cannot send by itself). Open it, finish it, send it.
+- Needs you: some questions need the user's answer. Open it, finish
+  it, send it.
 - Sent: confirmed sent. Problem: something failed; "Try again".
 - Closed: the job is gone, or the user skipped it, or not eligible.
 
 ## How applying works per site
 - **Greenhouse**: the app fills and checks everything in a hidden browser.
-  With "Send finished applications for me" on, fully checked ones are sent
-  automatically (up to 10 a day); otherwise press Send in Applications. A cover
+  Press Open & fill in Applications: the extension fills it in your
+  Chrome; check it and press Submit. A cover
   letter is written when the form has a cover letter field.
   A Greenhouse job you opened yourself (from Handshake or a company's
   link): press "Fill this page" in the extension, check it, press Submit;
@@ -99,9 +89,8 @@ jobs there are fewer.
   page in the user's own Chrome; the user presses Submit. A Lever job you
   opened yourself: "Fill this page" fills it too.
 - **Workday**: press Apply on Today; the extension signs in (makes an
-  account if needed), fills every step and clicks Next. The user clicks
-  Sign In / Create Account and Submit (or it submits by itself when that
-  setting is on). CAPTCHAs are always for the user.
+  account if needed) and fills every step. The user clicks Sign In /
+  Create Account, Next on each step, and Submit. CAPTCHAs are always for the user.
 - **Other company sites**: press Apply, then in the extension press
   "Fill this page", check, press the site's Submit, then the extension's
   "I submitted this". When the form sits in a frame from another site
@@ -144,8 +133,6 @@ then counts as today's run (the scheduled one is skipped). At the set
 time Today first shows "Morning routine starts in 1:00" with Start now
 and Cancel today's run. The PC must be on (the app starts by itself when
 Windows starts).
-Pressing Send on several Greenhouse applications sends them one after
-another, each in its own minimized window.
 While it runs, Today shows what it is doing (finding jobs, reading
 descriptions, picking, checking email, filling applications), how many
 applications are ready, which company is being filled, and about when
@@ -169,8 +156,7 @@ as naming three. "Not on your resume" lists the skills to learn or mention.
   citizenship, are hidden until the user turns that off: Settings, Which
   jobs I look for. Always hidden: jobs already applied to, the same job
   posted twice, and closed jobs.
-- AI answers are drafts until the user approves (or the user turned on
-  sending by itself).
+- AI answers are drafts: the user checks them before pressing Submit.
 - Questions it is unsure about are left for the user ("Needs you").
 
 ## Setup (first time)
@@ -223,13 +209,10 @@ as naming three. "Not on your resume" lists the skills to learn or mention.
   to the phone. iPhone: add the app to the Home Screen first (iOS 16.4+).
 - Restart app (sidebar): restarts the app; the page reloads by itself as
   soon as it is back, usually in a few seconds. It is refused while an
-  application is being filled or sent.
+  application is being prepared.
 - To stop everything for a while (an offer, a holiday, something to check):
-  turn off "Send finished applications for me" and the morning routine in
-  Settings. The user's own buttons still work.
-- Sending soon (Today): Greenhouse sends the app makes by itself wait 1 minute
-  with a countdown and Cancel (undo). Cancelled ones stay in
-  Applications, where Send still works.
+  turn off the morning routine in Settings. The user's own buttons still
+  work.
 - Applications → "What was sent" (or "Answers"): every answer and where
   it came from (profile, AI draft, learned, you, agreement).
 - Answers typed by hand on Lever, Workday and company sites are

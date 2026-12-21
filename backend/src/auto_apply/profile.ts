@@ -1,5 +1,5 @@
 
-import { autoSendFrom, savedSettings, validSettings, DEFAULT_SETTINGS } from "../settings.js";
+import { savedSettings, validSettings, DEFAULT_SETTINGS } from "../settings.js";
 import { readFile } from "node:fs/promises";
 
 export type Profile = {
@@ -101,9 +101,6 @@ export type Profile = {
       minScore?: number;
       maxAgeDays?: number;
     };
-    // Standing approval (src/settings.ts): the app sends finished
-    // Greenhouse applications and presses Workday's Submit by itself
-    autoSend?: boolean;
   };
 
   workAuthorization: {
@@ -129,16 +126,15 @@ export type Profile = {
 };
 
 // profile.json with the settings changed in the web UI laid over
-// applicationInfo (dailyRun, autoSend)
+// applicationInfo (dailyRun)
 export async function loadProfile(): Promise<Profile> {
   const profile: Profile = JSON.parse(
     await readFile("profile.json", "utf8")
   );
-  const { saved, paused } = await savedSettings();
+  const saved = await savedSettings();
   const info = profile.applicationInfo;
   const base = validSettings({ dailyRun: info.dailyRun }, DEFAULT_SETTINGS);
   const settings = validSettings(saved, base);
-  info.autoSend = autoSendFrom(saved, info, paused);
   info.dailyRun = settings.dailyRun;
   return profile;
 }

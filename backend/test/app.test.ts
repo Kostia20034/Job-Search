@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validAction } from "../src/assistant/assistant.js";
-import { autoSendFrom, validSettings, DEFAULT_SETTINGS } from "../src/settings.js";
+import { validSettings, DEFAULT_SETTINGS } from "../src/settings.js";
 
 // The assistant may only propose listed actions with sane values
 test("assistant actions", () => {
@@ -19,32 +19,11 @@ test("assistant actions", () => {
   assert.ok(validAction({ type: "link", url: "https://console.groq.com/keys" }));
 });
 
-// One sending switch replaced modes, a switch per platform, test mode
-// and pause: an update never starts sending what was not allowed
-test("automatic sending after an update", () => {
-  const on = { greenhouse: true, workday: true, dailyCap: 10, testMode: false };
-  const old = (autoSubmit: object, pick = "app", paused = false) => autoSendFrom({ dailyRun: { pick }, autoSubmit }, {}, paused);
-  assert.equal(old(on), true);
-  assert.equal(old({ ...on, workday: false }), false);
-  assert.equal(old({ ...on, greenhouse: false }), false);
-  assert.equal(old({ ...on, testMode: true }), false);
-  assert.equal(old(on, "you"), false);
-  assert.equal(old(on, "app", true), false);
-  // Never changed in the app: profile.json's old values; a new copy is off
-  assert.equal(autoSendFrom({}, { autoSubmit: on }, false), true);
-  assert.equal(autoSendFrom({}, { autoSubmit: on, dailyRun: { pick: "you" } }, false), false);
-  assert.equal(autoSendFrom({}, {}, false), false);
-  // The new switch wins once it is saved
-  assert.equal(autoSendFrom({ autoSend: false, autoSubmit: on }, {}, false), false);
-  assert.equal(autoSendFrom({ autoSend: true }, {}, true), true);
-});
-
-test("the sending switch is saved, and only as on or off", () => {
-  assert.equal(DEFAULT_SETTINGS.autoSend, false);
-  assert.equal(validSettings({ autoSend: true }, DEFAULT_SETTINGS).autoSend, true);
-  assert.equal(validSettings({ autoSend: "yes" }, DEFAULT_SETTINGS).autoSend, false);
-  assert.deepEqual(validAction({ type: "setting", name: "autoSend", value: true }), { type: "setting", name: "autoSend", value: true });
-  assert.equal(validAction({ type: "setting", name: "autoSend", value: "on" }), null);
+// The app never sends by itself: an old copy's sending switch is
+// dropped, and the helper can't turn it on
+test("no sending switch, even from an older copy", () => {
+  assert.equal("autoSend" in validSettings({ autoSend: true }, DEFAULT_SETTINGS), false);
+  assert.equal(validAction({ type: "setting", name: "autoSend", value: true }), null);
   assert.equal(validAction({ type: "setting", name: "mode", value: "manual" }), null);
 });
 
@@ -118,7 +97,6 @@ test("applications ready note", async () => {
   const { readyText } = await import("../src/auto_apply/applicationWorker.js");
   const s = (...statuses: string[]) => statuses.map(status => ({ status }));
   assert.equal(readyText(s("ready_for_review", "ready_for_review", "manual_review")), "2 ready to send. 1 needs you.");
-  assert.equal(readyText(s("ready_for_review", "ready_for_review"), 2), "2 will be sent in a minute (Cancel on Today).");
   assert.equal(readyText(s("failed", "job_closed")), "1 didn't work (Try again in Applications). 1 closed or not for you.");
 });
 
@@ -174,25 +152,6 @@ test("company page address without a job in it", async () => {
   // An address that names the job is kept
   assert.equal(pageUrl("https://careers.acme.com/jobs/123/apply", { jobUrl: "https://careers.acme.com/jobs/999" }), "https://careers.acme.com/jobs/123/apply");
   assert.equal(pageUrl(sf, { tabKey: "bad key!" }), sf);
-});
-
-// Greenhouse sends never overlap, so each security code email belongs to
-// the one send that is waiting; a failed send does not block the next
-test("Greenhouse sends go one at a time", async () => {
-  const { oneAtATime } = await import("../src/services/applicationActions.js");
-  let running = 0, most = 0;
-  const order: number[] = [];
-  const send = (n: number, fail = false) => oneAtATime(async () => {
-    running++; most = Math.max(most, running);
-    await new Promise(r => setTimeout(r, 20));
-    order.push(n); running--;
-    if (fail) throw new Error("failed");
-    return n;
-  });
-  const results = await Promise.allSettled([send(1), send(2, true), send(3)]);
-  assert.equal(most, 1);
-  assert.deepEqual(order, [1, 2, 3]);
-  assert.equal(results[2]!.status, "fulfilled");
 });
 
 test("a saved form is read back for the replay: nesting, shadow roots, hidden parts", async () => {

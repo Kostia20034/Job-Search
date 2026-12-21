@@ -2,7 +2,6 @@ import { exec } from "node:child_process";
 import { promisify } from "node:util";
 
 import { workerRunning } from "../auto_apply/applicationWorker.js";
-import { browserWindowsOpen } from "./applicationActions.js";
 
 // The web UI's Restart button
 
@@ -12,7 +11,6 @@ type Result = { ok: boolean; message: string };
 
 function busyReason(): string | null {
   if (workerRunning()) return "Applications are being prepared right now. Try again when they finish.";
-  if (browserWindowsOpen()) return "A review or sending window is open. Try again when it's done.";
   return null;
 }
 

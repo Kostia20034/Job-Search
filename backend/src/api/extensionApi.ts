@@ -18,7 +18,6 @@ import {
   workdayProfile,
   nextWorkdayJobs,
   workdayVerificationLinkFor,
-  workdayAutoSubmit,
   type ExtensionQuestion
 } from "./workday.js";
 import { pageAnswers, markPageSubmitted, isFillable, pageUrl, type PageRef } from "./pageApplications.js";
@@ -126,9 +125,7 @@ async function applicationData(id: number) {
 }
 
 // The user submitted in their own browser and the thanks page showed
-// via: "extension" (the user clicked Submit) or "auto" (the extension
-// clicked it under the standing approval, Workday)
-async function markSubmitted(id: number, confirmationUrl: string, via: "extension" | "auto" | "choice" = "extension"): Promise<boolean> {
+async function markSubmitted(id: number, confirmationUrl: string): Promise<boolean> {
   const result = await pool.query(`
     UPDATE applications
     SET status = 'submitted',
@@ -136,11 +133,11 @@ async function markSubmitted(id: number, confirmationUrl: string, via: "extensio
         last_error = NULL,
         updated_at = NOW(),
         form_data = form_data || jsonb_build_object(
-          'approval', jsonb_build_object('state', 'approved', 'approvedAt', NOW(), 'via', $3::text),
-          'submission', jsonb_build_object('confirmedAt', NOW(), 'confirmationUrl', $2::text, 'via', $3::text)
+          'approval', jsonb_build_object('state', 'approved', 'approvedAt', NOW(), 'via', 'extension'),
+          'submission', jsonb_build_object('confirmedAt', NOW(), 'confirmationUrl', $2::text, 'via', 'extension')
         )
     WHERE id = $1 AND status <> 'submitted' AND status <> 'job_closed'
-  `, [id, confirmationUrl.slice(0, 500), via]);
+  `, [id, confirmationUrl.slice(0, 500)]);
 
   return result.rowCount === 1;
 }
@@ -234,21 +231,13 @@ export function startExtensionApi(): void {
 
       // Thanks page of a tab the extension did not open: found by its link
       if (req.method === "POST" && url.pathname === "/api/applications/submitted") {
-        const body = await readBody(req) as { confirmationUrl?: string; auto?: boolean };
+        const body = await readBody(req) as { confirmationUrl?: string };
         const confirmationUrl = String(body.confirmationUrl ?? "");
         const platform = platformFor(confirmationUrl);
         const id = (platform && platform.name !== "greenhouse") || isWorkdayUrl(confirmationUrl)
           ? await openApplicationFor(confirmationUrl)
           : null;
-        // Confirmation consumes no new permission, even at the daily cap.
-        let via: "extension" | "auto" | "choice" = "extension";
-        if (id !== null && body.auto === true && isWorkdayUrl(confirmationUrl)) {
-          const result = await pool.query(
-            "SELECT form_data->'workdaySend'->>'via' AS via FROM applications WHERE id = $1", [id]);
-          const saved = result.rows[0]?.via;
-          if (saved === "auto" || saved === "choice") via = saved;
-        }
-        const ok = id !== null && await markSubmitted(id, confirmationUrl, via);
+        const ok = id !== null && await markSubmitted(id, confirmationUrl);
         return json(res, ok ? 200 : 404, { ok, id });
       }
 
@@ -349,15 +338,6 @@ export function startExtensionApi(): void {
         return json(res, 200, await markPageSubmitted(pageUrl(String(body.url ?? ""), refOf(body.ref))));
       }
 
-      // Workday: may the extension click Submit on this job?
-      if ((req.method === "GET" || req.method === "POST") && url.pathname === "/api/workday/auto-submit") {
-        const pageUrl = String(url.searchParams.get("url") ?? "");
-        if (!isWorkdayUrl(pageUrl)) return json(res, 400, { error: "Workday URL required" });
-        // Older extensions use a single GET without preview before clicking.
-        const preview = req.method === "GET" && url.searchParams.get("preview") === "1";
-        return json(res, 200, await workdayAutoSubmit(pageUrl, preview));
-      }
-
       // Workday: field structure of a step, for fixing the script
       // (labels and types only; the extension never sends values)
       if (req.method === "POST" && url.pathname === "/api/workday/log") {
@@ -414,7 +394,7 @@ export function startExtensionApi(): void {
         const body = await readBody(req) as { url?: string };
         const formUrl = String(body.url ?? "");
         const id = await greenhouseApplicationId(formUrl);
-        const ok = id !== null && await markSubmitted(id, formUrl, "extension");
+        const ok = id !== null && await markSubmitted(id, formUrl);
         return json(res, ok ? 200 : 404, { ok, id });
       }
 

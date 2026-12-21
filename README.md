@@ -109,7 +109,7 @@ Optional, any time later in **More → Settings**:
 
 - **Finds jobs** (Greenhouse, Lever, Ashby, Workday, company sites) and shows how many of each job's skills are on your resume.
 - **Fills applications** from your own profile and resume. Never makes up experience, never guesses your work permission.
-- **You stay in control:** it sends by itself only when you turn on **Send finished applications for me** (at most 10 a day on Greenhouse and 10 on Workday), and each Greenhouse one waits a minute with **Cancel**.
+- **You stay in control:** the app never sends anything. The extension fills the form in your own Chrome; you check it and press Submit.
 - **Your filters:** internships or new grad, fields, title words, places, degree, visa sponsorship, U.S. only, security clearance.
 - **Reads company replies** (optional, Gmail, read-only) every 2 hours: tests with their deadline, interviews, answers.
 - **Remembers the answers you type** and reuses them when the question means the same.

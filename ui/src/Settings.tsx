@@ -136,8 +136,7 @@ export default function SettingsScreen() {
           <input type="number" min={0} max={365} value={s.dailyRun.maxAgeDays} onChange={e => daily({ maxAgeDays: Number(e.target.value) })} />
         </label>
         <p className="muted small">On days with few new jobs I pick fewer instead of filling up with old ones.</p>
-        <label className="toggle"><input type="checkbox" checked={s.autoSend} onChange={e => setS({ ...s, autoSend: e.target.checked })} /> <b>Send finished applications for me</b></label>
-        <p className="muted small">On: Greenhouse applications with every field filled go out after 1 minute (Cancel on Today), and I press Submit on Workday; at most 10 a day each. Off: I fill them, you send them. Lever and company sites: you always press Submit.</p>
+        <p className="muted small">I never send applications: the extension fills them in your browser and you press Submit.</p>
       </section>
 
       <GmailCard />

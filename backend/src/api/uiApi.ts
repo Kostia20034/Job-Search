@@ -13,7 +13,6 @@ import { validSettings, saveSettings, type AppSettings } from "../settings.js";
 import { recordChoice } from "../database/jobChoices.js";
 import { queueChosenJob } from "../database/applicationRepository.js";
 import { todayJobs, savedJobs, restoreJob, jobDetails } from "./todayJobs.js";
-import { cancelSend, sendsWaiting } from "../database/sendQueue.js";
 import { sentDetails } from "./sentDetails.js";
 import { lastEmailCheck } from "../services/gmailResponses.js";
 import { gmailConnected } from "../services/gmailCodes.js";
@@ -40,7 +39,7 @@ const actions: {
   countdown?: (go: boolean) => boolean;
   replies?: () => Promise<{ checked: number; changed: unknown[] }>;
   restart?: () => Promise<{ ok: boolean; message: string }>;
-  application?: (action: "review" | "submit" | "retry" | "not-sent" | "sent", id: number) => Promise<{ ok: boolean; message: string }>;
+  application?: (action: "retry" | "not-sent" | "sent", id: number) => Promise<{ ok: boolean; message: string }>;
 } = {};
 
 let dailyRunning = false;
@@ -76,7 +75,6 @@ const platformOf = (url: string) =>
     : /myworkdayjobs\.com/i.test(url) ? "workday" : /ashbyhq\.com/i.test(url) ? "ashby" : "site";
 
 async function today() {
-  const settings = await currentSettings();
   const [summary, counts, replies, jobs] = await Promise.all([
     pool.query(`SELECT value FROM settings WHERE name = 'last_daily'`).then(r => r.rows[0]?.value ?? null).catch(() => null),
     pool.query(`
@@ -103,7 +101,7 @@ async function today() {
   const [later, applied] = await Promise.all([savedJobs("later"), savedJobs("applied")]);
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
   const back = later.filter(j => new Date(j.savedAt) < startOfDay);
-  return { summary, counts, replies, jobs: [...back, ...jobs], later, applied, sending: await sendsWaiting(), emailCheck: gmailConnected() ? await lastEmailCheck() : null, autoSend: settings.autoSend };
+  return { summary, counts, replies, jobs: [...back, ...jobs], later, applied, emailCheck: gmailConnected() ? await lastEmailCheck() : null };
 }
 
 // A job the user does not want: never queued or shown again
@@ -174,9 +172,8 @@ async function applications() {
     // Buttons this application offers right now
     actions: [
       // Greenhouse: fill it in the user's own browser (the extension;
-      // also on a company page that shows the form in a frame), or Review
-      ...(platformOf(r.application_url) === "greenhouse" && ["ready_for_review", "manual_review", "approved"].includes(r.status) ? ["fill", "review"] : []),
-      ...(platformOf(r.application_url) === "greenhouse" && ["ready_for_review", "approved"].includes(r.status) ? ["submit"] : []),
+      // also on a company page that shows the form in a frame)
+      ...(platformOf(r.application_url) === "greenhouse" && ["ready_for_review", "manual_review", "approved"].includes(r.status) ? ["fill"] : []),
       ...(r.status === "failed" && !r.clicked ? ["retry"] : []),
       ...(r.status === "failed" && r.clicked ? ["not-sent"] : []),
       // Sent with the extension, but the thanks page was not seen
@@ -194,7 +191,7 @@ async function coverLetterText(id: number) {
 
 async function currentSettings(): Promise<AppSettings> {
   const info = (await loadProfile()).applicationInfo;
-  return { dailyRun: info.dailyRun!, autoSend: info.autoSend === true } as AppSettings;
+  return { dailyRun: info.dailyRun! } as AppSettings;
 }
 
 async function body(req: http.IncomingMessage, limit = 20000): Promise<any> {
@@ -218,8 +215,7 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   const sentJob = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)\/sent$/);
   const restore = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)\/restore$/);
   const details = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)$/);
-  const act = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/(review|submit|retry|not-sent|sent)$/);
-  const cancel = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/cancel-send$/);
+  const act = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/(retry|not-sent|sent)$/);
   const shown = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/details$/);
   const replied = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/reply$/);
   const coded = url.pathname.match(/^\/api\/ui\/codes\/(\d+)$/);
@@ -270,7 +266,6 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   else if (route === "GET /push/key") json(res, 200, { key: await pushPublicKey() });
   else if (route === "POST /push/subscribe") json(res, 200, await addPushSubscription(await body(req)));
   else if (route === "POST /push/unsubscribe") json(res, 200, await removePushSubscription(String((await body(req)).endpoint ?? "")));
-  else if (req.method === "POST" && cancel) json(res, 200, await cancelSend(Number(cancel[1])));
   else if (req.method === "GET" && shown) {
     const details = await sentDetails(Number(shown[1]));
     json(res, details ? 200 : 404, details ?? { error: "Not found" });
@@ -294,7 +289,7 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   else if (route === "GET /applications") json(res, 200, await applications());
   else if (req.method === "GET" && letter) json(res, 200, await coverLetterText(Number(letter[1])));
   else if (req.method === "POST" && act && actions.application) {
-    json(res, 200, await actions.application(act[2] as "review", Number(act[1])));
+    json(res, 200, await actions.application(act[2] as "sent", Number(act[1])));
   }
   else if (route === "GET /settings") json(res, 200, await currentSettings());
   else if (route === "GET /profile") json(res, 200, await getProfile());

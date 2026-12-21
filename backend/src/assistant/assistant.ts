@@ -4,7 +4,6 @@ import { aiAvailable, writeWithAI } from "../auto_apply/groq.js";
 import { keyStatus } from "../api/keysApi.js";
 import { getProfile } from "../api/profileApi.js";
 import { loadProfile } from "../auto_apply/profile.js";
-import { AUTO_SEND_CAP } from "../settings.js";
 
 // The chat helper in the web UI: answers questions about the app from
 // a fixed guide (help.md), knows the app's state (counts and yes/no
@@ -22,7 +21,7 @@ export type Action =
 
 const SCREENS = ["today", "applications", "profile", "settings", "forms"] as const;
 type Screen = typeof SCREENS[number];
-const SETTINGS = ["dailyOn", "dailyTime", "dailyCount", "autoSend"] as const;
+const SETTINGS = ["dailyOn", "dailyTime", "dailyCount"] as const;
 type SettingName = typeof SETTINGS[number];
 
 // Links the assistant may show (setup pages only)
@@ -42,8 +41,8 @@ Actions (only these, only when they clearly help):
   opens the screen right away (a "Go to" button is shown too).
 - {"type":"run","what":"morning|email|restart"}: the morning routine,
   checking email for replies, restarting the bot. The user confirms.
-- {"type":"setting","name":"dailyOn|dailyTime|dailyCount|autoSend","value":...}
-  dailyTime "HH:MM" (24h), dailyCount 1-30, the others true/false. Only when the user asks to change it. The user confirms.
+- {"type":"setting","name":"dailyOn|dailyTime|dailyCount","value":...}
+  dailyTime "HH:MM" (24h), dailyCount 1-30, dailyOn true/false. Only when the user asks to change it. The user confirms.
 - {"type":"link","url":"..."}: a setup page from the guide.
 
 Rules:
@@ -93,8 +92,7 @@ async function appState() {
     applications: counts,
     settings: settings ? {
       lowestMatchScore: settings.dailyRun?.minScore, oldestJobDays: settings.dailyRun?.maxAgeDays,
-      morningRoutine: settings.dailyRun?.enabled, time: settings.dailyRun?.time, jobsPerDay: settings.dailyRun?.applications,
-      autoSend: settings.autoSend === true, mostSentPerDayPerPlatform: AUTO_SEND_CAP
+      morningRoutine: settings.dailyRun?.enabled, time: settings.dailyRun?.time, jobsPerDay: settings.dailyRun?.applications
     } : null
   };
 }
@@ -117,7 +115,7 @@ export function validAction(raw: unknown): Action | null {
     const v = a.value;
     if (name === "dailyTime" && typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return { type: "setting", name, value: v };
     if (name === "dailyCount" && Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 30) return { type: "setting", name, value: Number(v) };
-    if (["dailyOn", "autoSend"].includes(name) && typeof v === "boolean") return { type: "setting", name, value: v };
+    if (name === "dailyOn" && typeof v === "boolean") return { type: "setting", name, value: v };
   }
   return null;
 }

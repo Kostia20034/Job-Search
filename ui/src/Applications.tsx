@@ -20,10 +20,8 @@ const FILTERS = ["all", "needs you", "sent", "replies"] as const;
 // Buttons, in plain words
 const ACTION: Record<string, [string, string]> = {
   fill: ["Open & fill", "Opens the job in your own browser; the extension fills in what I prepared. You check it and press Submit."],
-  review: ["Review", "Opens a separate window with the form filled so you can check and fix it."],
-  submit: ["Send", "Sends it now. Answers are checked first."],
   retry: ["Try again", "Prepares it again from the start."],
-  "not-sent": ["It wasn't sent", "No confirmation email came: lets you send it again."],
+  "not-sent": ["It wasn't sent", "No confirmation email came: marks it as not sent, so you can send it in your browser."],
   sent: ["I sent it", "You already sent this one in your browser: marks it as sent."]
 };
 
@@ -115,7 +113,6 @@ export default function Applications() {
       openJob({ url: a.url, platform: "site" });
       return setMessage(`✅ ${a.company} opened in a new tab: the extension fills it. Check the red-outlined fields, then press Submit application.`);
     }
-    if (action === "submit" && !confirm(`Send the application to ${a.company}?`)) return;
     if (action === "sent" && !confirm(`Mark ${a.company} as sent? Only if you already submitted it.`)) return;
     const result = await api<{ ok: boolean; message: string }>(`/applications/${a.id}/${action}`, { method: "POST" })
       .catch(() => ({ ok: false, message: "Can't reach the app." }));
@@ -196,7 +193,7 @@ export default function Applications() {
                   )}
                   {a.coverLetter && <button className="small-button" title="Read the cover letter I wrote" onClick={() => showLetter(a)}>Letter</button>}
                   {a.actions.map(action => (
-                    <button key={action} className={action === "submit" ? "primary small-button" : "small-button"}
+                    <button key={action} className="small-button"
                       title={ACTION[action][1]} onClick={() => act(a, action)}>{ACTION[action][0]}</button>
                   ))}
                 </td>
@@ -220,10 +217,8 @@ function ChangeAnswerTip() {
       <ol>
         <li><b>Answers</b> shows everything I filled and where each answer came from (your profile, a learned answer, an AI draft).</li>
         <li><b>Greenhouse:</b> press <b>Open &amp; fill</b>. The job opens in your own browser (also on the company's own site) and the extension fills what I prepared.
-          Change anything there, then press Submit application; I record it as sent. Or press <b>Review</b> for a separate window with
-          <b> 💾 Save only</b> / <b>🚀 Save &amp; submit</b>. Nothing is sent until you do, or until it's sent by itself (Settings).</li>
+          Change anything there, then press Submit application; I record it as sent. Nothing is sent until you press Submit.</li>
         <li><b>Lever, Workday and company sites:</b> the form opens in your own browser, filled by the extension. Change anything there before you press the site's Submit.</li>
-        <li>Sending by itself in a minute? Press <b>Cancel</b> under "Sending soon" on Today first, then Review.</li>
       </ol>
       <p className="muted small">Your changes are remembered for the same question next time, except answers about one employer, pay, location, legal consent and work permission.</p>
     </details>

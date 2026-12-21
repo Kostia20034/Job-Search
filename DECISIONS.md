@@ -65,14 +65,25 @@ stops to ask a question. Anything missing is recorded for review.
 **Why:** the user should only review, approve and send, at a time that
 suits them, not answer questions one by one.
 
-## Nothing is sent without approval
+## The app never sends; the user presses Submit
 
-An application is sent only after an Apply press, a review, or a standing
-setting the user turned on (fully verified Greenhouse forms, with a daily
-cap). Every required field is checked again right before sending. Undo
-send (1 minute) and the one sending switch are always available.
+The app and the extension never press Submit, and never Next on Workday.
+The extension fills as many fields as it can in the user's own Chrome and
+outlines what is still empty; the user checks the form and sends it. The
+app records it as sent from the thank-you page, "I submitted this" or "I
+sent it". The sending switch ("Send finished applications for me"), the
+Send and Review buttons, the 1-minute Undo send, the daily caps and
+Workday's automatic Next and Submit are gone. An older copy's saved
+switch is ignored.
 
-**Why:** the user's name is on every application.
+**Why:** the user wants to choose which jobs and how many, and to read
+every application before it goes out. That is fairer to recruiters, and
+much simpler to build and test: the riskiest code (sending in a hidden
+browser, security codes, caps and locks) is no longer needed. Replaces
+"Nothing is sent without approval", "One switch for sending", "Sends run
+side by side", "Each automatic send is checked again right before it goes
+out", "Workday saves its daily slot before clicking Submit", "Greenhouse
+sends go one at a time again" and "Undo send waits 1 minute, not 10".
 
 ## One process and one browser per application
 
@@ -101,21 +112,6 @@ applications are copied by a trigger into a permanent history table.
 
 **Why:** one flexible record per application without a table per form
 shape, and a history that cleanup can never delete.
-
-## One switch for sending
-
-"Send finished applications for me" is the only sending setting. On, the
-app sends fully checked Greenhouse applications and presses Submit on
-Workday, at most 10 a day on each; jobs the user pressed Apply on don't
-count against the 10. Off, it sends nothing by itself, also not after
-Apply, and waiting sends are held. Autopilot / Manual, a switch per
-platform, Test mode and Pause are gone. New installs start with it off; an
-update turns it on only where Greenhouse and Workday sending were both on
-and the copy was not in Manual, Test mode or Pause.
-
-**Why:** five overlapping settings did nearly the same thing and were hard
-to explain. One switch answers "can it send without me?". An update must
-never allow more than the user had already allowed.
 
 ## Apply and Not for me don't change the scores
 
@@ -272,15 +268,6 @@ how many applications are ready and about when all will be.
 queued a second batch. The user should see what the app is doing and be
 able to stop a run before it starts.
 
-## Sends run side by side
-
-Pressing Send on several Greenhouse applications sends up to three at
-once, each in its own window. Each takes only a security code from an
-email naming its company.
-
-**Why:** sending one by one was slow; matching codes by company keeps two
-sends from swapping codes.
-
 ## "I submitted this" remembers the tab
 
 The extension remembers the job it opened or filled in each tab (until
@@ -289,34 +276,6 @@ to a thanks page or another address.
 
 **Why:** many sites change the page right after Submit, and the user
 could not record the application any more.
-
-## Each automatic send is checked again right before it goes out
-
-A Greenhouse application waiting to be sent keeps its send time and who
-approved it (Apply or the morning routine) until the moment it is sent.
-Then the app checks again: with the sending switch off it is held; the
-daily limit applies only to jobs the routine picked, never to a job the
-user pressed Apply on. If the limit is reached, the job stays ready for
-the user to send. All sends go one at a time (see
-"Greenhouse sends go one at a time again").
-
-**Why:** the app used to forget who approved a send before reading it,
-so jobs the user chose with Apply counted against the daily limit and
-could be held back. Checking at the last moment also makes Cancel and a
-changed setting work while other sends are still running.
-
-## Workday saves its daily slot before clicking Submit
-
-Before its 5-second countdown the extension asks whether it may submit.
-Right before clicking it asks again, and the app saves that day's slot
-for the job; only one tab at a time can take the last slot. A job the
-user pressed Apply on never counts against the limit. An attempt counts
-for the whole day, even if the thank-you page is never seen, and the app
-does not try that job again by itself that day (the user still can).
-
-**Why:** two tabs could both see "one slot left" and both submit. A
-missing thank-you page does not prove the click failed, so giving the
-slot back could go over the limit.
 
 ## Moving between tabs doesn't rank jobs
 
@@ -371,27 +330,6 @@ can't send itself.
 Handshake link gave "Jobs"), so company emails never matched it. Reading
 the page needs no Handshake login or automation, and Handshake is only
 read after the user allows it.
-
-## Greenhouse sends go one at a time again
-
-Send presses and the automatic send queue share one line: one Greenhouse
-application is sent at a time. With Gmail the app takes the newest
-unused Greenhouse security code, as before. SEND_PARALLEL is gone.
-
-**Why:** sending three at once needed each send to pick out its own
-company's code email. That matching missed real emails (Greenhouse names
-the company only in the subject), so codes landed in the code box and
-sends failed. One at a time is slower but each code email belongs to the
-one send that is waiting, which is what worked before.
-
-## Undo send waits 1 minute, not 10
-
-What the app sends by itself (the routine's, or a job the user pressed Apply
-on) waits 1 minute on Today with Cancel, then goes out.
-
-**Why:** the user found 10 minutes too slow: Apply should send soon.
-One minute still leaves a Cancel for a mis-tap; the sending switch is
-there for anything longer.
 
 ## "Fill this page" works inside frames
 

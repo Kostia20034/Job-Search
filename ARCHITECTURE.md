@@ -17,7 +17,6 @@ runs their own copy with their own database, profile and API keys.
                                      │   │    ├─ Web UI (React)                      │
                                      │   │    ├─ API for the UI                      │
                                      │   │    └─ API for the Chrome extension        │
-                                     │   ├─ Send queue (1-minute undo)               │
                                      │   ├─ Gmail reader (optional, read-only)       │
                                      │   └─ Phone notifications (Web Push)           │
                                      │                                               │
@@ -117,19 +116,8 @@ reports and the saved form structures to improve the filler, and
 
 ## Safety
 
-- Nothing is sent without approval: the Send button, a review, or the one
-  switch "Send finished applications for me" (also needed after Apply),
-  with at most 10 a day per platform.
-- Undo send: what the app sends by itself waits 1 minute with Cancel.
-- Greenhouse: a waiting send is checked again just before it goes out
-  (`submitOne`, `database/sendQueue.ts claimSend`): with the switch off
-  it is held, and the daily limit applies only to jobs the app picked, not
-  to ones the user pressed Apply on. The check and the "this one is being sent" mark happen in one
-  database step, so nothing is sent twice and Cancel works until then.
-- Workday: the extension asks before its countdown and again right before
-  clicking (`api/workday.ts reserveWorkdaySend`). The second ask saves the
-  day's slot on the job (`form_data.workdaySend`), one tab at a time, so
-  tabs can't share the last slot. The thank-you page uses no new slot.
+- The app never sends: the extension fills the form in the user's own
+  Chrome and never clicks Submit (or Next on Workday); the user sends it.
 - Job pages are treated as untrusted data, never as instructions.
 - Gmail is optional and read-only; codes, links and email text are never
   stored.

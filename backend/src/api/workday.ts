@@ -1,5 +1,4 @@
 import { loadJobFilters } from "../filters/jobFilters.js";
-import { AUTO_SEND_CAP } from "../settings.js";
 import { pool } from "../database/connection.js";
 
 export type { ExtensionQuestion } from "./extensionAnswers.js";
@@ -162,69 +161,6 @@ export async function workdayAccount(host: string): Promise<WorkdayAccount> {
 
   // Another request may have created it first
   return { ...await workdayAccount(host), isNew: true };
-}
-
-// Approval for the extension to click Submit on this job: the user
-// pressed Apply on it ("choice"), or the standing approval under the
-// daily cap ("auto"). Neither while automatic sending is off.
-export async function workdayAutoSubmit(url: string, preview = false): Promise<{ allowed: boolean; reason: string | null; via?: "auto" | "choice" }> {
-  if ((await loadProfile()).applicationInfo.autoSend !== true) return { allowed: false, reason: "Automatic sending is off in Settings" };
-
-  const [app] = await findByKey("applications", url);
-  if (!app) return { allowed: false, reason: "The app does not know this job" };
-  if (app.status === "submitted") return { allowed: false, reason: "Already submitted" };
-
-  const jobIds = (await findByKey("jobs", url)).map(job => String(job.id));
-  let chosen = false;
-  if (jobIds.length) {
-    const picked = await pool.query(
-      `SELECT 1 FROM job_choices WHERE choice = 'apply' AND job_id = ANY($1::text[])`, [jobIds]);
-    chosen = !!picked.rowCount;
-  }
-
-  return reserveWorkdaySend(Number(app.id), chosen ? "choice" : "auto", AUTO_SEND_CAP, preview);
-}
-
-// The countdown only previews permission. Serialize the final count and
-// reservation across tabs, including separate bot processes.
-export async function reserveWorkdaySend(id: number, via: "auto" | "choice", cap: number, preview = false) {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('workday-send'))");
-    if (via === "auto") {
-      const today = await client.query(`
-        SELECT COUNT(*)::int AS n FROM applications
-        WHERE application_url ILIKE 'https://%.myworkdayjobs.com/%'
-          AND ((submitted_at >= CURRENT_DATE AND form_data->'approval'->>'via' = 'auto')
-            OR (form_data->'workdaySend'->>'day' = CURRENT_DATE::text
-              AND form_data->'workdaySend'->>'via' = 'auto'))
-      `);
-      const used = Number(today.rows[0].n);
-      if (used >= cap) {
-        await client.query("ROLLBACK");
-        return { allowed: false, reason: `Daily auto-submit limit reached (${used}/${cap})` };
-      }
-    }
-
-    const open = `WHERE id = $1 AND status IN ('manual_review', 'ready_for_review', 'approved')
-      AND form_data->'workdaySend'->>'day' IS DISTINCT FROM CURRENT_DATE::text`;
-    const result = preview
-      ? await client.query(`SELECT 1 FROM applications ${open}`, [id])
-      : await client.query(`
-          UPDATE applications SET form_data = form_data || jsonb_build_object(
-            'workdaySend', jsonb_build_object('day', CURRENT_DATE::text, 'via', $2::text))
-          ${open}`, [id, via]);
-    await client.query("COMMIT");
-    return result.rowCount
-      ? { allowed: true, reason: null, via }
-      : { allowed: false, reason: "Job closed or submission already attempted today" };
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
 }
 
 // "linkedin.com/in/x" -> "https://www.linkedin.com/in/x"

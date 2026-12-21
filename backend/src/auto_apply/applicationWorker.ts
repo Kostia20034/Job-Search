@@ -1,7 +1,6 @@
 import { claimNextApplication, updateApplicationStatus } from "../database/applicationRepository.js";
 import { pool } from "../database/connection.js";
 import { runApplication } from "./runApplication.js";
-import { autoSubmitReady } from "../services/applicationActions.js";
 import { notify } from "../services/notify.js";
 import { applicationFinished, applicationStarted, batchFinished, batchStarted } from "../services/runProgress.js";
 
@@ -54,7 +53,6 @@ export async function runWorker() {
   running = true;
   const limit = maxParallel();
   const results = new Map<string, Result>();
-  let autoSending = 0;
   batchStarted();
   async function processOne(app: { id: number; company_name: string; application_url: string }) {
     const url = app.application_url;
@@ -84,14 +82,6 @@ export async function runWorker() {
       await runInParallel(limit, claimNextApplication, processOne);
       if (results.size) {
         console.log(`Queue done: ${summary(results)}`);
-        // Verified Greenhouse applications go to auto-submit (standing
-        // approval in the profile); the rest wait on Applications
-        const ids = [...results.values()].map(r => r.id);
-        let auto: number[] = [];
-        try { auto = await autoSubmitReady(ids); }
-        catch (error) { console.log("Auto-submit failed to start:", error instanceof Error ? error.message : error); }
-        autoSending += auto.length;
-        if (auto.length) console.log(`${auto.length} Greenhouse application(s) will be sent in a minute (Cancel on Today).`);
       }
     } while (requested);
   } finally {
@@ -99,19 +89,18 @@ export async function runWorker() {
     batchFinished();
   }
   // One notification when the whole batch is ready (never one per job)
-  if (results.size) await notify("ready", "Your applications are ready", readyText([...results.values()], autoSending));
+  if (results.size) await notify("ready", "Your applications are ready", readyText([...results.values()]));
 }
 
 // "3 ready to send, 1 needs you." Counts only, never answers
-export function readyText(results: { status: string }[], autoSending = 0): string {
+export function readyText(results: { status: string }[]): string {
   const count = (...statuses: string[]) => results.filter(r => statuses.includes(r.status)).length;
   const ready = count("ready_for_review", "approved", "submitted");
   const needYou = count("manual_review");
   const failed = count("failed");
   const closed = count("job_closed");
   return [
-    autoSending ? `${autoSending} will be sent in a minute (Cancel on Today).` : "",
-    ready > autoSending ? `${ready - autoSending} ready to send.` : "",
+    ready ? `${ready} ready to send.` : "",
     needYou ? `${needYou} need${needYou === 1 ? "s" : ""} you.` : "",
     failed ? `${failed} didn't work (Try again in Applications).` : "",
     closed ? `${closed} closed or not for you.` : ""
