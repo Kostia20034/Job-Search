@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { applicationAction, setStartWorker } from "./services/applicationActions.js";
+import { applicationAction } from "./services/applicationActions.js";
 import { loadProfile } from "./auto_apply/profile.js";
 import { scheduleDaily, recordRun } from "./scheduler.js";
 import { startExtensionApi } from "./api/extensionApi.js";
@@ -7,13 +7,12 @@ import { syncJobs } from "./services/jobSyncService.js";
 import { countJobsSeenSince } from "./database/jobRepository.js";
 import { gmailConnected } from "./services/gmailCodes.js";
 import { checkReplies, scheduleEmailChecks } from "./services/gmailResponses.js";
-import { todayCounts } from "./api/todayJobs.js";
+import { todayJobs } from "./api/todayJobs.js";
 import { registerUiActions, saveDailySummary } from "./api/uiApi.js";
 import { scheduleBackups } from "./services/dbBackup.js";
 import { fetchCandidateDescriptions } from "./services/candidateDescriptions.js";
 import { restartBot, startedByLoop } from "./services/botControl.js";
-import { enqueueJobs, recoverInterrupted } from "./database/applicationRepository.js";
-import { runWorker } from "./auto_apply/applicationWorker.js";
+import { recoverInterrupted } from "./database/applicationRepository.js";
 import { ensureJobFilters } from "./filters/jobFilters.js";
 import { ensureNotifications, notify } from "./services/notify.js";
 import { routineStep, countdownBeforeRun, decideCountdown } from "./services/runProgress.js";
@@ -25,18 +24,16 @@ import { pool } from "./database/connection.js";
 // Read again on every use: settings change in the web UI
 const dailySettings = async () => (await loadProfile()).applicationInfo.dailyRun!;
 
-// Morning routine: find jobs, queue every new one (then the best older
-// ones), check Gmail for replies, and leave one short summary (Today in
-// the app, and the phone)
+// Morning routine: find jobs, read their descriptions (match scores),
+// check Gmail for replies, and leave one short summary (Today in the
+// app, and the phone). It applies to nothing: the user picks jobs on
+// Today and the extension fills them.
 async function dailyRun() {
   try {
     await routineSteps();
   } finally {
     routineStep(null);
   }
-  // Prepares what was queued; Today shows how many are left and when
-  // they will be ready, and the phone gets one note when they are
-  void runWorker().catch(console.error);
 }
 
 async function routineSteps() {
@@ -51,15 +48,11 @@ async function routineSteps() {
     console.error("Job sync failed:", error);
   }
 
-  // Descriptions of the jobs about to be shown or applied to (match
-  // scores, cover letters); never stops the run
+  // Descriptions of the jobs about to be shown (match scores); never
+  // stops the run
   routineStep("descriptions");
   await fetchCandidateDescriptions().catch(error => console.error("Job descriptions failed:", error));
 
-  routineStep("picking");
-  const daily = await dailySettings();
-  const { rows, newJobs } = await enqueueJobs(daily.applications, { minScore: daily.minScore, maxAgeDays: daily.maxAgeDays });
-  const greenhouse = rows.filter(r => /greenhouse\.io/i.test(r.application_url)).length;
 
   // Company replies (Gmail, when connected)
   let replyList: { company: string; outcome: string }[] | null = null;
@@ -75,7 +68,8 @@ async function routineSteps() {
     }
   }
 
-  const { newJobs: extensionJobs } = await todayCounts();
+  const shown = await todayJobs();
+  const newJobs = shown.filter(j => j.isNew).length;
 
   // Tests whose deadline (from the company's email) is in the next 2 days
   const testsDue: string[] = (await pool.query(`
@@ -88,11 +82,8 @@ async function routineSteps() {
   await saveDailySummary({
     at: new Date().toISOString(),
     jobsFound,
-    applying: rows.length,
-    newApplying: Math.min(newJobs, rows.length),
-    greenhouse,
-    lever: rows.length - greenhouse,
-    extensionJobs,
+    shown: shown.length,
+    newJobs,
     replies: replyList
   });
 
@@ -100,8 +91,7 @@ async function routineSteps() {
   await notify("morning", "Good morning",
     [
       jobsFound === null ? "I couldn't check for new jobs." : `${jobsFound} new job postings.`,
-      rows.length ? `Applying to ${rows.length} job(s) for you.` : "",
-      extensionJobs ? `${extensionJobs} job(s) wait for you on the PC (Workday and company sites).` : "",
+      shown.length ? `${shown.length} job(s) for you on Today${newJobs ? ` (${newJobs} new)` : ""}.` : "",
       replyList?.length ? `${replyList.length} new company repl${replyList.length === 1 ? "y" : "ies"}.` : "",
       emailProblem ? "I couldn't check your email for replies." : "",
       testsDue.length ? `Test due soon: ${testsDue.join(", ")}.` : ""
@@ -127,8 +117,6 @@ async function main() {
   await ensureJobFilters();
   await ensureNotifications();
 
-  setStartWorker(() => { void runWorker().catch(console.error); });
-
   // Buttons in the web UI
   registerUiActions({
     // By hand: counts as today's run (the scheduled one is skipped);
@@ -139,8 +127,6 @@ async function main() {
       await dailyOnce();
     },
     countdown: (go: boolean) => decideCountdown(go),
-    // A Greenhouse or Lever job chosen on Today is prepared now
-    prepare: () => { void runWorker().catch(console.error); },
     replies: () => checkReplies(),
     application: applicationAction,
     restart: restartBot
@@ -174,8 +160,6 @@ async function main() {
     console.log(`Recovered interrupted applications: ${recovered.map(r => `${r.n} → ${r.status}`).join(", ")}`);
   }
 
-  // Process applications still waiting in the queue
-  void runWorker().catch(console.error);
   console.log("CS Basher is running: http://127.0.0.1:4317");
   // Asked now (it takes a second), so Restart app answers at once
   void startedByLoop();

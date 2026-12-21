@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, openJob, hasExtension, fillLever, type Job, type JobDetails } from "./api";
+import { api, openJob, hasExtension, type Job, type JobDetails } from "./api";
 
 type TodayData = {
-  summary: null | { at: string; jobsFound: number | null; applying: number; newApplying: number; greenhouse: number; lever: number; extensionJobs: number};
+  // Older summaries (from before the routine stopped preparing) have no "shown"
+  summary: null | { at: string; jobsFound: number | null; shown?: number; newJobs?: number };
   emailCheck?: { at: string; problem: string | null } | null;
   counts: { preparing: number; ready: number; need_you: number; submitted_today: number; submitted: number };
   replies: { company: string; title: string | null; outcome: string; received_at: string; deadline?: string | null }[];
@@ -14,7 +15,7 @@ type TodayData = {
 
 type Progress = {
   running: boolean;
-  step: "jobs" | "descriptions" | "picking" | "replies" | "preparing" | "countdown" | null;
+  step: "jobs" | "descriptions" | "replies" | "preparing" | "countdown" | null;
   since: string | null;
   startsAt: string | null;
   preparing: null | { done: number; left: number; current: string[]; readyAt: string | null };
@@ -23,7 +24,6 @@ type Progress = {
 const STEP_TEXT: Record<string, string> = {
   jobs: "Finding new jobs",
   descriptions: "Reading job descriptions",
-  picking: "Picking today's jobs",
   replies: "Checking your email for company replies",
   preparing: "Filling applications"
 };
@@ -70,7 +70,7 @@ function RunProgress({ kick, onDone }: { kick: number; onDone: () => void }) {
         <div className="section-head">
           <h2>☀️ Morning routine starts in {clock(new Date(p.startsAt).getTime() - now)}</h2>
         </div>
-        <p className="muted small">I'll find new jobs and fill applications. Not today? Cancel it; you can still run it later.</p>
+        <p className="muted small">I'll find new jobs, score them and check your email. Not today? Cancel it; you can still run it later.</p>
         <div className="row">
           <button className="primary" onClick={() => decide("now")}>Start now</button>
           <button onClick={() => decide("cancel")}>Cancel today's run</button>
@@ -88,7 +88,7 @@ function RunProgress({ kick, onDone }: { kick: number; onDone: () => void }) {
         <h2><span className="spinner" /> {STEP_TEXT[p.step ?? ""] ?? "Working"}…</h2>
         {p.since && <span className="muted small">{clock(now - new Date(p.since).getTime())}</span>}
       </div>
-      {p.step !== "preparing" && <p className="muted small">Step {["jobs", "descriptions", "picking", "replies"].indexOf(p.step ?? "") + 1} of the morning routine. Then I fill the applications and tell you when they're ready.</p>}
+      {p.step !== "preparing" && <p className="muted small">Step {["jobs", "descriptions", "replies"].indexOf(p.step ?? "") + 1} of 3 of the morning routine. Then your jobs are on Today.</p>}
       {prep && total > 0 && <>
         <div className="bar"><div style={{ width: `${Math.round(100 * prep.done / total)}%` }} /></div>
         <p>
@@ -179,8 +179,6 @@ function JobList({ title, jobs, empty, buttons }: { title: string; jobs: Job[]; 
 
 const REPLY: Record<string, string> = { rejected: "said no", interview: "wants an interview", assessment: "sent a test", next_step: "moved you to the next step", offer: "made an offer" };
 const PLATFORM: Record<string, string> = { workday: "Workday", ashby: "Ashby", greenhouse: "Greenhouse", lever: "Lever", site: "Company site" };
-// Jobs the app fills by itself (no extension, works from the phone too)
-const byApp = (job: Job) => job.platform === "greenhouse" || job.platform === "lever";
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 
@@ -210,9 +208,6 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
 
   const job = data?.jobs[index];
 
-  // Apply: Greenhouse and Lever jobs are
-  // filled by the app; others open for the extension (on the PC).
-  // On a phone without the extension, "Later" keeps the job.
   // A job leaves the cards (and the later list) once decided
   const done = useCallback((target: Job) => {
     setReading(null);
@@ -222,49 +217,20 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
     setData(d => d && { ...d, jobs: current ? d.jobs : d.jobs.filter(j => j.id !== target.id), later: d.later.filter(j => j.id !== target.id) });
   }, [job]);
 
-  // Lever: the app prepares the answers first, then the extension
-  // opens and fills the form (checked every 5 s for 5 minutes)
-  const fillWhenPrepared = (target: Job, applicationId: number) => {
-    let tries = 0;
-    const timer = setInterval(async () => {
-      tries++;
-      const { status } = await api<{ status: string | null }>(`/applications/${applicationId}/status`).catch(() => ({ status: null }));
-      if (status && ["ready_for_review", "manual_review"].includes(status)) {
-        clearInterval(timer);
-        fillLever(applicationId);
-        setNote(`${target.company} is filled in a new tab: check it and press Submit.`);
-      } else if (status === "failed" || tries > 60) {
-        clearInterval(timer);
-        setNote(`${target.company}: preparing didn't finish. See Applications.`);
-      }
-    }, 5000);
-  };
-
-  // Apply: the OK to fill this one job; the user sends it.
-  // Greenhouse and Lever are prepared by the app; others open for the
-  // extension (on the PC). On a phone, other jobs wait for the PC.
+  // Apply: the job opens in the user's browser and the extension fills
+  // it; the user sends it. On a phone (no extension) it waits for the PC.
   const applyTo = useCallback((target: Job | undefined) => {
     if (!target) return;
-    if (!byApp(target) && !onPc) { setNote("Open this on your PC to apply (it's saved under Later)."); void api(`/jobs/${target.id}/later`, { method: "POST" }); done(target); return; }
-    // Company sites and Workday open now (the extension fills them);
-    // the job moves to "Applied, not sent yet" until it is confirmed sent
-    const opened = byApp(target) ? null : openJob(target);
-    void api<{ queued: boolean; applicationId: number | null }>(`/jobs/${target.id}/apply`, { method: "POST" })
-      .then(async r => {
+    if (!onPc) { setNote("Open this on your PC to apply (it's saved under Later)."); void api(`/jobs/${target.id}/later`, { method: "POST" }); done(target); return; }
+    // The job moves to "Applied, not sent yet" until it is confirmed sent
+    const opened = openJob(target);
+    void api(`/jobs/${target.id}/apply`, { method: "POST" })
+      .then(async () => {
         done(target);
         setData(d => d && { ...d, applied: [target, ...(d.applied ?? []).filter(j => j.id !== target.id)] });
-        if (opened) {
-          setNote(await opened === "extension"
-            ? `${target.company} opened in a new tab. Press "Fill this page" in the extension if it isn't filled, then Submit. It stays under "Applied, not sent yet" until it's confirmed sent.`
-            : `${target.company} opened in a normal tab: the extension didn't answer (if you just reloaded it, reload this window with Ctrl+R). Use "Fill this page" there, then Submit.`);
-        } else if (r.queued && r.applicationId && target.platform === "lever" && onPc) {
-          setNote(`Preparing ${target.company}… it opens filled in a new tab when ready.`);
-          fillWhenPrepared(target, r.applicationId);
-        } else if (r.queued) {
-          setNote(`Filling ${target.company} now. It shows up in Applications.`);
-        } else {
-          setNote(`${target.company}: the app couldn't start filling it (it's already in Applications). It's under "Applied, not sent yet".`);
-        }
+        setNote(await opened === "extension"
+          ? `${target.company} opened in a new tab. Press "Fill this page" in the extension if it isn't filled, then Submit. It stays under "Applied, not sent yet" until it's confirmed sent.`
+          : `${target.company} opened in a normal tab: the extension didn't answer (if you just reloaded it, reload this window with Ctrl+R). Use "Fill this page" there, then Submit.`);
       })
       .catch(() => setNote(`⚠️ The app didn't answer, so ${target.company} stays here. Is it running? Try Apply again.`));
   }, [onPc, done]);
@@ -338,7 +304,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
     ? { text: `${counts.ready} application${counts.ready > 1 ? "s are" : " is"} ready to send.`, hint: "Open & fill each one, check it and press Submit.", go: onApplications, button: "Open applications" }
     : left > 0
     ? { text: `${left} job${left > 1 ? "s" : ""} picked for you.`, hint: onPc ? "Swipe right or press Apply; I fill the form." : "Swipe now, apply later on your PC.", go: null, button: "" }
-    : { text: "You're all caught up.", hint: counts.preparing ? `I'm preparing ${counts.preparing} application(s).` : "New jobs come with the morning routine.", go: null, button: "" };
+    : { text: "You're all caught up.", hint: "New jobs come with the morning routine.", go: null, button: "" };
 
   const end = () => {
     if (!drag) return;
@@ -366,7 +332,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
       <section className="figures">
         <div><b>{counts.submitted_today}</b><span>sent today</span></div>
         <div><b>{counts.submitted}</b><span>sent in total</span></div>
-        <div><b>{counts.preparing}</b><span>being prepared</span></div>
+        <div><b>{Math.max(0, left)}</b><span>jobs for you</span></div>
         <div><b>{positive}</b><span>good replies</span></div>
       </section>
 
@@ -416,8 +382,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
                 </div>
                 <p className="muted small">
                   {job.savedAt ? `Saved for later on ${day(job.savedAt)}. ` : ""}
-                  {byApp(job) ? "Apply: I fill it; you check it and press Submit."
-                    : !onPc ? "On your phone: Apply saves it for your PC."
+                  {!onPc ? "On your phone: Apply saves it for your PC."
                     : job.platform === "workday" ? "Apply opens it; I sign in and fill every step."
                     : "Apply opens it; then press Fill this page in the extension."}
                 </p>
@@ -490,10 +455,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
           {summary ? (
             <ul className="lines">
               {summary.jobsFound !== null && <li><b>{summary.jobsFound}</b> new job postings found</li>}
-              <li><b>{summary.applying}</b> applications started{summary.newApplying ? ` (${summary.newApplying} posted since yesterday)` : ""}</li>
-              {summary.greenhouse > 0 && <li><b>{summary.greenhouse}</b> on Greenhouse</li>}
-              {summary.lever > 0 && <li><b>{summary.lever}</b> on Lever, filled for you to submit</li>}
-              <li><b>{summary.extensionJobs}</b> on Workday and company sites, above</li>
+              {summary.shown !== undefined && <li><b>{summary.shown}</b> jobs for you, above{summary.newJobs ? ` (${summary.newJobs} posted since yesterday)` : ""}</li>}
             </ul>
           ) : <p className="muted">The morning routine hasn't run yet.</p>}
           <div className="row">

@@ -19,8 +19,7 @@ const FILTERS = ["all", "needs you", "sent", "replies"] as const;
 
 // Buttons, in plain words
 const ACTION: Record<string, [string, string]> = {
-  fill: ["Open & fill", "Opens the job in your own browser; the extension fills in what I prepared. You check it and press Submit."],
-  retry: ["Try again", "Prepares it again from the start."],
+  fill: ["Open & fill", "Opens the job in your own browser; press Fill this page in the extension if it isn't filled. You check it and press Submit."],
   "not-sent": ["It wasn't sent", "No confirmation email came: marks it as not sent, so you can send it in your browser."],
   sent: ["I sent it", "You already sent this one in your browser: marks it as sent."]
 };

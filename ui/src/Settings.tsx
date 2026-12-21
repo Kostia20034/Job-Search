@@ -126,16 +126,16 @@ export default function SettingsScreen() {
         <h2>Morning routine</h2>
         <label className="toggle"><input type="checkbox" checked={s.dailyRun.enabled} onChange={e => daily({ enabled: e.target.checked })} /> Run every morning by itself</label>
         <label>Time <input type="time" value={s.dailyRun.time} onChange={e => daily({ time: e.target.value })} /></label>
-        <label>Jobs to apply to each day (new jobs always come first)
+        <label>Older jobs to show on Today (new jobs are always shown, up to 30)
           <input type="number" min={0} max={30} value={s.dailyRun.applications} onChange={e => daily({ applications: Number(e.target.value) })} />
         </label>
         <label>How many of a job's skills must be on my resume (0 = any job): <b>{s.dailyRun.minScore}%</b>
           <input type="range" min={0} max={90} step={5} value={s.dailyRun.minScore} onChange={e => daily({ minScore: Number(e.target.value) })} />
         </label>
-        <label>Oldest job I pick, in days since it was posted (0 = any age)
+        <label>Oldest job I show, in days since it was posted (0 = any age)
           <input type="number" min={0} max={365} value={s.dailyRun.maxAgeDays} onChange={e => daily({ maxAgeDays: Number(e.target.value) })} />
         </label>
-        <p className="muted small">On days with few new jobs I pick fewer instead of filling up with old ones.</p>
+        <p className="muted small">The routine finds new jobs, scores them and checks your email. It applies to nothing: you choose on Today.</p>
         <p className="muted small">I never send applications: the extension fills them in your browser and you press Submit.</p>
       </section>
 

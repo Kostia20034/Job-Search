@@ -85,13 +85,10 @@ export type JobDetails = Job & { postedAt: string | null; locations: string[]; p
   haveSkills: string[]; missingSkills: string[] };
 
 // A Lever job the app prepared: the extension opens and fills it
-export function fillLever(applicationId: number) {
-  window.postMessage({ source: "job-hunter-ui", type: "fill-lever", applicationId }, location.origin);
-}
 export type Application = {
   id: number; company: string; title: string; url: string; platform: string; status: string;
   outcome: string | null; filled: number; required: number; updatedAt: string; submittedAt: string | null;
-  problem: string | null; coverLetter: boolean; actions: ("fill" | "retry" | "not-sent" | "sent")[];
+  problem: string | null; coverLetter: boolean; actions: ("fill" | "not-sent" | "sent")[];
 };
 export type Settings = {
   dailyRun: { enabled: boolean; time: string; applications: number;

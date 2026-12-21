@@ -1,20 +1,8 @@
 import { pool } from "../database/connection.js";
 
 // What the app does with an application when the user presses a button
-// in the web UI (Try again, "I sent it", "Not sent"). The app never
+// in the web UI ("I sent it", "It wasn't sent"). The app never
 // sends applications: the user submits in their own browser.
-
-// startWorker runs the preparation queue (used by Retry)
-// Only failed runs that never clicked submit go back to the queue
-async function requeueFailed(id: number) {
-  return pool.query(`
-    UPDATE applications
-    SET status = 'queued', last_error = NULL, updated_at = NOW()
-    WHERE id = $1 AND status = 'failed'
-      AND NOT COALESCE(form_data->'submission' ? 'clickedAt', FALSE)
-    RETURNING company_name
-  `, [id]);
-}
 
 // The user confirms no confirmation email arrived: the unconfirmed
 // attempt is kept in history and the application can be sent again
@@ -53,27 +41,13 @@ async function markSentByUser(id: number) {
   `, [id]);
 }
 
-let startWorkerRef: () => void = () => {};
-
-// The preparation queue, started again by Retry
-export function setStartWorker(start: () => void) {
-  startWorkerRef = start;
-}
-
 // Buttons in the web UI's Applications screen
 export async function applicationAction(
-  action: "retry" | "not-sent" | "sent",
+  action: "not-sent" | "sent",
   id: number
 ): Promise<{ ok: boolean; message: string }> {
   const found = await pool.query("SELECT 1 FROM applications WHERE id = $1", [id]);
   if (!found.rowCount) return { ok: false, message: "Application not found." };
-
-  if (action === "retry") {
-    const requeued = await requeueFailed(id);
-    if (!requeued.rowCount) return { ok: false, message: "This one can't be retried." };
-    startWorkerRef();
-    return { ok: true, message: "Back in the queue: I'll prepare it again." };
-  }
 
   if (action === "not-sent") {
     const reopened = await reopenNotSent(id);

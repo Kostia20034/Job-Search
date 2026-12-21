@@ -1,5 +1,4 @@
 import { pool } from "../database/connection.js";
-import { APP_PLATFORM_SQL } from "../database/applicationRepository.js";
 import { ELIGIBLE_JOB_SQL, NEW_JOB_SQL } from "../filters/eligibility.js";
 import { rankContext, rankJob, dropTwins, byScore } from "../filters/ranking.js";
 import { skillsIn } from "../filters/skills.js";
@@ -7,10 +6,12 @@ import { loadProfile } from "../auto_apply/profile.js";
 import { fetchJobDescription } from "../fetchers/jobDescriptionFetcher.js";
 import { updateJobDescription } from "../database/jobRepository.js";
 
-// Jobs shown on Today: the ones the user applies to through the Chrome
-// extension (Workday, Ashby and other company sites; Greenhouse and
-// Lever are picked by the daily run). Every new job (posted today or
-// yesterday) first, then the best older ones up to `fill`, each by score.
+// Jobs shown on Today, on every platform: the user picks which to apply
+// to and the Chrome extension fills them. Every new job (posted today or
+// yesterday, at most 30) first, then the best older ones up to `fill`,
+// each by score. Jobs below the lowest match score (Settings; 0 = off)
+// are left out; jobs whose skills are not known (many company sites)
+// stay, after the scored ones.
 
 export type TodayJob = {
   id: number;
@@ -31,17 +32,20 @@ const platformOf = (url: string): TodayJob["platform"] =>
   /myworkdayjobs\.com/i.test(url) ? "workday" : /ashbyhq\.com/i.test(url) ? "ashby"
     : /greenhouse\.io/i.test(url) ? "greenhouse" : /lever\.co/i.test(url) ? "lever" : "site";
 
-export async function todayJobs(fill = 10): Promise<TodayJob[]> {
+export async function todayJobs(fill?: number): Promise<TodayJob[]> {
   // Try the first ordered candidates before running the costly eligibility
   // checks on the whole board. Fall back if that window didn't fill the pool.
-  const maxAgeDays = (await loadProfile()).applicationInfo.dailyRun?.maxAgeDays ?? 0;
+  const daily = (await loadProfile()).applicationInfo.dailyRun;
+  const maxAgeDays = daily?.maxAgeDays ?? 0;
+  const minScore = daily?.minScore ?? 0;
+  const older = fill ?? daily?.applications ?? 10;
   async function pool60() {
     const query = (limit: number | null) => pool.query(`
     SELECT j.id, j.company_name, j.title, j.application_url, j.locations, ${NEW_JOB_SQL} AS is_new,
            j.job_analysis->'required_skills' AS required_skills, j.description
     FROM (
       SELECT j.*, ${NEW_JOB_SQL} AS fresh FROM jobs j
-      WHERE j.active AND NOT ${APP_PLATFORM_SQL}
+      WHERE j.active
         AND j.application_url ILIKE 'https://%'
         -- Settings, "Oldest job I pick" (0 = any age)
         AND ($2::int = 0 OR j.posted_at >= current_date - $2::int)
@@ -61,12 +65,13 @@ export async function todayJobs(fill = 10): Promise<TodayJob[]> {
   // Best fit first, new jobs before older ones
   const scored = dropTwins(rows)
     .map(r => ({ ...r, match: rankJob(r, context) }))
+    .filter(r => minScore <= 0 || r.match.score === null || r.match.score >= minScore)
     .sort((a, b) => Number(b.is_new) - Number(a.is_new) || byScore(a.match, b.match));
 
   const fresh = scored.filter(r => r.is_new).slice(0, 30);
-  const older = scored.filter(r => !r.is_new).slice(0, Math.max(0, fill - fresh.length));
+  const best = scored.filter(r => !r.is_new).slice(0, Math.max(0, older - fresh.length));
 
-  return [...fresh, ...older].map(toTodayJob);
+  return [...fresh, ...best].map(toTodayJob);
 }
 
 function toTodayJob(r: any): TodayJob {
@@ -176,13 +181,4 @@ export async function jobDetails(jobId: number) {
     haveSkills: required.filter(skill => !match.newSkills.includes(skill)).slice(0, 15),
     missingSkills: match.newSkills.slice(0, 15)
   };
-}
-
-// Counts for the morning message
-export async function todayCounts(): Promise<{ newJobs: number }> {
-  const row = (await pool.query(`
-    SELECT count(*)::int AS n FROM jobs j
-    WHERE ${ELIGIBLE_JOB_SQL} AND NOT ${APP_PLATFORM_SQL} AND ${NEW_JOB_SQL}
-  `)).rows[0];
-  return { newJobs: row.n };
 }

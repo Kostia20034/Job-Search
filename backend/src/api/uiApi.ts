@@ -11,7 +11,6 @@ import { pool } from "../database/connection.js";
 import { loadProfile } from "../auto_apply/profile.js";
 import { validSettings, saveSettings, type AppSettings } from "../settings.js";
 import { recordChoice } from "../database/jobChoices.js";
-import { queueChosenJob } from "../database/applicationRepository.js";
 import { todayJobs, savedJobs, restoreJob, jobDetails } from "./todayJobs.js";
 import { sentDetails } from "./sentDetails.js";
 import { lastEmailCheck } from "../services/gmailResponses.js";
@@ -35,11 +34,10 @@ type Json = (res: http.ServerResponse, status: number, body: unknown) => void;
 
 const actions: {
   daily?: () => Promise<void>;
-  prepare?: () => void;
   countdown?: (go: boolean) => boolean;
   replies?: () => Promise<{ checked: number; changed: unknown[] }>;
   restart?: () => Promise<{ ok: boolean; message: string }>;
-  application?: (action: "retry" | "not-sent" | "sent", id: number) => Promise<{ ok: boolean; message: string }>;
+  application?: (action: "not-sent" | "sent", id: number) => Promise<{ ok: boolean; message: string }>;
 } = {};
 
 let dailyRunning = false;
@@ -55,11 +53,10 @@ export function registerUiActions(next: typeof actions) {
 export type DailySummary = {
   at: string;
   jobsFound: number | null;
-  applying: number;
-  newApplying: number;
-  greenhouse: number;
-  lever: number;
-  extensionJobs: number;
+  // Jobs on Today after the routine, and how many of them were posted
+  // since yesterday
+  shown: number;
+  newJobs: number;
   replies: { company: string; outcome: string }[] | null;
 };
 
@@ -94,7 +91,7 @@ async function today() {
         WHERE r.outcome IN ('rejected', 'next_step', 'interview', 'assessment', 'offer')
         ORDER BY COALESCE(s.id::text, lower(COALESCE(r.company_hint, r.sender_domain))), r.outcome, r.received_at DESC
       ) t ORDER BY received_at DESC LIMIT 10`).then(r => r.rows).catch(() => []),
-    todayJobs(30)
+    todayJobs()
   ]);
   // Saved for later: shown in their own list; ones saved before
   // today come back at the top of the cards
@@ -116,20 +113,11 @@ async function skipJob(jobId: number) {
   return { ok: result.rowCount === 1 };
 }
 
-// Apply on Today: a Greenhouse or Lever job
-// is prepared now (Workday and company sites open in the browser)
+// Apply on Today: the job opens in the user's browser for the extension
+// to fill; it is listed under "Applied, not sent yet" until it is sent
 async function chooseJob(jobId: number) {
   await recordChoice(jobId, "apply");
-  const applicationId = await queueChosenJob(jobId);
-  if (applicationId) actions.prepare?.();
-  return { ok: true, queued: applicationId !== null, applicationId };
-}
-
-// Where a chosen job's preparation is (the UI then opens Lever jobs
-// for the extension to fill)
-async function applicationStatus(id: number) {
-  const row = (await pool.query(`SELECT status FROM applications WHERE id = $1`, [id])).rows[0];
-  return { status: row?.status ?? null };
+  return { ok: true };
 }
 
 // The filters, how many jobs they let through, and how many open jobs
@@ -171,10 +159,8 @@ async function applications() {
     coverLetter: r.has_letter === true,
     // Buttons this application offers right now
     actions: [
-      // Greenhouse: fill it in the user's own browser (the extension;
-      // also on a company page that shows the form in a frame)
-      ...(platformOf(r.application_url) === "greenhouse" && ["ready_for_review", "manual_review", "approved"].includes(r.status) ? ["fill"] : []),
-      ...(r.status === "failed" && !r.clicked ? ["retry"] : []),
+      // Open it in the user's own browser for the extension to fill
+      ...(["ready_for_review", "manual_review", "approved", "failed", "queued"].includes(r.status) ? ["fill"] : []),
       ...(r.status === "failed" && r.clicked ? ["not-sent"] : []),
       // Sent with the extension, but the thanks page was not seen
       ...(["manual_review", "ready_for_review", "approved"].includes(r.status) ? ["sent"] : [])
@@ -210,12 +196,11 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   const letter = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/cover-letter$/);
   const skip = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)\/skip$/);
   const choose = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)\/apply$/);
-  const appStatus = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/status$/);
   const later = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)\/later$/);
   const sentJob = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)\/sent$/);
   const restore = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)\/restore$/);
   const details = url.pathname.match(/^\/api\/ui\/jobs\/(\d+)$/);
-  const act = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/(retry|not-sent|sent)$/);
+  const act = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/(not-sent|sent)$/);
   const shown = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/details$/);
   const replied = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/reply$/);
   const coded = url.pathname.match(/^\/api\/ui\/codes\/(\d+)$/);
@@ -278,7 +263,6 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
     const job = (await pool.query(`SELECT application_url FROM jobs WHERE id = $1`, [Number(sentJob[1])])).rows[0];
     json(res, job ? 200 : 404, job ? await markTabSubmitted(job.application_url) : { result: "Job not found" });
   }
-  else if (req.method === "GET" && appStatus) json(res, 200, await applicationStatus(Number(appStatus[1])));
   else if (req.method === "POST" && later) json(res, 200, { ok: await recordChoice(Number(later[1]), "later") });
   else if (req.method === "POST" && restore) json(res, 200, await restoreJob(Number(restore[1])));
   else if (route === "GET /jobs/hidden") json(res, 200, { jobs: await savedJobs("hidden") });

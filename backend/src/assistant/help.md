@@ -17,14 +17,17 @@ services.
   The app then records it as sent (the site's thank-you page, "I
   submitted this" in the extension, or "I sent it" in Applications).
 
-## Which jobs the routine picks
-"How many of a job's skills must be on my resume" (Settings → Morning
-routine) skips jobs below that share, and jobs whose skills are not known
-(0 = any job). Places and job titles are chosen under "Which jobs I look
-for"; an empty title box means any title.
-"Oldest job I pick, in days" (14 at first, 0 = any age) keeps the morning
-routine and Today's list away from old postings; on days with few new
-jobs there are fewer.
+## Which jobs Today shows
+Today lists jobs on every site (Greenhouse, Lever, Workday, Ashby,
+company sites): every job posted today or yesterday (up to 30), then the
+best older ones, up to "Older jobs to show on Today" (Settings → Morning
+routine). The user picks which to apply to and how many.
+"How many of a job's skills must be on my resume" hides jobs below that
+share (0 = any job); jobs whose skills are not known ("?") stay, after
+the scored ones. Places and job titles are chosen under "Which jobs I
+look for"; an empty title box means any title.
+"Oldest job I show, in days" (14 at first, 0 = any age) keeps Today's
+list away from old postings.
 
 ## Screens
 - **Today**: the next step (what needs the user first), today's numbers,
@@ -34,9 +37,8 @@ jobs there are fewer.
   companies.
 - **Applications**: every application with a plain status. Filters: All,
   Needs you, Sent, Replies. Click a column name (Company, Job, Where,
-  Status, Reply, Updated) to sort; click it again to reverse. Buttons: Open & fill (opens a prepared
-  Greenhouse application in your Chrome, filled by the extension), Try
-  again (prepares a failed one again), I sent it (you sent it yourself),
+  Status, Reply, Updated) to sort; click it again to reverse. Buttons: Open & fill (opens it in your
+  Chrome; press "Fill this page" if it isn't filled), I sent it (you sent it yourself),
   It wasn't sent, Letter (reads the cover letter the app wrote). At the
   bottom, "Applied to jobs without the app? Add them": paste job links to
   save them as sent (the app never picks them), or remove ones added by
@@ -47,11 +49,7 @@ jobs there are fewer.
   to the next red field.
 - Changing an answer before it is sent (Applications, "Want to change an
   answer before it's sent?"): Answers shows every answer and its source.
-  Greenhouse: "Open & fill" opens the job in your own Chrome (also on the
-  company's own site) and the extension fills what the app prepared;
-  change anything and press Submit application there (the app records
-  it). Lever, Workday and company sites: change it in your browser
-  before the site's Submit. Changes are
+  Every site: change it in your browser before the site's Submit. Changes are
   remembered for the same question, except employer-specific, pay,
   location, legal consent and work-permission answers.
 - **More → Profile**: name, contact, address, school, latest job,
@@ -69,25 +67,18 @@ jobs there are fewer.
   profile is included.
 
 ## Statuses
-- Waiting: queued for preparation. Preparing: being filled now.
 - Ready to send: every required field is filled and checked.
 - Needs you: some questions need the user's answer. Open it, finish
   it, send it.
-- Sent: confirmed sent. Problem: something failed; "Try again".
+- Sent: confirmed sent. Problem: something failed; Open & fill to do it
+  in the browser.
 - Closed: the job is gone, or the user skipped it, or not eligible.
 
 ## How applying works per site
-- **Greenhouse**: the app fills and checks everything in a hidden browser.
-  Press Open & fill in Applications: the extension fills it in your
-  Chrome; check it and press Submit. A cover
-  letter is written when the form has a cover letter field.
-  A Greenhouse job you opened yourself (from Handshake or a company's
-  link): press "Fill this page" in the extension, check it, press Submit;
-  it is recorded by itself when Greenhouse says thanks. If you already
-  applied, the extension's box says so.
-- **Lever**: the app prepares the answers; the Chrome extension fills the
-  page in the user's own Chrome; the user presses Submit. A Lever job you
-  opened yourself: "Fill this page" fills it too.
+- **Greenhouse and Lever**: press Apply on Today. The job opens in your
+  Chrome; press "Fill this page" in the extension (Lever moves on to the
+  form first), check it, press Submit. It is recorded by itself when the
+  site says thanks. If you already applied, the extension's box says so.
 - **Workday**: press Apply on Today; the extension signs in (makes an
   account if needed) and fills every step. The user clicks Sign In /
   Create Account, Next on each step, and Submit. CAPTCHAs are always for the user.
@@ -124,21 +115,15 @@ jobs there are fewer.
   types it in the page (or in the app's code box if asked).
 
 ## The morning routine
-Every morning at the set time (Settings) the app finds new jobs, picks
-up to the set number (new ones first, every job posted today or
-yesterday is included even beyond the number, up to 30), prepares
-Greenhouse and Lever applications, and lists Workday and company-site
-jobs on Today. "Run morning routine now" starts it at any time, and
-then counts as today's run (the scheduled one is skipped). At the set
-time Today first shows "Morning routine starts in 1:00" with Start now
-and Cancel today's run. The PC must be on (the app starts by itself when
-Windows starts).
-While it runs, Today shows what it is doing (finding jobs, reading
-descriptions, picking, checking email, filling applications), how many
-applications are ready, which company is being filled, and about when
-all will be ready (an estimate from how long the last ones took). When
-the batch is done the phone gets one note ("Your applications are
-ready": how many are ready, will be sent, need you or didn't work).
+Every morning at the set time (Settings) the app finds new jobs, reads
+their descriptions for the match score, and checks email for company
+replies. It applies to nothing: the jobs are on Today for the user to
+pick. "Run morning routine now" starts it at any time, and then counts
+as today's run (the scheduled one is skipped). At the set time Today
+first shows "Morning routine starts in 1:00" with Start now and Cancel
+today's run. The PC must be on (the app starts by itself when Windows
+starts). While it runs, Today shows the step (finding jobs, reading
+descriptions, checking email). The phone gets one short morning note.
 
 ## Match score
 The share of the job's skills that are on the resume, 0-100. Nothing else

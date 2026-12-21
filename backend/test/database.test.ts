@@ -7,7 +7,7 @@
 // any other name and never touches the app's own database.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { copyFile, mkdtemp, readFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import pg from "pg";
@@ -143,6 +143,33 @@ test("Today leaves old company-site jobs out too", { skip }, async () => {
     assert.deepEqual(await shown(), [true, true, false]);
     await client.query(`INSERT INTO settings (name, value) VALUES ('app', '{"dailyRun": {"maxAgeDays": 0}}')`);
     assert.deepEqual(await shown(), [true, true, true]);
+  } finally {
+    back();
+    await client.query("DELETE FROM settings WHERE name = 'app'");
+  }
+});
+
+// Today lists every platform (the routine no longer prepares Greenhouse
+// and Lever); a known low score is left out, an unknown one stays
+test("Today lists Greenhouse and Lever jobs and leaves out low scores", { skip }, async () => {
+  const { todayJobs } = await import("../src/api/todayJobs.js");
+  const back = await useExampleProfile();
+  try {
+    await writeFile("resume.txt", "Projects in Python, React and SQL.");
+    const good = await addJob("GoodFit", "Software Engineer Intern", ["Chicago, IL"], { description: "You will use Python, React and SQL." });
+    const poor = await addJob("PoorFit", "Software Engineer Intern", ["Chicago, IL"], { description: "You will use Rust, Go and Kubernetes." });
+    const unknown = await addJob("NoSkills", "Software Engineer Intern", ["Chicago, IL"]);
+    await client.query("UPDATE jobs SET posted_at = current_date, application_url = $2 WHERE id = $1",
+      [unknown, `https://jobs.lever.co/noskills/${unknown}`]);
+    await client.query("UPDATE jobs SET posted_at = current_date WHERE id = ANY($1::bigint[])", [[good, poor]]);
+    await client.query(`INSERT INTO settings (name, value) VALUES ('app', '{"dailyRun": {"minScore": 50}}')`);
+    const list = await todayJobs(30);
+    const ids = list.map(j => String(j.id));
+    assert.ok(ids.includes(good), "a Greenhouse job that fits is shown");
+    assert.ok(!ids.includes(poor), "a known low score is left out");
+    assert.ok(ids.includes(unknown), "a Lever job with unknown skills stays");
+    assert.ok(ids.indexOf(good) < ids.indexOf(unknown), "scored jobs come first");
+    assert.equal(list.find(j => String(j.id) === unknown)?.platform, "lever");
   } finally {
     back();
     await client.query("DELETE FROM settings WHERE name = 'app'");

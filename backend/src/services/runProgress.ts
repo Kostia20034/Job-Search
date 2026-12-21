@@ -3,7 +3,7 @@
 // done, which company is being filled and about when all will be
 // ready. In memory only (a restart starts it again).
 
-export type RoutineStep = "jobs" | "descriptions" | "picking" | "replies";
+export type RoutineStep = "jobs" | "descriptions" | "replies";
 
 // Until one application finishes in this process, one is guessed to
 // take this long (most take 1-3 minutes, mostly waiting for AI)

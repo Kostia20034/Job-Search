@@ -57,13 +57,22 @@ quota or fails is skipped for the rest of the run.
 **Why:** anyone can use the app without paying; no single provider's
 limits stop a run.
 
-## Preparation never waits for the user
+## The morning routine only finds and scores jobs
 
-Preparation fills, verifies and saves, then closes the browser. It never
-stops to ask a question. Anything missing is recorded for review.
+The morning routine finds new jobs, reads their descriptions for the
+match score and checks email for replies. It queues and prepares
+nothing. Today lists jobs on every site (Greenhouse and Lever too): new
+ones first, then the best older ones up to "Older jobs to show on
+Today". The user chooses which and how many; Apply opens the job and the
+extension fills it ("Fill this page"). Jobs below the lowest match score
+are hidden; jobs whose skills are unknown stay, after the scored ones.
+"Try again" is replaced by "Open & fill".
 
-**Why:** the user should only review, approve and send, at a time that
-suits them, not answer questions one by one.
+**Why:** the user wants to pick every job they apply to. Preparing in a
+hidden browser was slow, fragile and hard to test, and its answers were
+only drafts the user had to check anyway. Unknown scores stay because
+most company sites have no description the app can read, and hiding them
+would empty Today. Replaces "Preparation never waits for the user".
 
 ## The app never sends; the user presses Submit
 
@@ -261,8 +270,7 @@ and some companies (Relay) hide the form behind their own site.
 
 A routine started by hand counts as today's run, and only one runs at a
 time. The scheduled run first shows a one-minute countdown on Today with
-Start now and Cancel today's run. While it runs, Today shows each step,
-how many applications are ready and about when all will be.
+Start now and Cancel today's run. While it runs, Today shows each step.
 
 **Why:** pressing the button early and then the schedule both ran, and
 queued a second batch. The user should see what the app is doing and be
@@ -358,9 +366,9 @@ did you hear" read the Country list left open by another field.
 
 ## The morning routine doesn't pick old jobs
 
-The routine and Today's list show only jobs posted in the last 14 days (Settings →
-Morning routine, "Oldest job I pick"; 0 = any age). On a day with few
-new jobs it prepares fewer than the daily number.
+Today's list shows only jobs posted in the last 14 days (Settings →
+Morning routine, "Oldest job I show"; 0 = any age). On a day with few
+new jobs the list is shorter.
 
 **Why:** it can prepare only Greenhouse and Lever jobs, few of those are
 new, and it filled the rest of the day's number with postings that were
