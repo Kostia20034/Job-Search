@@ -354,10 +354,20 @@ submitted, only after the user clicked Apply or Submit there. No new
 list after the morning run: Today's cards already are the jobs the app
 can't send itself.
 
+LinkedIn works the same way (since 2026-12-21): after the user allows
+www.linkedin.com in the popup, LinkedIn's "Your application was sent"
+after the user's own Submit (Easy Apply) records the job. LinkedIn jobs
+are saved as linkedin.com/jobs/view/<id>, also when picked from a list
+(?currentJobId=). The Company / Job title boxes show on every company
+page, empty when the page can't be read, so the user can type them.
+
 **Why:** a job recorded from its link alone had no real company (a
 Handshake link gave "Jobs"), so company emails never matched it. Reading
 the page needs no Handshake login or automation, and Handshake is only
-read after the user allows it.
+read after the user allows it. LinkedIn is only read, never clicked or
+filled (its rules forbid automation), and only on the user's
+permission; jobs picked from one list share the address /jobs/search, so
+without the job's id they would be recorded as one.
 
 ## "Fill this page" works inside frames
 

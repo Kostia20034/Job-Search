@@ -32,7 +32,8 @@
   <div id="page" class="muted" style="white-space:pre-line">…</div>
   <button id="fillPage" class="big fill">✍️ Fill this page</button>
   <!-- The job as read from the page; recorded with "I submitted this" so
-       the company's emails match it. Editable when the guess is wrong. -->
+       the company's emails match it. Editable when the guess is wrong,
+       empty to type into when the page can't be read. -->
   <div id="job" hidden>
     <label class="muted" for="jobCompany">Company</label>
     <input id="jobCompany" maxlength="120">
@@ -40,7 +41,7 @@
     <input id="jobTitle" maxlength="120">
   </div>
   <button id="submitted" class="big done">✅ I submitted this</button>
-  <button id="handshake" hidden>Record Handshake applications by themselves</button>
+  <button id="watch" hidden></button>
 
   <hr>
   <button id="openNewWorkday" hidden></button>

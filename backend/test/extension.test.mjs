@@ -731,6 +731,10 @@ test("the job's company and title are read from its page", async () => {
       { company: "Acme Robotics", title: "Software Engineer Intern", location: "Chicago, IL" });
     assert.deepEqual(await read("https://app.joinhandshake.com/stu/jobs/123", `<h1>Data Analyst Intern</h1><a href="/e/555">Initech</a>`),
       { company: "Initech", title: "Data Analyst Intern", location: "" });
+    assert.deepEqual(await read("https://www.linkedin.com/jobs/view/4100000001/", `<title>Software Engineer Intern | Acme | LinkedIn</title>
+      <main><div class="job-details-jobs-unified-top-card__job-title"><h1>Software Engineer Intern</h1></div>
+      <div class="job-details-jobs-unified-top-card__company-name"><a href="/company/acme/">Acme Robotics</a></div></main>`),
+      { company: "Acme Robotics", title: "Software Engineer Intern", location: "" });
     assert.deepEqual(await read("https://jobs.globex.com/posting/7", `<title>Backend Engineer | Globex</title>`),
       { company: "Globex", title: "Backend Engineer", location: "" });
   } finally {
@@ -738,11 +742,12 @@ test("the job's company and title are read from its page", async () => {
   }
 });
 
-// Handshake: after the user's Apply, Handshake's "submitted" message
-// records the job (once), with the job as it was before the page changed
-test("Handshake's submitted message records the job", async () => {
+// Handshake and LinkedIn: after the user's Apply, the site's "submitted /
+// sent" message records the job (once), with the job as it was before the
+// page changed
+test("Handshake's and LinkedIn's submitted messages record the job", async () => {
   const jobInfo = await readFile(new URL("../../extension/job-info.js", import.meta.url), "utf8");
-  const handshake = await readFile(new URL("../../extension/handshake.js", import.meta.url), "utf8");
+  const handshake = await readFile(new URL("../../extension/applied-watch.js", import.meta.url), "utf8");
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
@@ -760,7 +765,25 @@ test("Handshake's submitted message records the job", async () => {
     assert.deepEqual(await page.evaluate("sent"), []);
     await page.click("button");
     await page.waitForTimeout(400);
-    assert.deepEqual(await page.evaluate("sent"), [{ type: "handshake-applied", info: { company: "Initech", title: "Data Analyst Intern", location: "" } }]);
+    assert.deepEqual(await page.evaluate("sent"), [{ type: "site-applied", info: { company: "Initech", title: "Data Analyst Intern", location: "" } }]);
+
+    // LinkedIn Easy Apply beside a job list: the job's top card, then
+    // "Your application was sent to <company>"; without a company on the
+    // card, the message names it
+    for (const [card, job] of [[`<a href="/company/acme">Acme Robotics</a>`, 1], ["", 2]]) {
+      await page.route("https://www.linkedin.com/**", r => r.fulfill({ contentType: "text/html", body: `
+        <main><div class="jobs-search__job-details"><h1>Software Engineer Intern</h1>${card}</div>
+        <button aria-label="Submit application" onclick="setTimeout(() => document.body.append(Object.assign(document.createElement('h2'), { textContent: 'Your application was sent to Acme Robotics!' })), 50)"><span>Submit application</span></button></main>
+        <script>window.sent = []; window.chrome = { runtime: { sendMessage: m => sent.push(m) } };</script>` }));
+      // Another job from the same list, in the same tab
+      await page.goto(`https://www.linkedin.com/jobs/search/?currentJobId=410000000${job}`);
+      await page.addScriptTag({ content: jobInfo });
+      await page.addScriptTag({ content: handshake });
+      await page.click("button span");
+      await page.waitForTimeout(300);
+      assert.deepEqual(await page.evaluate("sent"), [{ type: "site-applied", info: { company: "Acme Robotics", title: "Software Engineer Intern", location: "" } }]);
+      await page.unroute("https://www.linkedin.com/**");
+    }
   } finally {
     await browser.close();
   }

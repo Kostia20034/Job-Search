@@ -27,8 +27,8 @@ function describePage() {
     workday: "Workday: I fill each step by myself (panel on the page).",
     lever: leverApp ? `Lever: ${leverApp.company}, prepared by the app.` : "Lever: I fill your details, resume and the questions I can. You press Submit.",
     greenhouse: "Greenhouse: I fill your details, resume and the questions I can. You press Submit.",
-    site: /(^|\.)joinhandshake\.com$/.test(host)
-      ? "Handshake: apply on Handshake yourself. Check the company and title below; they're recorded so the company's emails match."
+    site: watchedSite()
+      ? `${watchedSite().name}: apply there yourself, then press "I submitted this". Check the company and title below; they're recorded so the company's emails match.`
       : `${host}: I fill your details, resume and the questions I can.`,
     none: "Open a job application page first."
   }[k];
@@ -36,7 +36,8 @@ function describePage() {
   $("fillPage").disabled = k === "workday" || k === "none";
   $("submitted").disabled = !filledHere && k === "none";
   // Company and title boxes for a page the app doesn't know yet
-  $("job").hidden = k !== "site" || Boolean(filledHere) || !pageJob;
+  // (empty boxes to type into when the page can't be read)
+  $("job").hidden = k !== "site" || Boolean(filledHere);
   if (filledHere) {
     const where = filledHere.company || new URL(filledHere.url).hostname.replace(/^www\./, "");
     $("page").textContent = `${text}\nFilled in this tab: ${where}. Sent it? Press "I submitted this", even after the page changed.`;
@@ -141,7 +142,7 @@ const showNothing = () => { $("nothing").hidden = !$("openNewWorkday").hidden ||
   });
   readPageJob();
   readFrameSites();
-  showHandshake();
+  showWatch();
   load();
 })();
 
@@ -180,16 +181,25 @@ async function readFrameSites() {
   }
 }
 
-// On Handshake: the site permission that lets the extension see
-// Handshake's "application submitted" message and record it by itself
-const HANDSHAKE = { origins: ["https://*.joinhandshake.com/*"] };
-async function showHandshake() {
-  if (!/(^|\.)joinhandshake\.com$/.test(tab?.url ? new URL(tab.url).hostname : "")) return;
-  $("handshake").hidden = await chrome.permissions.contains(HANDSHAKE);
+// On Handshake or LinkedIn: the site permission that lets the extension
+// see the site's "application submitted / sent" message and record the
+// job by itself
+const WATCHED = [
+  { name: "Handshake", host: /(^|\.)joinhandshake\.com$/, origins: ["https://*.joinhandshake.com/*"] },
+  { name: "LinkedIn", host: /(^|\.)linkedin\.com$/, origins: ["https://www.linkedin.com/*"] }
+];
+const watchedSite = () => WATCHED.find(s => s.host.test(tab?.url ? new URL(tab.url).hostname : ""));
+async function showWatch() {
+  const site = watchedSite();
+  if (!site) return;
+  $("watch").textContent = `Record ${site.name} applications by themselves`;
+  $("watch").hidden = await chrome.permissions.contains({ origins: site.origins });
 }
-$("handshake").addEventListener("click", async () => {
-  if (!await chrome.permissions.request(HANDSHAKE)) return say("Not turned on. \"I submitted this\" still records Handshake jobs.");
-  chrome.runtime.sendMessage({ type: "handshake-on" });
-  $("handshake").hidden = true;
-  say("On. Reload the Handshake page; after you apply there, the job is recorded by itself.");
+$("watch").addEventListener("click", async () => {
+  const site = watchedSite();
+  if (!site) return;
+  if (!await chrome.permissions.request({ origins: site.origins })) return say(`Not turned on. "I submitted this" still records ${site.name} jobs.`);
+  chrome.runtime.sendMessage({ type: "watch-on" });
+  $("watch").hidden = true;
+  say(`On. Reload the ${site.name} page; after you apply there, the job is recorded by itself.`);
 });

@@ -109,9 +109,11 @@ job was posted and its top 5 missing skills.
   then open the extension. It shows the company and job title it read
   from the page (fix them if they're wrong) and "I submitted this" records
   the job with them, so the company's emails are matched to it (tests,
-  interviews, rejections). On Handshake the popup offers "Record Handshake
-  applications by themselves": once allowed, Handshake's "application
-  submitted" message records the job after you press its Submit.
+  interviews, rejections). If it can't read them, the boxes are empty:
+  type them in. On Handshake and LinkedIn the popup offers "Record
+  Handshake / LinkedIn applications by themselves": once allowed, the
+  site's "application submitted / sent" message (LinkedIn Easy Apply)
+  records the job after you press its Submit.
 - Email codes: Workday and others sometimes email a code. The user
   types it in the page.
 

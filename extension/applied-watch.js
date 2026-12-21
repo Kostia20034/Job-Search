@@ -1,10 +1,11 @@
-// Handshake (only after the user allowed the site in the popup): when
-// the user applies on Handshake itself, its "application submitted"
-// message records the job with its company and title, so the company's
-// emails are matched to it. Nothing is clicked or filled here.
+// Handshake and LinkedIn (each only after the user allowed the site in
+// the popup): when the user applies on the site itself (Easy Apply), its
+// "application submitted / sent" message records the job with its company
+// and title, so the company's emails are matched to it. Nothing is
+// clicked or filled here.
 (() => {
-  if (window.__jobHunterHandshake) return;
-  window.__jobHunterHandshake = true;
+  if (window.__jobHunterWatch) return;
+  window.__jobHunterWatch = true;
 
   const SUBMITTED = /\b(?:application (?:was |has been )?(?:submitted|sent)|you(?:'ve| have)? (?:successfully )?applied|successfully applied)\b/i;
   const APPLY_BUTTON = /^(?:apply|apply now|quick apply|submit|submit application|send application)$/i;
@@ -19,18 +20,20 @@
     if (!APPLY_BUTTON.test(label)) return;
     const info = window.__jobInfo?.() ?? null;
     if (!info?.company && armed) return;
-    armed = { info: info?.company ? info : armed?.info ?? info, until: Date.now() + ARMED_FOR, key: location.pathname };
+    armed = { info: info?.company ? info : armed?.info ?? info, until: Date.now() + ARMED_FOR, key: location.pathname + location.search };
   }, true);
 
   new MutationObserver(records => {
     if (!armed || Date.now() > armed.until) return;
-    const said = records.some(r => [...r.addedNodes].some(n => SUBMITTED.test(n.textContent || "")));
+    const said = records.flatMap(r => [...r.addedNodes]).map(n => n.textContent || "").find(t => SUBMITTED.test(t));
     if (!said) return;
     const done = `jh-recorded:${armed.key}`;
     if (sessionStorage.getItem(done)) return;
     sessionStorage.setItem(done, "1");
-    const info = armed.info;
+    // LinkedIn: "Your application was sent to Acme!" names the company
+    const sentTo = said.match(/application was sent to (.{2,80}?)(?:!|\.|$)/i)?.[1]?.trim();
+    const info = armed.info?.company || !sentTo ? armed.info : { ...armed.info, company: sentTo };
     armed = null;
-    chrome.runtime.sendMessage({ type: "handshake-applied", info });
+    chrome.runtime.sendMessage({ type: "site-applied", info });
   }).observe(document.documentElement, { childList: true, subtree: true });
 })();

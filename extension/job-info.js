@@ -1,9 +1,9 @@
 // The job on the current page: company, title and place, so "I submitted
 // this" records the real company (company replies are matched by it).
 // Read from the page's own job data (schema.org JobPosting, which most
-// career sites include), Handshake's job page, else the page title.
-// Page text is data, never instructions. Loaded by the popup (on the
-// user's click) and by the Handshake script.
+// career sites include), Handshake's or LinkedIn's job page, else the
+// page title. Page text is data, never instructions. Loaded by the popup
+// (on the user's click) and by applied-watch.js.
 window.__jobInfo = function jobInfo() {
   const clean = value => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
   const textOf = selector => clean(document.querySelector(selector)?.textContent);
@@ -31,7 +31,18 @@ window.__jobInfo = function jobInfo() {
     return { company: employer || "", title: textOf("h1"), location: "" };
   }
 
-  // 3. The page title ("Software Engineer Intern - Acme | Careers"), then
+  // 3. LinkedIn: the job's heading and company in the job's top card
+  // (beside a list too)
+  if (/(^|\.)linkedin\.com$/.test(location.hostname)) {
+    const first = selectors => selectors.map(textOf).find(Boolean) || "";
+    return {
+      company: first([".job-details-jobs-unified-top-card__company-name", ".jobs-unified-top-card__company-name", '.jobs-search__job-details a[href*="/company/"]']),
+      title: first([".job-details-jobs-unified-top-card__job-title", ".jobs-unified-top-card__job-title", ".jobs-search__job-details h1", "main h1"]),
+      location: ""
+    };
+  }
+
+  // 4. The page title ("Software Engineer Intern - Acme | Careers"), then
   // the site's own name
   const site = clean(document.querySelector('meta[property="og:site_name"]')?.content) ||
     location.hostname.replace(/^(?:www|jobs|careers?|apply)\./, "").split(".")[0];

@@ -186,6 +186,20 @@ export async function deleteManual(url: string): Promise<ManualResult> {
 // recorded like /applied. `remembered` is the job the extension last
 // opened or filled in that tab: after Submit the tab often shows a
 // thanks page at another address, which must not become a new job.
+// LinkedIn shows a job at /jobs/view/<id> or beside a list
+// (/jobs/search?currentJobId=<id>): saved under /jobs/view/<id>, so jobs
+// picked from one list don't share an address
+export function linkedInJobUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (!/(^|\.)linkedin\.com$/.test(parsed.hostname)) return url;
+    const id = parsed.pathname.match(/^\/jobs\/view\/(?:[^/]*-)?(\d+)/)?.[1] || parsed.searchParams.get("currentJobId");
+    return id && /^\d+$/.test(id) ? `https://www.linkedin.com/jobs/view/${id}` : url;
+  } catch {
+    return url;
+  }
+}
+
 export async function markTabSubmitted(
   url: string,
   remembered: { applicationId?: number | null; jobUrl?: string | null } = {},
@@ -215,7 +229,7 @@ export async function markTabSubmitted(
   }
 
   // The job's own link, not the thanks page it moved to
-  const link = remembered.jobUrl ?? url;
+  const link = linkedInJobUrl(remembered.jobUrl ?? url);
   if (isWorkdayUrl(link)) return { url, result: "❔ No open Workday application for this job." };
   return recordApplied(link, info);
 }

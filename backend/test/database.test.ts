@@ -317,4 +317,11 @@ test("a job applied to elsewhere keeps the company and title from its page", { s
   // Without page info: guessed from the link, as before
   const other = await markTabSubmitted("https://careers.example.com/jobs/42");
   assert.match(other.result, /Jobs: recorded/);
+  // LinkedIn jobs picked from one list are different jobs
+  const first = await markTabSubmitted("https://www.linkedin.com/jobs/search/?currentJobId=4100000001&keywords=intern", {}, { company: "Acme", title: "Intern A" });
+  const second = await markTabSubmitted("https://www.linkedin.com/jobs/search/?currentJobId=4100000002&keywords=intern", {}, { company: "Globex", title: "Intern B" });
+  assert.match(first.result, /Acme — Intern A: recorded/);
+  assert.match(second.result, /Globex — Intern B: recorded/);
+  const linked = (await client.query(`SELECT application_url FROM submissions WHERE application_url LIKE 'https://www.linkedin.com/%' ORDER BY application_url`)).rows.map(r => r.application_url);
+  assert.deepEqual(linked, ["https://www.linkedin.com/jobs/view/4100000001", "https://www.linkedin.com/jobs/view/4100000002"]);
 });
