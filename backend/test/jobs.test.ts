@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { requiresClearance } from "../src/filters/eligibility.js";
 import { matchJob, onResume } from "../src/filters/matchScore.js";
 import { serverOf } from "../src/services/candidateDescriptions.js";
+import { jobPostingDescription } from "../src/fetchers/pageFetcher.js";
 import { jobKey } from "../src/database/manualApplications.js";
 import { cleanTitle, smartRecruitersCompany, boardTitle } from "../src/api/pageApplications.js";
 import { skillsIn } from "../src/filters/skills.js";
@@ -109,3 +110,14 @@ test("Today's filter bar keeps only known values", () => {
   assert.deepEqual([cleanJobFilters({}).usOnly, cleanJobFilters({ usOnly: false }).usOnly, cleanJobFilters({ hideClearance: false }).hideClearance], [true, false, false]);
 });
 
+
+// Company sites: the posting block search engines read (JSON-LD), also
+// inside @graph or a list; pages without one give nothing
+test("job description from a company page's posting block", () => {
+  const page = (ld: unknown) => `<html><head><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body>Apply</body></html>`;
+  assert.equal(jobPostingDescription(page({ "@type": "JobPosting", description: "<p>Use <b>Python</b> and SQL.</p>" })), "Use Python and SQL.");
+  assert.equal(jobPostingDescription(page({ "@graph": [{ "@type": "Organization" }, { "@type": ["JobPosting"], description: "React" }] })), "React");
+  assert.equal(jobPostingDescription(page([{ "@type": "BreadcrumbList" }, { "@type": "JobPosting", description: "Go" }])), "Go");
+  assert.equal(jobPostingDescription(page({ "@type": "Organization", description: "We make chips" })), null);
+  assert.equal(jobPostingDescription('<script type="application/ld+json">{broken</script>'), null);
+});

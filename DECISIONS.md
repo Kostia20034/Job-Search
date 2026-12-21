@@ -481,3 +481,19 @@ applied to and the same job posted twice are not shown.
 **Why:** the user decides which jobs they want, and friends may look in other
 countries or hold a clearance. On by default, so nobody's list changes by
 itself.
+
+## Job descriptions from more sites, asked for politely
+
+Descriptions (for the match score and missing skills) now also come from
+SmartRecruiters' public postings API and, on any other company site, from
+the posting block in the page that search engines read (JSON-LD
+JobPosting). Every request names the app ("CS-Basher/1.0") and a language,
+and Workday is asked at most once every 2 seconds per server. No browser
+and no disguise: a page that builds itself with scripts stays without a
+score.
+
+**Why:** with jobs newest first, only 2 of 51 jobs on Today had a score.
+Company sites were never read, and Workday answered every request without
+a name with "429 Too Many Requests". In a test, the same Workday requests
+with the app's name were answered.
+

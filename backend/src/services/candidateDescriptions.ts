@@ -4,7 +4,8 @@ import { ELIGIBLE_JOB_SQL, NEW_JOB_SQL } from "../filters/eligibility.js";
 import { fetchJobDescription } from "../fetchers/jobDescriptionFetcher.js";
 
 // Descriptions for the jobs about to be shown or applied to (newest first), for match scores and cover letters. Public job-board
-// APIs only (Greenhouse, Lever, Ashby, Workday): no browser, no AI.
+// APIs (Greenhouse, Lever, Ashby, Workday, SmartRecruiters), else the
+// posting block in the company's page: no browser, no AI.
 
 const TIMEOUT = 15000;
 
@@ -33,7 +34,6 @@ export async function fetchCandidateDescriptions(limit = 80): Promise<{ saved: n
       AND j.description IS NULL
       AND j.application_url ILIKE 'https://%'
       AND (j.description_failed_at IS NULL OR j.description_failed_at < NOW() - INTERVAL '7 days')
-      AND j.application_url ~* '(greenhouse\\.io|lever\\.co|ashbyhq\\.com|myworkdayjobs\\.com|myworkdaysite\\.com)/'
     ORDER BY ${NEW_JOB_SQL} DESC, j.posted_at DESC NULLS LAST
     LIMIT 1000
   `);
@@ -44,10 +44,19 @@ export async function fetchCandidateDescriptions(limit = 80): Promise<{ saved: n
   // others go on. Such jobs don't use up the limit.
   const blocked = new Set<string>();
 
+  // Workday limits fast readers: at most one request every 2 seconds
+  // per Workday server
+  const lastAsked = new Map<string, number>();
+
   for (const job of rows) {
     if (saved + failed >= limit) break;
     const server = serverOf(job.application_url);
     if (blocked.has(server)) continue;
+    if (server.includes("myworkday")) {
+      const wait = (lastAsked.get(server) ?? 0) + 2000 - Date.now();
+      if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+      lastAsked.set(server, Date.now());
+    }
     try {
       const description = await withTimeout(fetchJobDescription(job.application_url));
       await updateJobDescription(job.id, description);

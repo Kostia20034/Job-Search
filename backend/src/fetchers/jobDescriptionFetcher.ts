@@ -3,6 +3,8 @@ import { fetchGreenhouse } from "./greenhouseFetcher.js";
 import { fetchAshby } from "./ashbyFetcher.js";
 import { fetchLever } from "./leverFetcher.js";
 import { fetchWorkday } from "./workdayFetcher.js";
+import { fetchSmartRecruiters } from "./smartRecruitersFetcher.js";
+import { fetchJobPage } from "./pageFetcher.js";
 
 export async function fetchJobDescription(url: string): Promise<string> {
     const parsedUrl = new URL(url);
@@ -39,10 +41,15 @@ export async function fetchJobDescription(url: string): Promise<string> {
     ) {
 
         fetcher = fetchWorkday;
-    }
 
-    if (!fetcher) {
-        throw new Error("No platform API available");
+    } else if (hostname === "jobs.smartrecruiters.com") {
+
+        fetcher = fetchSmartRecruiters;
+
+    } else {
+
+        // Any other site: the posting block in the page, when it has one
+        fetcher = fetchJobPage;
     }
 
     const description = await fetcher(parsedUrl);

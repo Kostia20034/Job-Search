@@ -1,5 +1,6 @@
 
 import { htmlToText } from "./htmlToText.js";
+import { FETCH_HEADERS } from "./request.js";
 
 export async function fetchWorkday(url: URL): Promise<string> {
     const hostname = url.hostname.toLowerCase();
@@ -43,7 +44,7 @@ export async function fetchWorkday(url: URL): Promise<string> {
         `${url.origin}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/${jobParts.join("/")}`;
 
     const response = await fetch(apiUrl, {
-        headers: { Accept: "application/json" },
+        headers: { ...FETCH_HEADERS, Accept: "application/json" },
         signal: AbortSignal.timeout(15000)
     });
 
