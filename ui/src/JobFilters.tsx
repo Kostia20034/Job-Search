@@ -30,11 +30,8 @@ export function FilterBar({ onChange }: { onChange: () => void }) {
     show(v);
     onChange();
   };
-  // Neither type ticked would show nothing: the other one stays on
-  const toggleType = (type: string) => {
-    const types = filters.types.includes(type) ? filters.types.filter(t => t !== type) : [...filters.types, type];
-    if (types.length) void save({ types });
-  };
+  // One job type, or both
+  const both = filters.types.length > 1;
   // Typed text is used on Search or Enter
   const typed = (key: "place" | "keyword") => ({
     value: text[key],
@@ -50,9 +47,14 @@ export function FilterBar({ onChange }: { onChange: () => void }) {
       <select aria-label="Date posted" value={filters.days} onChange={e => void save({ days: Number(e.target.value) })}>
         {DAYS.map(([d, label]) => <option key={d} value={d}>{label}</option>)}
       </select>
-      {TYPES.map(([t, label]) => (
-        <label key={t} className="toggle"><input type="checkbox" checked={filters.types.includes(t)} onChange={() => toggleType(t)} /> {label}</label>
-      ))}
+      <div className="chips segmented" role="radiogroup" aria-label="Job type">
+        {TYPES.map(([t, label]) => (
+          <button key={t} role="radio" aria-checked={!both && filters.types.includes(t)} disabled={both}
+            className={!both && filters.types.includes(t) ? "chip active" : "chip"} onClick={() => void save({ types: [t] })}>{label}</button>
+        ))}
+      </div>
+      <label className="toggle"><input type="checkbox" checked={both}
+        onChange={e => void save({ types: e.target.checked ? TYPES.map(([t]) => t) : [TYPES[0][0]] })} /> Both</label>
       <button className="primary" onClick={() => void save({})}>Search</button>
       {problem && <span className="warn small">{problem}</span>}
     </section>
