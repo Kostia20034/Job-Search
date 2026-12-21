@@ -63,9 +63,9 @@ Press **Done**.
 **Email (optional, any time later):** More → Settings → **Connect Gmail**.
 Pick your Gmail and press **Allow**. If Google says the app isn't
 verified, press **Advanced → Go to CS Basher**. The app then reads
-verification codes and company replies by itself (read-only; it never
-sends or deletes email). Without it, paste codes in the box the app
-shows, and mark replies in Applications.
+Workday sign-up links and company replies by itself (read-only; it never
+sends or deletes email). Without it, open those emails yourself and mark
+replies in Applications.
 
 ## 3. Add the Chrome extension
 
@@ -80,12 +80,12 @@ It connects to the app by itself the next time you open the app.
 
 ## Every day
 
-- In the morning the app finds new jobs and prepares applications.
-- **Today** shows the next step and the jobs picked for you: **Apply**,
-  **Later** or **Not for me**.
-- **Applications** shows what needs you.
-- **More → Settings**: the morning time, how many jobs, whether the app
-  may send by itself (off at first), light or dark look, and your phone.
+- In the morning the app finds new jobs, scores them and checks your email.
+- **Today** shows the jobs for you: **Apply** (opens it; the extension
+  fills it and you press Submit), **Later** or **Not for me**.
+- **Applications** shows everything you applied to and the replies.
+- **More → Settings**: the morning time, how many jobs to show, light or
+  dark look, and your phone. The app never sends anything by itself.
 
 ## Updating
 
@@ -104,5 +104,5 @@ by itself. (A copy made with git is updated with git pull.)
 - Gmail: the app is not verified by Google yet, so Google shows "hasn't
   verified this app" and at most 100 people can connect it. That is
   fine for a small group; a public release needs Google's verification
-  of the Gmail permission. Gmail stays optional: the code box and "Got a
-  reply" work without it.
+  of the Gmail permission. Gmail stays optional: "Got a
+  reply" works without it.

@@ -12,23 +12,15 @@ voluntary self-identification). Keeping it on the user's machine avoids
 storing strangers' data, needs no login system, and costs nothing to run.
 The design stays movable to a server later.
 
-## The user's own browser fills the hard sites
+## The user's own browser fills every site
 
-Greenhouse is filled and sent by the app's Playwright browser. Lever,
-Workday, Ashby and company sites are filled by a Chrome extension in the
-user's own browser. On Lever, Ashby and company sites the user always
-presses Submit. On Workday the extension presses Submit itself only with
-the user's approval (the switch "Send finished applications for me", at
-most 10 a day plus jobs the user pressed Apply on), and only when no required
-field is empty and Workday shows no error. It stops at any CAPTCHA or
-human check and hands it to the user.
+Every site, Greenhouse included, is filled by the Chrome extension in the
+user's own browser, and the user presses Submit (and Next on Workday).
+It stops at any CAPTCHA or human check and hands it to the user.
 
-**Why:** those sites block automated browsers. Disguising the bot to get
-past their checks would be dishonest and fragile, so the work moves to a
-real browser with a real person in control. Workday's Submit button is
-the one exception the user can switch on: the user is signed in in their
-own browser, chose the job or the standing rule, and can turn it off;
-the extension never hides what it is or gets past a human check.
+**Why:** many sites block automated browsers. Disguising a bot to get
+past their checks would be dishonest and fragile, so the work happens in
+a real browser with a real person in control.
 
 ## Truthful answers over more answers
 
@@ -94,24 +86,17 @@ side by side", "Each automatic send is checked again right before it goes
 out", "Workday saves its daily slot before clicking Submit", "Greenhouse
 sends go one at a time again" and "Undo send waits 1 minute, not 10".
 
-## One process and one browser per application
+## No hidden browser, no preparation code
 
-Applications run in separate processes, claimed from PostgreSQL with
-`FOR UPDATE SKIP LOCKED`.
+The Playwright pipeline (one process and one hidden browser per
+application, claimed with `FOR UPDATE SKIP LOCKED`), the review and send
+windows, the send queue, the verification code box and `MAX_PARALLEL` are
+deleted. Playwright stays only to make cover letter PDFs and to test the
+extension's form filler.
 
-**Why:** the browser is the heavy, crash-prone part; isolating it keeps
-one bad page from stopping the rest, and the database guarantees no
-application is taken twice.
-
-**Why only one at a time by default (`MAX_PARALLEL=1`):** the free AI
-quotas are the limit. All workers share one AI rate limiter, so on free
-models extra workers only wait in line. With paid AI, setting
-`MAX_PARALLEL` to 3-5 (about 300-500 MB of RAM each) and raising the
-daily send cap prepares and sends several times more Greenhouse
-applications, with no code change. Two limits stay on purpose: job
-sites that answer 403/429 are skipped for the run, and Workday, Lever
-and company sites wait for the user's Submit, because those sites block
-bots and the app doesn't get around them.
+**Why:** after the app stopped preparing and sending, this code had no
+use, and keeping it would mislead and slow every change. Replaces "One
+process and one browser per application".
 
 ## PostgreSQL with JSONB
 
@@ -257,11 +242,10 @@ read. Auto-sent applications must stay careful.
 
 ## The extension fills Greenhouse too
 
-"Open & fill" opens a prepared Greenhouse job in the user's own Chrome
-(also when the company shows Greenhouse's form on its own site) and the
-extension fills what the app prepared; the user presses Submit. The app
-still prepares from Greenhouse's own copy of the form when the job page
-redirects to the company's site.
+Greenhouse jobs open in the user's own Chrome and the extension fills
+them ("Fill this page", also when the company shows Greenhouse's form on
+its own site); the user presses Submit. Applications the app prepared
+before the redesign are still filled from what was saved.
 
 **Why:** fixing a few fields is quickest in the real page, right away,
 and some companies (Relay) hide the form behind their own site.
@@ -379,8 +363,7 @@ with the extension.
 
 "Restart app" asks nothing: the app exits with its own code (75), the start
 loop starts it again at once, and the page reloads as soon as the new app
-answers. After a crash the loop still waits 10 seconds. It is refused while
-an application is being filled or sent.
+answers. After a crash the loop still waits 10 seconds.
 
 **Why:** a question, a 10-second pause and a 5-second wait made a restart
 feel like something was wrong. The wait only matters after a crash, so a

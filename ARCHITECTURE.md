@@ -11,8 +11,6 @@ runs their own copy with their own database, profile and API keys.
  (SimplifyJobs, Greenhouse,  ─sync─► │  Bot process (Node.js, one per install)       │
   Lever, Ashby, Workday)             │   ├─ Scheduler: morning routine               │
                                      │   ├─ Ranking: match score                     │
-                                     │   ├─ Worker ─spawn─► one process + one        │
-                                     │   │              Playwright browser per app   │
                                      │   ├─ Local HTTP server 127.0.0.1:4317         │
                                      │   │    ├─ Web UI (React)                      │
                                      │   │    ├─ API for the UI                      │
@@ -23,9 +21,9 @@ runs their own copy with their own database, profile and API keys.
                                      │  PostgreSQL: jobs, applications, submissions, │
                                      │  replies, settings, missed fields             │
                                      │                                               │
-                                     │  Chrome + extension: fills Lever, Workday,    │
-                                     │  Ashby and company sites in the user's own    │
-                                     │  browser                                      │
+                                     │  Chrome + extension: fills every site         │
+                                     │  (Greenhouse, Lever, Workday, Ashby, company  │
+                                     │  sites) in the user's own browser             │
                                      └───────────────────────────────────────────────┘
                                         │ questions + needed profile facts only
                                         ▼
@@ -40,10 +38,9 @@ The six responsibilities are kept apart:
 |---|---|---|
 | Discovery | Syncs public job lists into PostgreSQL, dedupes reposts, fetches descriptions | `services/jobSyncService.ts`, `services/candidateDescriptions.ts` |
 | Filtering and ranking | The user's job filters (type, field, title words, places, degree, sponsorship, U.S. only, clearance) applied in SQL, no job twice, match score = share of the job's skills on the resume | `filters/jobFilters.ts`, `sql/job_filters.sql`, `filters/eligibility.ts`, `filters/matchScore.ts` |
-| Preparation | Opens the form, fills standard fields, extracts questions, resolves answers, verifies, saves | `auto_apply/applyPipeline.ts`, `auto_apply/resolveAnswers.ts`, `auto_apply/answerMapper.ts` |
-| Storage | Applications with all answers, sources and verification in JSONB; permanent submission history kept by a trigger | `sql/`, `database/` |
-| Review | Reopens a prepared form with saved answers so the user can correct and approve | `applyPipeline.ts --review`, web UI |
-| Submission | Sends only approved applications, re-verifying every required field first | `applyPipeline.ts --submit`, `database/sendQueue.ts` |
+| Answers | The extension reads a form's questions; the app answers them from the profile, answer memory and AI | `auto_apply/resolveAnswers.ts`, `api/pageApplications.ts`, `api/workday.ts`, `extension/` |
+| Storage | Applications with all answers and sources in JSONB; permanent submission history kept by a trigger | `sql/`, `database/` |
+| Records | Sent applications (thanks page, "I submitted this", email), company replies from Gmail, statuses | `api/extensionApi.ts`, `services/gmailResponses.ts` |
 
 ## How an answer is found
 
@@ -59,33 +56,31 @@ reliable first:
 3. **AI in one batch:** the remaining questions of a form go to the AI
    together, with the exact options for each. Every answer is validated
    against those options; anything uncertain is left for the user.
-4. **Verification:** the page is read back and every required field is
-   checked before the form counts as ready.
+4. **Check:** the extension outlines every required field that is
+   still empty; the user fills it and presses Submit.
 
 Models are tried in order (Groq, then Gemini). A model that hits its free
 quota or errors is skipped for the rest of the run.
 
 ## Platforms
 
-One shared pipeline, one small adapter per platform (open, fill standard
-fields, extract questions, fill an answer, submit and confirm):
+Every site is filled by the Chrome extension in the user's own browser,
+and the user presses Submit:
 
 | Platform | Filled by | Sent by |
 |---|---|---|
-| Greenhouse | the app (Playwright, hidden browser), or the extension on a page the user opened | the app, after approval, or the user |
-| Lever, Ashby, company sites | the Chrome extension, in the user's browser | the user |
-| Workday | the Chrome extension (sign-up, each step, Next) | the user, or the extension under standing approval |
+| Greenhouse, Lever, Ashby, company sites | the extension ("Fill this page") | the user |
+| Workday | the extension (sign-up and each step) | the user (Next and Submit) |
 
-Lever, Workday and many company sites block automated browsers, so they
-are filled in the user's own Chrome instead; the app never disguises its
-browser.
+Many sites block automated browsers; the app never disguises a browser
+and never gets past a human check.
 
 ## From job list to sent application
 
 1. **Fetch:** the morning routine downloads the public lists. All open
    jobs are saved in `jobs`, whatever the user's filters say; closed ones
    are removed.
-2. **Filter:** when a list is shown or jobs are picked, SQL applies the
+2. **Filter:** when a list is shown, SQL applies the
    user's filters (Settings, "Which jobs I look for": also U.S. only and
    clearance jobs) and "not applied to yet". New filters work at once, without
    fetching again.
@@ -129,8 +124,8 @@ reports and the saved form structures to improve the filler, and
 | Area | Used |
 |---|---|
 | Language | TypeScript (Node.js 22, ES modules, run with tsx) |
-| Database | PostgreSQL (JSONB, triggers, `FOR UPDATE SKIP LOCKED` job claiming, advisory locks), node-postgres |
-| Browser automation | Playwright (Chromium), one browser per application in its own process |
+| Database | PostgreSQL (JSONB, triggers, advisory locks), node-postgres |
+| Browser | Playwright (Chromium) only for cover letter PDFs and the form-filler tests |
 | AI | Groq and Google Gemini free models; batched prompts, answer validation, shared rate limiting |
 | Web UI | React, Vite, plain CSS with light and dark themes; a phone view (notifications) installable on the home screen |
 | Notifications | Web Push (VAPID, service worker, `web-push`) |

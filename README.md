@@ -15,13 +15,12 @@
 
 | | |
 |---|---|
-| **Backend** | TypeScript on Node.js, about 13k lines in 87 modules: job sync, ranking, a shared answer pipeline, send queue, scheduler, local HTTP API |
-| **Database** | PostgreSQL: JSONB for each application's questions, answers, sources and checks; a trigger keeps a permanent history of what was sent; `FOR UPDATE SKIP LOCKED` so parallel workers never take the same job |
-| **Browser automation** | Playwright, one child process and one browser per application; one adapter per platform (Greenhouse, Lever) behind the same fill, verify and submit steps |
+| **Backend** | TypeScript on Node.js, about 8.6k lines in 72 modules: job sync, ranking, a shared answer engine, scheduler, email checks, local HTTP API |
+| **Database** | PostgreSQL: JSONB for each application's questions, answers and sources; a trigger keeps a permanent history of what was sent |
 | **Chrome extension** | Manifest V3, plain JavaScript: fills Greenhouse, Lever, Workday, Ashby and other company career sites in the user's own browser, and learns the answers the user types |
-| **AI** | Groq and Gemini free models tried in order with fallback; questions batched into one prompt, every answer checked against the real options and the user's facts; rate limits shared across processes with Postgres advisory locks |
+| **AI** | Groq and Gemini free models tried in order with fallback; questions batched into one prompt, every answer checked against the real options and the user's facts; rate limits shared with Postgres advisory locks |
 | **Web UI** | React and Vite, light and dark themes, swipe cards |
-| **Integrations** | Gmail API (OAuth, read-only) for codes and company replies; Web Push to the phone over the user's own Tailscale network |
+| **Integrations** | Gmail API (OAuth, read-only) for Workday sign-up links and company replies; Web Push to the phone over the user's own Tailscale network |
 | **Security** | Server listens on 127.0.0.1 only behind a token; site passwords encrypted with AES-256-GCM; job pages treated as untrusted input |
 | **Tests** | Node's test runner, run by GitHub Actions on every push: answer rules, job picking, the database rules in a real PostgreSQL, and the extension's form filler in real Chromium |
 
@@ -84,7 +83,7 @@ The app shows a **Set up** screen. Follow it:
 3. **About you:** your name, school and work permission, exactly as you'd write them on a form.
 
 Optional, any time later in **More → Settings**:
-- **Connect Gmail**: the app reads verification codes and company replies by itself (read-only). Google may say *"hasn't verified this app"*: press **Advanced → Go to CS Basher**.
+- **Connect Gmail**: the app reads Workday sign-up links and company replies by itself (read-only). Google may say *"hasn't verified this app"*: press **Advanced → Go to CS Basher**.
 - **Phone**: notifications (morning summary, replies, what was sent): Settings → Use it on your phone.
 
 **Next time:** open **CS Basher** from your desktop (Mac: Launchpad or Desktop). It also starts by itself when you turn on your computer.
