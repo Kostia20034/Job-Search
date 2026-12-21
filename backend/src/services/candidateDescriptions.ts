@@ -1,7 +1,8 @@
 import { pool } from "../database/connection.js";
 import { updateJobDescription, markDescriptionFailed } from "../database/jobRepository.js";
 import { ELIGIBLE_JOB_SQL, NEW_JOB_SQL } from "../filters/eligibility.js";
-import { fetchJobDescription } from "../fetchers/jobDescriptionFetcher.js";
+import { fetchJobDescription, hasJobApi } from "../fetchers/jobDescriptionFetcher.js";
+import { openPageReader, type PageReader } from "../fetchers/browserFetcher.js";
 
 // Descriptions for the jobs about to be shown or applied to (newest first), for match scores and cover letters. Public job-board
 // APIs (Greenhouse, Lever, Ashby, Workday, SmartRecruiters), else the
@@ -26,6 +27,10 @@ export function serverOf(url: string): string {
   return /(?:^|\.)(wd\d+\.myworkday(?:jobs|site)\.com)$/.exec(host)?.[1] ?? host.split(".").slice(-2).join(".");
 }
 
+// Company pages without a posting block are opened in the hidden browser
+// afterwards, at most this many per run (each takes a few seconds)
+const BROWSER_LIMIT = 25;
+
 export async function fetchCandidateDescriptions(limit = 80): Promise<{ saved: number; failed: number }> {
   const { rows } = await pool.query(`
     SELECT j.id, j.application_url
@@ -47,6 +52,7 @@ export async function fetchCandidateDescriptions(limit = 80): Promise<{ saved: n
   // Workday limits fast readers: at most one request every 2 seconds
   // per Workday server
   const lastAsked = new Map<string, number>();
+  const forBrowser: { id: string; application_url: string }[] = [];
 
   for (const job of rows) {
     if (saved + failed >= limit) break;
@@ -67,12 +73,52 @@ export async function fetchCandidateDescriptions(limit = 80): Promise<{ saved: n
         blocked.add(server);
         continue;
       }
+      // A company page: the browser reads it, now or in a later run
+      if (!hasJobApi(job.application_url)) {
+        if (forBrowser.length < BROWSER_LIMIT) forBrowser.push(job);
+        continue;
+      }
       await markDescriptionFailed(job.id);
       failed++;
     }
   }
 
-  console.log(`Job descriptions: ${saved} saved, ${failed} unavailable` +
+  const read = await readInBrowser(forBrowser);
+  saved += read.saved;
+  failed += read.failed;
+
+  console.log(`Job descriptions: ${saved} saved (${read.saved} read in the browser), ${failed} unavailable` +
     (blocked.size ? `; skipped (rate-limited): ${[...blocked].join(", ")}.` : "."));
   return { saved, failed };
 }
+
+// Pages read in the hidden browser, one at a time; a page that can't be
+// read is tried again in 7 days
+async function readInBrowser(jobs: { id: string; application_url: string }[]): Promise<{ saved: number; failed: number }> {
+  if (!jobs.length) return { saved: 0, failed: 0 };
+  let saved = 0;
+  let failed = 0;
+  let reader: PageReader;
+  try {
+    reader = await openPageReader();
+  } catch (error) {
+    // No browser installed (npm run setup installs it): try another time
+    console.error("Job pages: the browser didn't start:", error instanceof Error ? error.message : error);
+    return { saved, failed };
+  }
+  try {
+    for (const job of jobs) {
+      try {
+        await updateJobDescription(job.id, await reader.read(job.application_url));
+        saved++;
+      } catch {
+        await markDescriptionFailed(job.id);
+        failed++;
+      }
+    }
+  } finally {
+    await reader.close().catch(() => {});
+  }
+  return { saved, failed };
+}
+

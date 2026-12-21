@@ -6,6 +6,12 @@ import { fetchWorkday } from "./workdayFetcher.js";
 import { fetchSmartRecruiters } from "./smartRecruitersFetcher.js";
 import { fetchJobPage } from "./pageFetcher.js";
 
+// Sites with a public job API; any other page is read from its HTML
+export function hasJobApi(url: string): boolean {
+    const host = new URL(url).hostname.toLowerCase();
+    return /^(?:boards|job-boards|job-boards\.eu)\.greenhouse\.io$|^jobs\.ashbyhq\.com$|^jobs(?:\.eu)?\.lever\.co$|\.myworkday(?:jobs|site)\.com$|^jobs\.smartrecruiters\.com$/.test(host);
+}
+
 export async function fetchJobDescription(url: string): Promise<string> {
     const parsedUrl = new URL(url);
     const hostname = parsedUrl.hostname.toLowerCase();

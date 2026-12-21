@@ -121,3 +121,27 @@ test("job description from a company page's posting block", () => {
   assert.equal(jobPostingDescription(page({ "@type": "Organization", description: "We make chips" })), null);
   assert.equal(jobPostingDescription('<script type="application/ld+json">{broken</script>'), null);
 });
+
+// Company pages that build themselves with scripts are read in the hidden
+// browser; a page asking for a human check is left alone
+test("job description from a page drawn by scripts", async () => {
+  const { createServer } = await import("node:http");
+  const { openPageReader } = await import("../src/fetchers/browserFetcher.js");
+  const posting = "We build payment systems. You will use Python, React and PostgreSQL every day. ".repeat(8);
+  const pages: Record<string, string> = {
+    "/job": `<html><body><nav>Home Careers</nav><main id="m"></main><script>setTimeout(() => { document.getElementById("m").innerText = ${JSON.stringify(posting)}; }, 300)</script></body></html>`,
+    "/check": "<html><head><title>Attention Required</title></head><body>Please complete the captcha.</body></html>"
+  };
+  const server = createServer((req, res) => { res.setHeader("content-type", "text/html"); res.end(pages[req.url ?? ""] ?? ""); });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const reader = await openPageReader();
+  try {
+    assert.equal(await reader.read(`${base}/job`), posting.trim());
+    await assert.rejects(reader.read(`${base}/check`), /Human check/);
+    await assert.rejects(reader.read(`${base}/empty`), /No posting text/);
+  } finally {
+    await reader.close();
+    server.close();
+  }
+});

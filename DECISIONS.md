@@ -92,7 +92,8 @@ The Playwright pipeline (one process and one hidden browser per
 application, claimed with `FOR UPDATE SKIP LOCKED`), the review and send
 windows, the send queue, the verification code box and `MAX_PARALLEL` are
 deleted. Playwright stays only to make cover letter PDFs and to test the
-extension's form filler.
+extension's form filler (and, since 2026-12-21, to read job pages: see
+"A hidden browser reads job pages for skills").
 
 **Why:** after the app stopped preparing and sending, this code had no
 use, and keeping it would mislead and slow every change. Replaces "One
@@ -496,4 +497,20 @@ score.
 Company sites were never read, and Workday answered every request without
 a name with "429 Too Many Requests". In a test, the same Workday requests
 with the app's name were answered.
+
+## A hidden browser reads job pages for skills
+
+Company job pages that build themselves with scripts (Oracle, UltiPro,
+Avature, Apple…) are opened in a hidden Chromium, at most 25 per job check,
+one at a time, to read the posting for its skills (match score and top
+missing skills). It only reads public job pages: it never opens an
+application form, types or clicks. It doesn't pretend to be a person (its
+browser name says headless), and a page asking for a human check is left
+alone. Pages it can't read are tried again in 7 days.
+
+**Why:** the owner wants a score and missing skills on every job, and most
+new jobs are on company sites with no API and no posting block in their
+HTML. In a test on real jobs, scored company-site jobs on Today went from
+3 of 24 to 15 of 24. This is not the old preparation browser: nothing is
+filled or sent.
 

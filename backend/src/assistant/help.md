@@ -26,7 +26,7 @@ to and how many. The filter bar on top of Today:
 - City or state: "Chicago", "Illinois" or "IL" (a state finds its
   cities). Remote: also jobs whose place says remote. Empty: anywhere.
 - Date posted: past 24 hours, 3 days, week (at first), month, any time.
-- Internships / New grad: checkboxes; at least one stays on.
+- Job type: a toggle, Internships or New grad; tick Both for both.
 Typed text is used when the user presses Search or Enter; the other
 choices apply at once. Jobs
 outside the U.S. and jobs that need a security clearance or U.S.
@@ -128,8 +128,9 @@ after that) the phone gets one short note: new jobs and tests due soon.
 ## Match score
 The share of the job's skills that are on the resume, 0-100. Nothing else
 counts: not the title, the place or the date. No AI. The skills come from
-the job's description; "?" means they are not known (no description could
-be read, or it names none). A job that names one or two skills is counted
+the job's description (read from the job site, or by the app opening the
+job page in a hidden browser, up to 25 pages every 2 hours); "?" means
+they are not known yet (no description could be read, or it names none). A job that names one or two skills is counted
 as naming three. "Top missing skills" lists up to 5 skills to learn or
 mention. Jobs are still listed newest first, not by score.
 
