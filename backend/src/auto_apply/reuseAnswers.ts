@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import type { Question } from "./extractQuestions.js";
+import type { Question } from "./question.js";
 import type { AIAnswer } from "./groq.js";
 
 import { normalize } from "./answerMemory.js";
-import { parseSelections } from "./answerMapper.js";
+import { parseSelections } from "./question.js";
 
 import {
   resolveProfileAnswer,

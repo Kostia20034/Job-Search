@@ -23,13 +23,6 @@ window.addEventListener("message", async event => {
     return;
   }
 
-  // A Lever application the app prepared: fill it in a new tab
-  if (type === "fill-lever" && Number.isInteger(event.data.applicationId)) {
-    chrome.runtime.sendMessage({ type: "fill-lever", id: event.data.applicationId });
-    reply({ type: "opened" });
-    return;
-  }
-
   // Replies only once the extension answered, so the app knows whether
   // a tab really opened (after the extension is reloaded this page's
   // script is cut off from it until the page is reloaded)

@@ -16,14 +16,12 @@ import { sentDetails } from "./sentDetails.js";
 import { lastEmailCheck } from "../services/gmailResponses.js";
 import { gmailConnected } from "../services/gmailCodes.js";
 import { gmailStatus, startGmailConnect, disconnectGmail } from "../services/gmailConnect.js";
-import { pendingCodes, giveCode } from "../services/codeRequests.js";
 import { setManualReply, MANUAL_OUTCOMES, type ManualOutcome } from "../database/manualReplies.js";
 import { fillSummary, fillReportText } from "../database/fillReports.js";
 import { getProfile, updateProfile, replaceResume, getAnswers, forgetAnswer } from "./profileApi.js";
 import { loadJobFilters, saveJobFilters } from "../filters/jobFilters.js";
 import { ELIGIBLE_JOB_SQL, PLACE_SQL } from "../filters/eligibility.js";
 import { progress } from "../services/runProgress.js";
-import { maxParallel } from "../auto_apply/applicationWorker.js";
 import { listNotifications, pushPublicKey, addPushSubscription, removePushSubscription } from "../services/notify.js";
 
 // API for the web UI (ui/, served from this same local server). Every
@@ -203,29 +201,19 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   const act = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/(not-sent|sent)$/);
   const shown = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/details$/);
   const replied = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/reply$/);
-  const coded = url.pathname.match(/^\/api\/ui\/codes\/(\d+)$/);
 
   if (route === "GET /needs-you") {
     const result = await pool.query("SELECT count(*)::int AS count FROM applications WHERE status = 'manual_review'");
     json(res, 200, result.rows[0]);
   }
   else if (route === "GET /today") json(res, 200, await today());
-  // What the bot is doing now and about when it will be ready (Today
-  // asks every few seconds while something runs)
-  else if (route === "GET /progress") {
-    const waiting = (await pool.query(`SELECT count(*)::int AS n FROM applications WHERE status = 'queued'`)).rows[0].n;
-    json(res, 200, progress(waiting, maxParallel()));
-  }
+  // What the morning routine is doing now (Today asks every few
+  // seconds while it runs)
+  else if (route === "GET /progress") json(res, 200, progress());
   else if (route === "GET /status") json(res, 200, { startedAt: STARTED_AT });
   else if (route === "GET /gmail") json(res, 200, await gmailStatus());
   else if (route === "POST /gmail/connect") json(res, 200, await startGmailConnect());
   else if (route === "POST /gmail/disconnect") json(res, 200, await disconnectGmail());
-  // Verification codes waiting for the user (the code box)
-  else if (route === "GET /codes") json(res, 200, { codes: pendingCodes() });
-  else if (req.method === "POST" && coded) {
-    const result = giveCode(Number(coded[1]), String((await body(req)).code ?? ""));
-    json(res, 200, { ok: result === "ok", message: result === "bad" ? "That doesn't look like a code: type just the letters and numbers from the email." : result === "none" ? "That code isn't needed any more." : "Code received, sending…" });
-  }
   else if (req.method === "POST" && replied) {
     const outcome = String((await body(req)).outcome) as ManualOutcome;
     json(res, 200, MANUAL_OUTCOMES.includes(outcome) ? await setManualReply(Number(replied[1]), outcome) : { ok: false, message: "Unknown reply" });
@@ -297,7 +285,7 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
       void actions.daily()
         .catch(error => console.error("Daily run failed:", error))
         .finally(() => { dailyRunning = false; });
-      json(res, 200, { started: true, message: "Started: finding jobs and preparing applications. Results show on Today and Applications." });
+      json(res, 200, { started: true, message: "Started: finding new jobs and checking email. New jobs show on Today." });
     }
   } else if ((route === "POST /run/daily/now" || route === "POST /run/daily/cancel") && actions.countdown) {
     const go = route.endsWith("/now");

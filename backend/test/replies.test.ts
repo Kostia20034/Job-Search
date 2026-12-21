@@ -2,7 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classify } from "../src/services/gmailResponses.js";
-import { waitForCode, giveCode, pendingCodes } from "../src/services/codeRequests.js";
 
 // Gmail's per-minute limit: wait and go on; other refusals stop at once
 test("Gmail reading limit", async () => {
@@ -63,19 +62,6 @@ test("reply labels", () => {
     ["We have decided to move forward with other candidates whose experience more closely matches.", "rejected"]
   ];
   for (const [text, label] of cases) assert.equal(classify(text), label, text);
-});
-
-test("Verification codes: the app's code box answers each wait", async () => {
-  const first = waitForCode(7, "Acme", false);
-  const second = waitForCode(8, "Globex", true);
-  assert.deepEqual(pendingCodes().map(c => c.id).sort(), [7, 8]);
-  assert.equal(giveCode(7, "not a code!"), "bad");
-  assert.equal(giveCode(7, " ab12-cd34 "), "ok");
-  assert.equal(await first, "ab12cd34");
-  assert.equal(giveCode(7, "ab12cd34"), "none");
-  assert.equal(giveCode(8, "ZZ99YY88"), "ok");
-  assert.equal(await second, "ZZ99YY88");
-  assert.equal(pendingCodes().length, 0);
 });
 
 // A test's deadline from its email, by fixed phrases (only the date is kept)

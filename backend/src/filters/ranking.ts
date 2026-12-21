@@ -46,18 +46,3 @@ export function dropTwins<T extends JobRow>(rows: T[]): T[] {
     return true;
   });
 }
-
-// The daily run's pick from scored jobs: every new job at or above
-// minScore (at most 30, even beyond the limit), then older ones by
-// score. A job whose skills are not known is picked only without a
-// minimum. Returns jobs in the order to prepare.
-export function pickJobs<T extends { is_new: boolean; score: number | null }>(
-  jobs: T[],
-  limit: number,
-  options: { minScore: number }
-): T[] {
-  const good = jobs.filter(j => options.minScore <= 0 || (j.score !== null && j.score >= options.minScore)).sort(byScore);
-  const fresh = good.filter(j => j.is_new).slice(0, 30);
-  const total = Math.min(Math.max(limit, fresh.length), 30);
-  return [...fresh, ...good.filter(j => !j.is_new)].slice(0, total);
-}

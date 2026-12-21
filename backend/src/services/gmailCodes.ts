@@ -23,11 +23,6 @@ export type CodeSource = {
   extract: (email: Email) => string | null;
 };
 
-export const GREENHOUSE_CODE: CodeSource = {
-  query: "from:(greenhouse-mail.io OR greenhouse.io) \"security code\"",
-  extract: ({ text }) => /security code[^:]*:\s*([A-Za-z0-9]{6,10})\b/i.exec(text)?.[1] ?? null
-};
-
 // Workday's account verification link. Only a link to the same
 // Workday site (host) is accepted, so no other link is ever opened.
 export function workdayVerificationLink(host: string): CodeSource {

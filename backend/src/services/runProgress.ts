@@ -1,15 +1,8 @@
 // What the bot is doing right now, for the Today screen: the morning
-// routine's step and, while applications are prepared, how many are
-// done, which company is being filled and about when all will be
-// ready. In memory only (a restart starts it again).
+// routine's step, or the minute before a scheduled run. In memory only
+// (a restart starts it again).
 
 export type RoutineStep = "jobs" | "descriptions" | "replies";
-
-// Until one application finishes in this process, one is guessed to
-// take this long (most take 1-3 minutes, mostly waiting for AI)
-const DEFAULT_PREPARE_MS = 2 * 60_000;
-// The last few preparation times; the estimate is their average
-const recent: number[] = [];
 
 let routine: { step: RoutineStep; since: number } | null = null;
 // The scheduled morning routine waits a minute first; the user can
@@ -32,76 +25,24 @@ export function decideCountdown(go: boolean): boolean {
   return true;
 }
 
-let batch: { since: number; done: number; active: Map<number, { company: string; since: number }> } | null = null;
-
 export function routineStep(step: RoutineStep | null): void {
   routine = step ? { step, since: Date.now() } : null;
 }
 
-export function batchStarted(): void {
-  batch = { since: Date.now(), done: 0, active: new Map() };
-}
-
-export function batchFinished(): void {
-  batch = null;
-}
-
-export function applicationStarted(id: number, company: string): void {
-  batch?.active.set(id, { company, since: Date.now() });
-}
-
-export function applicationFinished(id: number): void {
-  const started = batch?.active.get(id);
-  if (!batch || !started) return;
-  batch.active.delete(id);
-  batch.done++;
-  recent.push(Date.now() - started.since);
-  if (recent.length > 10) recent.shift();
-}
-
-export function averagePrepareMs(): number {
-  return recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : DEFAULT_PREPARE_MS;
-}
-
-// Milliseconds until the last application is ready: the ones running
-// finish after about one average each (at least 10 more seconds), then
-// each waiting one takes the first free slot for one average.
-export function remainingMs(runningFor: number[], waiting: number, parallel: number, average: number): number {
-  const slots = runningFor.map(ms => Math.max(average - ms, 10_000));
-  while (slots.length < Math.max(1, parallel)) slots.push(0);
-  slots.sort((a, b) => a - b);
-  for (let i = 0; i < waiting; i++) {
-    slots[0]! += average;
-    slots.sort((a, b) => a - b);
-  }
-  return Math.max(...slots);
-}
-
 export type Progress = {
   running: boolean;
-  step: RoutineStep | "preparing" | "countdown" | null;
+  step: RoutineStep | "countdown" | null;
   since: string | null;
   // The scheduled morning routine starts then unless cancelled
   startsAt: string | null;
-  preparing: null | { done: number; left: number; current: string[]; readyAt: string | null };
 };
 
-// waiting: applications still queued (from the database)
-export function progress(waiting: number, parallel: number): Progress {
-  const now = Date.now();
-  const preparing = batch ? (() => {
-    const running = [...batch.active.values()];
-    const left = running.length + waiting;
-    const ms = remainingMs(running.map(r => now - r.since), waiting, parallel, averagePrepareMs());
-    return {
-      done: batch.done,
-      left,
-      current: running.map(r => r.company),
-      readyAt: left ? new Date(now + ms).toISOString() : null
-    };
-  })() : null;
-  const step = countdown ? "countdown" : routine?.step ?? (batch ? "preparing" : null);
-  const since = routine?.since ?? batch?.since ?? null;
-  return { running: step !== null, step, since: since ? new Date(since).toISOString() : null,
-    startsAt: countdown ? new Date(countdown.startsAt).toISOString() : null, preparing };
+export function progress(): Progress {
+  const step = countdown ? "countdown" : routine?.step ?? null;
+  return {
+    running: step !== null,
+    step,
+    since: routine ? new Date(routine.since).toISOString() : null,
+    startsAt: countdown ? new Date(countdown.startsAt).toISOString() : null
+  };
 }

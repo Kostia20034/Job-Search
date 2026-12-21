@@ -17,7 +17,6 @@ const skip = url ? false : "set TEST_DATABASE_URL (a *_test database) to run";
 if (url && !/_test$/.test(new URL(url).pathname)) throw new Error("TEST_DATABASE_URL must name a database ending in _test");
 
 let client: pg.Client;
-let repo: typeof import("../src/database/applicationRepository.js");
 let eligible: string;
 
 before(async () => {
@@ -29,7 +28,6 @@ before(async () => {
   // Exactly what npm run setup runs, on an empty database (a new install)
   const { sqlFiles } = await import("../src/database/sqlFiles.js");
   for (const file of await sqlFiles()) await client.query(await readFile(path.join("sql", file), "utf8"));
-  repo = await import("../src/database/applicationRepository.js");
   eligible = (await import("../src/filters/eligibility.js")).ELIGIBLE_JOB_SQL;
 });
 
@@ -90,19 +88,6 @@ test("a sent application is kept in the history, once, even after cleanup", { sk
   assert.equal(await count(), 1, "deleting the application keeps the history");
 });
 
-test("parallel workers never claim the same application", { skip }, async () => {
-  await client.query("UPDATE applications SET status = 'failed' WHERE status = 'queued'");
-  for (let i = 0; i < 5; i++) {
-    const job = await addJob(`Claim${i}`, "Backend Intern", []);
-    await addApplication(job, `Claim${i}`, "Backend Intern");
-  }
-  const claimed = await Promise.all(Array.from({ length: 8 }, () => repo.claimNextApplication()));
-  const ids = claimed.filter(Boolean).map(a => a.id);
-  assert.equal(ids.length, 5, "each queued application claimed once; the extra workers get nothing");
-  assert.equal(new Set(ids).size, 5, "no application claimed twice");
-  assert.ok(claimed.filter(Boolean).every(a => a.status === "processing"));
-});
-
 test("a repost of a job already applied to is not picked; the same title elsewhere is", { skip }, async () => {
   const first = await addJob("Globex", "Data Engineer Intern", ["Austin, TX"]);
   await addApplication(first, "Globex", "Data Engineer Intern", "submitted");
@@ -112,21 +97,6 @@ test("a repost of a job already applied to is not picked; the same title elsewhe
   assert.ok(!ids.has(first), "already applied");
   assert.ok(!ids.has(repost), "same company, title and a city in common");
   assert.ok(ids.has(otherCity), "same title in another city is a different job");
-});
-
-test("the daily run leaves old postings out, unless any age is allowed", { skip }, async () => {
-  const posted = async (company: string, days: number | null) => {
-    const id = await addJob(company, "Software Engineer Intern", ["Chicago, IL"]);
-    await client.query("UPDATE jobs SET posted_at = current_date - $2::int WHERE id = $1", [id, days]);
-    return id;
-  };
-  const [today, edge, old, unknown] = [await posted("AgeNew", 0), await posted("AgeEdge", 14), await posted("AgeOld", 15), await posted("AgeUnknown", null)];
-  const picked = async (days: number) => {
-    const ids = new Set((await repo.dailyCandidates(days)).map(j => String(j.id)));
-    return [today, edge, old, unknown].map(id => ids.has(id));
-  };
-  assert.deepEqual(await picked(14), [true, true, false, false]);
-  assert.deepEqual(await picked(0), [true, true, true, true]);
 });
 
 test("Today leaves old company-site jobs out too", { skip }, async () => {

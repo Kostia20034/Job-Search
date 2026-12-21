@@ -8,7 +8,6 @@ import Forms from "./Forms";
 import Profile from "./Profile";
 import { applyTheme, setTheme } from "./theme";
 import { RestartButton } from "./Restart";
-import { CodeBox } from "./Gmail";
 import { PhoneApp, isPhoneView } from "./Phone";
 import Assistant, { type Screen } from "./Assistant";
 
@@ -121,7 +120,6 @@ export default function App() {
         </button>
       </header>
       <main>
-        <CodeBox />
         {tab === "today" && <Today name={name} onLoggedOut={onLoggedOut} onApplications={() => setTab("applications")} />}
         {tab === "applications" && <Applications />}
         {tab === "more" && (

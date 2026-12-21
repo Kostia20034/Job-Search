@@ -8,7 +8,7 @@ import { writeEnv } from "../api/keysApi.js";
 // pushed to every phone that turned notifications on. Texts are short
 // and plain: company, job title, counts; never answers, codes or emails.
 
-export type NotificationKind = "morning" | "ready" | "reply" | "sent" | "code";
+export type NotificationKind = "morning" | "reply";
 
 const SQL_FILE = fileURLToPath(new URL("../../sql/notifications.sql", import.meta.url));
 

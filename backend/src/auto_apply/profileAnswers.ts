@@ -1,5 +1,5 @@
 
-import type { Question } from "./extractQuestions.js";
+import type { Question } from "./question.js";
 import type { AIAnswer } from "./groq.js";
 import type { Profile as ApplicantProfile } from "./profile.js";
 

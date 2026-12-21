@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 
-import type { Question } from "./extractQuestions.js";
+import type { Question } from "./question.js";
 import type { Profile } from "./profile.js";
 import { generateAnswers, type AIAnswer } from "./groq.js";
-import { parseSelections } from "./answerMapper.js";
+import { parseSelections } from "./question.js";
 import { reuseAnswers } from "./reuseAnswers.js";
 import {
   resolvePersonalAnswer,

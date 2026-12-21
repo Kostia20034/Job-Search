@@ -215,13 +215,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  // The web UI: a Lever job the user chose is prepared; fill it now
-  if (message.type === "fill-lever" && Number.isInteger(message.id)) {
-    fillMany([message.id]).catch(error => setStatus(`Error: ${error.message}`));
-    sendResponse({ started: true });
-    return false;
-  }
-
   if (message.type === "fill") {
     fillMany(message.ids).catch(error => setStatus(`Error: ${error.message}`));
     sendResponse({ started: true });

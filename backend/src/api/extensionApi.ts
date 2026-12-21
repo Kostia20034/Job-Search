@@ -8,7 +8,7 @@ import path from "node:path";
 import { createHash, timingSafeEqual } from "node:crypto";
 
 import { pool } from "../database/connection.js";
-import { platformFor } from "../auto_apply/platforms.js";
+import { platformFor, leverApplyUrl } from "../auto_apply/platforms.js";
 import { loadProfile } from "../auto_apply/profile.js";
 import { openApplicationFor } from "../database/manualApplications.js";
 import {
@@ -104,7 +104,7 @@ async function applicationData(id: number) {
     company: row.company_name,
     title: row.title,
     platform: platform.name,
-    url: platform.applyUrl(row.application_url),
+    url: platform.name === "lever" ? leverApplyUrl(row.application_url) : row.application_url,
     contact: {
       name: `${p.firstName} ${p.lastName}`,
       email: p.email,

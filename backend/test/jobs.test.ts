@@ -8,7 +8,7 @@ import { jobKey } from "../src/database/manualApplications.js";
 import { cleanTitle, smartRecruitersCompany, boardTitle } from "../src/api/pageApplications.js";
 import { skillsIn } from "../src/filters/skills.js";
 import { cleanJobFilters } from "../src/filters/jobFilters.js";
-import { pickJobs, rankJob } from "../src/filters/ranking.js";
+import { rankJob } from "../src/filters/ranking.js";
 import { validSettings, DEFAULT_SETTINGS } from "../src/settings.js";
 import { payIn } from "../src/api/todayJobs.js";
 
@@ -76,17 +76,6 @@ test("career site job keys and titles", () => {
   assert.equal(smartRecruitersCompany(`${smart}/screening`), "Intuitive");
   assert.equal(smartRecruitersCompany("https://jobs.smartrecruiters.com/NorthwesternMedicine/744"), "Northwestern Medicine");
   assert.equal(smartRecruitersCompany("https://careers.acme.com/jobs/1"), null);
-});
-
-// The daily run's pick: new first, then by score, minimum score
-test("daily job pick", () => {
-  const job = (id: number, score: number | null, isNew = false) => ({ id, score, is_new: isNew });
-  const jobs = [job(1, 40, true), job(2, 90, true), job(3, 70), job(4, 95), job(5, 60), job(6, 30), job(7, null, true)];
-  const ids = (list: { id: number }[]) => list.map(j => j.id);
-  // limit 3, score at least 50: the new one, then the best older ones
-  assert.deepEqual(ids(pickJobs(jobs, 3, { minScore: 50 })), [2, 4, 3]);
-  // Without a minimum, new jobs always come first, even beyond the limit
-  assert.deepEqual(ids(pickJobs(jobs, 1, { minScore: 0 })), [2, 1, 7], "unknown skills last, and only without a minimum");
 });
 
 test("pay in a posting", () => {

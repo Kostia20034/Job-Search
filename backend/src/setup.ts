@@ -112,10 +112,10 @@ async function prepareProfile() {
   ok("Made profile.json: fill it in on the Set up screen of the website");
 }
 
-// 6. Browser for preparation, and the web UI
+// 6. Browser for cover letter PDFs, and the web UI
 function installParts() {
   run("npx playwright install chromium");
-  ok("Browser for preparing applications installed");
+  ok("Browser for cover letter PDFs installed");
   run("npm install", "../ui");
   run("npm run build", "../ui");
   ok("Website built");

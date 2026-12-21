@@ -64,49 +64,27 @@ test("sorting applications", async () => {
   assert.deepEqual(nextSort({ key: "status", reverse: true }, "reply"), { key: "reply", reverse: false });
 });
 
-// Today's "ready in about N min": running ones finish first, waiting
-// ones take the first free slot
-test("time until applications are ready", async () => {
-  const { remainingMs, progress, batchStarted, applicationStarted, applicationFinished, batchFinished, routineStep } = await import("../src/services/runProgress.js");
-  const min = 60_000;
-  assert.equal(remainingMs([], 3, 1, 2 * min), 6 * min);
-  assert.equal(remainingMs([30_000], 2, 1, 2 * min), 5.5 * min);
-  assert.equal(remainingMs([], 4, 2, 2 * min), 4 * min);
-  // Running longer than usual: still a few seconds, never negative
-  assert.equal(remainingMs([5 * min], 0, 1, 2 * min), 10_000);
-
-  assert.equal(progress(0, 1).running, false);
+// Today's progress card: the routine's step, nothing when idle
+test("morning routine progress", async () => {
+  const { progress, routineStep } = await import("../src/services/runProgress.js");
+  assert.equal(progress().running, false);
   routineStep("jobs");
-  assert.equal(progress(0, 1).step, "jobs");
+  assert.equal(progress().step, "jobs");
+  assert.ok(progress().since);
   routineStep(null);
-  batchStarted();
-  applicationStarted(1, "Acme");
-  let p = progress(2, 1);
-  assert.equal(p.step, "preparing");
-  assert.deepEqual([p.preparing?.done, p.preparing?.left, p.preparing?.current], [0, 3, ["Acme"]]);
-  assert.ok(p.preparing?.readyAt);
-  applicationFinished(1);
-  p = progress(0, 1);
-  assert.deepEqual([p.preparing?.done, p.preparing?.left, p.preparing?.readyAt], [1, 0, null]);
-  batchFinished();
-  assert.equal(progress(0, 1).running, false);
+  assert.equal(progress().running, false);
 });
 
-// The phone note when a batch is ready: counts only
-test("applications ready note", async () => {
-  const { readyText } = await import("../src/auto_apply/applicationWorker.js");
-  const s = (...statuses: string[]) => statuses.map(status => ({ status }));
-  assert.equal(readyText(s("ready_for_review", "ready_for_review", "manual_review")), "2 ready to send. 1 needs you.");
-  assert.equal(readyText(s("failed", "job_closed")), "1 didn't work (Try again in Applications). 1 closed or not for you.");
-});
-
-// A Greenhouse job page that redirects to the company's own site is
-// prepared from Greenhouse's embedded form (GitHub issue #1: Relay)
-test("Greenhouse embedded form address", async () => {
-  const { greenhouseEmbedUrl } = await import("../src/auto_apply/platforms.js");
-  assert.equal(greenhouseEmbedUrl("https://job-boards.greenhouse.io/relaypro/jobs/7968124"), "https://job-boards.greenhouse.io/embed/job_app?for=relaypro&token=7968124");
-  assert.equal(greenhouseEmbedUrl("https://boards.eu.greenhouse.io/acme-co/jobs/42?gh_src=x"), "https://job-boards.eu.greenhouse.io/embed/job_app?for=acme-co&token=42");
-  assert.equal(greenhouseEmbedUrl("https://jobs.lever.co/acme/123"), null);
+// Greenhouse and Lever links are known by their host only
+test("platform of a job link", async () => {
+  const { platformFor, leverApplyUrl } = await import("../src/auto_apply/platforms.js");
+  assert.equal(platformFor("https://job-boards.greenhouse.io/relaypro/jobs/7968124")?.name, "greenhouse");
+  assert.equal(platformFor("https://jobs.lever.co/acme/123")?.name, "lever");
+  assert.equal(platformFor("http://jobs.lever.co/acme/123"), null);
+  assert.equal(platformFor("https://careers.acme.com/jobs/1"), null);
+  assert.equal(platformFor("not a link"), null);
+  assert.equal(leverApplyUrl("https://jobs.lever.co/acme/0b7c2a8e-1d3f-4b5a-9c6d-7e8f9a0b1c2d"), "https://jobs.lever.co/acme/0b7c2a8e-1d3f-4b5a-9c6d-7e8f9a0b1c2d/apply");
+  assert.equal(leverApplyUrl("https://jobs.lever.co/acme/0b7c2a8e-1d3f-4b5a-9c6d-7e8f9a0b1c2d/apply"), "https://jobs.lever.co/acme/0b7c2a8e-1d3f-4b5a-9c6d-7e8f9a0b1c2d/apply");
 });
 
 // The scheduled morning routine waits a minute: Start now or Cancel
@@ -114,11 +92,11 @@ test("morning routine countdown", async () => {
   const { countdownBeforeRun, decideCountdown, progress } = await import("../src/services/runProgress.js");
   assert.equal(decideCountdown(true), false);
   const cancelled = countdownBeforeRun(60_000);
-  assert.equal(progress(0, 1).step, "countdown");
-  assert.ok(progress(0, 1).startsAt);
+  assert.equal(progress().step, "countdown");
+  assert.ok(progress().startsAt);
   assert.equal(decideCountdown(false), true);
   assert.equal(await cancelled, false);
-  assert.equal(progress(0, 1).running, false);
+  assert.equal(progress().running, false);
   const started = countdownBeforeRun(60_000);
   decideCountdown(true);
   assert.equal(await started, true);

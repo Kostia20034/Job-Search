@@ -1,6 +1,6 @@
 import { pool } from "../database/connection.js";
 import { loadProfile } from "../auto_apply/profile.js";
-import type { Question } from "../auto_apply/extractQuestions.js";
+import type { Question } from "../auto_apply/question.js";
 import {
   resolveAnswers,
   JOB_DESCRIPTION_LIMIT,

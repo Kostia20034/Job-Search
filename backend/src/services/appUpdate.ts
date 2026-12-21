@@ -5,7 +5,6 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { installedVersion, INSTALLED_VERSION_FILE } from "./appVersion.js";
-import { workerRunning } from "../auto_apply/applicationWorker.js";
 
 // Settings → Update: gets the newest version from GitHub and installs it
 // over this copy. Only the code changes: the download holds only files
@@ -59,15 +58,8 @@ export async function updateStatus() {
   }
 }
 
-function busyReason(): string | null {
-  if (state.running) return "An update is already running.";
-  if (workerRunning()) return "Applications are being prepared right now. Try again when they finish.";
-  return null;
-}
-
 export async function startUpdate(restart: () => Promise<{ ok: boolean; message: string }>) {
-  const busy = busyReason();
-  if (busy) return { ok: false, message: busy };
+  if (state.running) return { ok: false, message: "An update is already running." };
   if (isClone()) {
     const { stdout } = await run("git status --porcelain", { cwd: ROOT });
     if (stdout.trim()) return { ok: false, message: "This copy has code changes that aren't committed (a developer copy). Update it with git yourself." };

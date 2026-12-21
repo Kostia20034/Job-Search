@@ -91,7 +91,8 @@ export type Profile = {
       // Non-compete, non-solicit or other restrictive agreements
       restrictiveAgreement?: boolean;
     };
-    // Queue and prepare new jobs every day at a local time ("08:00")
+    // Find and score new jobs every day at a local time ("08:00");
+    // applications: older jobs shown on Today besides the new ones
     dailyRun?: {
       enabled: boolean;
       time: string;

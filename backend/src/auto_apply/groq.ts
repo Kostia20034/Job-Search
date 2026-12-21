@@ -2,8 +2,8 @@
 import "dotenv/config";
 import Groq from "groq-sdk";
 import { GoogleGenAI } from "@google/genai";
-import type { Question } from "./extractQuestions.js";
-import { parseSelections } from "./answerMapper.js";
+import type { Question } from "./question.js";
+import { parseSelections } from "./question.js";
 import { pool } from "../database/connection.js";
 
 const apiKey = process.env.GROQ_API_KEY;
@@ -18,8 +18,6 @@ const MAX_COMPLETION_TOKENS = 2048;
 const DENIAL =
   /^\s*(?:i\s+)?(?:don'?t|do not|haven'?t|have not|did not|didn'?t|never)\s+(?:have|had|take|taken|took|receive|received)\b|^\s*(?:n\/?a|none|not applicable)\s*\.?\s*$/i;
 
-// AI requests made by this process (one process per application)
-let requests = 0;
 
 // Longest rate-limit wait worth sitting through. With several free
 // models in the chain, a longer wait means switching models.
@@ -51,10 +49,6 @@ async function withLock<T>(key: number, operation: () => Promise<T>): Promise<T>
   } finally {
     client.release();
   }
-}
-
-export function aiRequestCount(): number {
-  return requests;
 }
 
 export type AIAnswer = {
@@ -511,14 +505,9 @@ const providers = buildProviders();
 const exhausted = new Set<string>();
 
 // Providers that answered at least one batch in this run
-const used = new Set<string>();
 
 // At least one AI model has a key
 export const aiAvailable = () => providers.length > 0;
-
-export function aiProvidersUsed(): string[] {
-  return [...used];
-}
 
 // Process one batch: the first available provider answers it
 async function processBatch(
@@ -543,13 +532,11 @@ async function processBatch(
 
     try {
       const text = await withLock(provider.lockKey, () => withRetry(() => {
-        requests++;
         return draft ? provider.call(content, SYSTEM_PROMPT + DRAFT_RULES) : provider.call(content);
       }));
 
       const answers = validateAnswers(JSON.parse(text), questions);
 
-      used.add(provider.name);
       console.log(`AI answers from ${provider.name}`);
 
       return answers;
@@ -607,13 +594,11 @@ export async function writeWithAI<T>(
 
     try {
       const text = await withLock(provider.lockKey, () => withRetry(() => {
-        requests++;
         return provider.call(content, system);
       }));
       const result = accept(JSON.parse(text));
 
       if (result !== null) {
-        used.add(provider.name);
         return { result, provider: provider.name };
       }
       console.log(`${provider.name}: answer not usable; trying the next model`);

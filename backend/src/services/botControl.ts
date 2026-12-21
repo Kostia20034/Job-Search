@@ -1,18 +1,11 @@
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
 
-import { workerRunning } from "../auto_apply/applicationWorker.js";
-
 // The web UI's Restart button
 
 const run = promisify(exec);
 
 type Result = { ok: boolean; message: string };
-
-function busyReason(): string | null {
-  if (workerRunning()) return "Applications are being prepared right now. Try again when they finish.";
-  return null;
-}
 
 // True when start-bot.cmd (its restart loop) started this process
 let byLoop: Promise<boolean> | null = null;
@@ -40,9 +33,6 @@ export async function restartBot(): Promise<Result> {
   if (!await startedByLoop()) {
     return { ok: false, message: "The bot was not started by the app icon (start-bot), so it can't come back by itself. Restart it by hand." };
   }
-  const busy = busyReason();
-  if (busy) return { ok: false, message: busy };
-
   console.log("Restart requested from the web UI.");
   setTimeout(() => process.exit(RESTART_NOW), 150);
   return { ok: true, message: "Restarting…" };

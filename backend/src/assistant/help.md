@@ -112,7 +112,7 @@ list away from old postings.
   applications by themselves": once allowed, Handshake's "application
   submitted" message records the job after you press its Submit.
 - Email codes: Workday and others sometimes email a code. The user
-  types it in the page (or in the app's code box if asked).
+  types it in the page.
 
 ## The morning routine
 Every morning at the set time (Settings) the app finds new jobs, reads
@@ -193,8 +193,7 @@ as naming three. "Not on your resume" lists the skills to learn or mention.
   morning summary, "applications are ready", company replies, what the app sent, and code requests
   to the phone. iPhone: add the app to the Home Screen first (iOS 16.4+).
 - Restart app (sidebar): restarts the app; the page reloads by itself as
-  soon as it is back, usually in a few seconds. It is refused while an
-  application is being prepared.
+  soon as it is back, usually in a few seconds.
 - To stop everything for a while (an offer, a holiday, something to check):
   turn off the morning routine in Settings. The user's own buttons still
   work.

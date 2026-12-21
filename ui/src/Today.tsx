@@ -15,23 +15,20 @@ type TodayData = {
 
 type Progress = {
   running: boolean;
-  step: "jobs" | "descriptions" | "replies" | "preparing" | "countdown" | null;
+  step: "jobs" | "descriptions" | "replies" | "countdown" | null;
   since: string | null;
   startsAt: string | null;
-  preparing: null | { done: number; left: number; current: string[]; readyAt: string | null };
 };
 
 const STEP_TEXT: Record<string, string> = {
   jobs: "Finding new jobs",
   descriptions: "Reading job descriptions",
-  replies: "Checking your email for company replies",
-  preparing: "Filling applications"
+  replies: "Checking your email for company replies"
 };
 
 const clock = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
-// What the bot is doing now (the morning routine, then preparing
-// applications) and about when everything will be ready. Asks every
+// What the morning routine is doing now. Asks every
 // 3 s while something runs, every 15 s otherwise; onDone reloads Today.
 function RunProgress({ kick, onDone }: { kick: number; onDone: () => void }) {
   const [p, setP] = useState<Progress | null>(null);
@@ -79,27 +76,13 @@ function RunProgress({ kick, onDone }: { kick: number; onDone: () => void }) {
     );
   }
 
-  const prep = p.preparing;
-  const total = prep ? prep.done + prep.left : 0;
-  const readyIn = prep?.readyAt ? new Date(prep.readyAt).getTime() - now : null;
   return (
     <section className="run-progress">
       <div className="section-head">
         <h2><span className="spinner" /> {STEP_TEXT[p.step ?? ""] ?? "Working"}…</h2>
         {p.since && <span className="muted small">{clock(now - new Date(p.since).getTime())}</span>}
       </div>
-      {p.step !== "preparing" && <p className="muted small">Step {["jobs", "descriptions", "replies"].indexOf(p.step ?? "") + 1} of 3 of the morning routine. Then your jobs are on Today.</p>}
-      {prep && total > 0 && <>
-        <div className="bar"><div style={{ width: `${Math.round(100 * prep.done / total)}%` }} /></div>
-        <p>
-          <b>{prep.done}</b> of <b>{total}</b> ready{prep.current.length ? <span className="muted"> · now: {prep.current.join(", ")}</span> : null}
-        </p>
-        <p className="muted small">
-          {readyIn === null ? "Almost done…"
-            : readyIn <= 15_000 ? "Almost done…"
-            : `All ready in about ${Math.max(1, Math.round(readyIn / 60000))} min (around ${new Date(prep.readyAt!).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}). You can close this; I'll notify your phone.`}
-        </p>
-      </>}
+      <p className="muted small">Step {["jobs", "descriptions", "replies"].indexOf(p.step ?? "") + 1} of 3 of the morning routine. Then your jobs are on Today.</p>
     </section>
   );
 }
