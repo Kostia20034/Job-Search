@@ -20,7 +20,7 @@ import {
   workdayVerificationLinkFor,
   type ExtensionQuestion
 } from "./workday.js";
-import { pageAnswers, markPageSubmitted, isFillable, pageUrl, type PageRef } from "./pageApplications.js";
+import { pageAnswers, pageCoverLetter, markPageSubmitted, isFillable, pageUrl, type PageRef } from "./pageApplications.js";
 import { todayJobs } from "./todayJobs.js";
 import { greenhouseFillData, greenhouseApplicationId } from "./greenhouseExtension.js";
 import { handleUiApi, serveUi } from "./uiApi.js";
@@ -266,6 +266,12 @@ export function startExtensionApi(): void {
         const body = await readBody(req) as { url?: string; title?: string; questions?: ExtensionQuestion[]; ref?: PageRef };
         if (!Array.isArray(body.questions)) return json(res, 400, { error: "Questions required" });
         return json(res, 200, await pageAnswers(pageUrl(String(body.url ?? ""), refOf(body.ref)), String(body.title ?? ""), body.questions));
+      }
+
+      // Any company site: a cover letter for a form that asks for one
+      if (req.method === "POST" && url.pathname === "/api/page/cover-letter") {
+        const body = await readBody(req) as { url?: string; title?: string; ref?: PageRef };
+        return json(res, 200, await pageCoverLetter(pageUrl(String(body.url ?? ""), refOf(body.ref)), String(body.title ?? "")));
       }
 
       // Answers the user typed into fields the extension left empty

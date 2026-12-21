@@ -432,6 +432,53 @@ test("Fill this page reads the real question and marks AI drafts", async () => {
   }
 });
 
+// A cover letter field is filled with the letter the app wrote (the PDF
+// for an upload, the text for a text box), never asked as a question,
+// and outlined yellow
+test("Fill this page fills cover letters and marks them yellow", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const body = `<form><label for="fn">First Name *</label><input id="fn"><label for="ln">Last Name *</label><input id="ln">
+<label for="cv">Resume *</label><input id="cv" type="file">
+<label for="cl">Cover Letter</label><input id="cl" type="file">
+<label for="clt">Cover letter (paste here)</label><textarea id="clt"></textarea>
+<label for="why">Why do you want to work here?</label><textarea id="why"></textarea>
+</form>
+<script>
+  window.sent = []; window.letters = 0;
+  window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb(
+    m.type === "pg-profile" ? ${JSON.stringify(PROFILE)} :
+    m.type === "pg-resume" ? { base64: btoa("%PDF-1.4"), name: "resume.pdf" } :
+    m.type === "pg-cover" ? (letters++, { base64: btoa("%PDF-1.4 letter"), name: "J_D_Cover_Letter.pdf", text: "Dear Acme Hiring Team,\\n\\nI build things." }) :
+    m.type === "pg-answers" ? (sent = m.questions, { answers: [], unanswered: [] }) : { ok: true }), 10) } };
+</script>`;
+    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://careers.acme.com/apply");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: pageFill });
+    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+
+    const state = await page.evaluate(`(${() => ({
+      asked: sent.map(q => q.label),
+      letters,
+      resume: document.getElementById("cv").files[0]?.name,
+      upload: document.getElementById("cl").files[0]?.name,
+      text: document.getElementById("clt").value,
+      outlines: ["cl", "clt", "why"].map(id => document.getElementById(id).style.outline)
+    })})()`);
+    assert.equal(state.resume, "resume.pdf");
+    assert.equal(state.upload, "J_D_Cover_Letter.pdf");
+    assert.match(state.text, /^Dear Acme Hiring Team,/);
+    assert.equal(state.letters, 1, "the letter is asked for once per fill");
+    assert.deepEqual(state.asked, ["Why do you want to work here?"], "a cover letter is not sent as a question");
+    const yellow = "rgb(234, 179, 8) solid 2px";
+    assert.deepEqual(state.outlines.slice(0, 2), [yellow, yellow]);
+  } finally {
+    await browser.close();
+  }
+});
+
 // Workable: city / postcode / country are merged into "Address" and
 // emptied. Into an empty address that is the full address; into the
 // site's own guess (a location from the connection) it is undone.

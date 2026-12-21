@@ -651,6 +651,13 @@
 
   let profile = null;
   let resume = null;
+  // The cover letter the app wrote for this job ({ name, base64, text }
+  // or { error }), asked for once per fill and only when the form has a
+  // cover letter field
+  let coverLetter = null;
+  const COVER_LETTER = /cover.?letter|motivation letter|letter of (?:motivation|interest)/i;
+  const letter = async () => coverLetter = coverLetter ||
+    await send({ type: "pg-cover", url: pageAddress(), title: document.title });
   let skipWarning = false;
   // Helper boxes the site merges into another field and then empties
   // (Workable's city / postcode / country go into "Address"): not
@@ -812,7 +819,18 @@
       ? [{ el: dialogFiles[0], type: "file", label: "Resume" }]
       : readFields().filter(f => f.type === "file");
     for (const field of files.filter(isEmpty)) {
-      if (/cover letter|transcript|portfolio|photo|other document/i.test(field.label)) continue;
+      // A cover letter upload: the PDF the app wrote, outlined yellow
+      if (COVER_LETTER.test(field.label)) {
+        status("Writing a cover letter…");
+        const written = await letter();
+        if (written?.base64) {
+          uploadFile(field.el, written);
+          await sleep(500);
+          if (!isEmpty(field)) { filled++; markDraft(field); }
+        }
+        continue;
+      }
+      if (/transcript|portfolio|photo|other document/i.test(field.label)) continue;
       if (/resume|\bcv\b/i.test(field.label) || (files.length === 1 && !resumeButton())) {
         resume = resume || await send({ type: "pg-resume" });
         if (!resume.error) {
@@ -844,6 +862,14 @@
       if (field.el?.id === "location-input" && onLever) {
         const state = sameMeaning(profile.address?.state || "").find(v => /^[A-Z]{2}$/.test(v));
         if (profile.address?.city && state && await pickLeverLocation(field.el, { city: profile.address.city, stateCode: state })) filled++;
+        continue;
+      }
+
+      // A cover letter text box: the letter's text, outlined yellow
+      if (field.type === "textarea" && COVER_LETTER.test(field.label)) {
+        status("Writing a cover letter…");
+        const written = await letter();
+        if (written?.text && await fill(field, written.text)) { filled++; markDraft(field); }
         continue;
       }
 

@@ -88,6 +88,11 @@ list away from old postings.
   (iCIMS, Jobvite and similar inside the company's page), Chrome first
   asks once to allow the extension on that one site; allow it, or the
   form can't be filled. The extension's box then shows inside the form.
+  A cover letter field (an upload or a text box) is filled by itself
+  with a letter the AI writes from your resume and the job description
+  (once per job; it never names a skill or number that isn't in your
+  resume or the job), outlined in yellow: read it before Submit. Not on
+  Workday yet.
   On every site (Workday, Greenhouse and Lever too) the AI drafts what
   the app doesn't know (written answers, skill self-ratings from the
   resume, the closest "how did you hear" choice) because you check

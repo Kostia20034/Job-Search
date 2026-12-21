@@ -4,6 +4,10 @@ import { platformFor } from "../auto_apply/platforms.js";
 import { isWorkdayUrl } from "./workday.js";
 import { greenhouseJob } from "./greenhouseExtension.js";
 import { answerForApplication, type ExtensionQuestion } from "./extensionAnswers.js";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { loadProfile } from "../auto_apply/profile.js";
+import { writeCoverLetter, saveCoverLetterPdf } from "../coverLetter/coverLetter.js";
 
 // Any company career site, filled by the extension's "Fill this page"
 // (extension/page-fill.js). These applications always stay in
@@ -177,6 +181,47 @@ export async function pageAnswers(url: string, pageTitle: string, input: Extensi
   // still be sent from there
   const prepared = platformFor(url) !== null && app.form_data?.platform !== "page" && Array.isArray(app.form_data?.answers);
   return { ...await answerForApplication(app, input, "page", job?.description, !prepared), company: app.company_name };
+}
+
+// A cover letter for the job on this page, for a form that asks for
+// one: written once by AI from the resume and the job description
+// (checked by code, coverLetter.ts), kept on the application and as a
+// PDF outside the repository, and given again on the next fill. The
+// extension uploads the PDF or types the text, outlined yellow.
+export async function pageCoverLetter(url: string, pageTitle: string):
+  Promise<{ name: string; base64: string; text: string } | { error: string }> {
+  if (!isFillable(url)) return { error: "Not a job application page" };
+  const app = await applicationFor(url, pageTitle);
+  if (!app) return { error: "No application for this page" };
+
+  const profile = await loadProfile();
+  const saved = app.form_data?.coverLetter;
+  let paragraphs: string[] = Array.isArray(saved?.paragraphs) ? saved.paragraphs.map(String) : [];
+  let file: string | null = typeof saved?.file === "string" ? saved.file : null;
+  const pdf = file ? await readFile(file).catch(() => null) : null;
+
+  if (!paragraphs.length || !pdf) {
+    if (!paragraphs.length) {
+      const [job] = await findByKey("jobs", url);
+      const letter = await writeCoverLetter({
+        profile,
+        resume: await readFile("resume.txt", "utf8").catch(() => ""),
+        company: app.company_name,
+        title: app.title,
+        jobDescription: typeof job?.description === "string" ? job.description : ""
+      });
+      if (!letter) return { error: "The AI couldn't write a cover letter that passed the checks. Write it yourself." };
+      paragraphs = letter.paragraphs;
+    }
+    file = await saveCoverLetterPdf({ paragraphs, provider: "" }, profile, app.company_name, Number(app.id));
+    await pool.query(`UPDATE applications SET form_data = form_data || $2::jsonb, updated_at = NOW() WHERE id = $1`,
+      [app.id, JSON.stringify({ coverLetter: { paragraphs, file, writtenAt: new Date().toISOString() } })]);
+  }
+
+  const bytes = pdf ?? await readFile(file!);
+  const p = profile.personal;
+  const text = [`Dear ${app.company_name} Hiring Team,`, ...paragraphs, `Sincerely,\n${p.firstName} ${p.lastName}`].join("\n\n");
+  return { name: path.basename(file!), base64: bytes.toString("base64"), text };
 }
 
 // The user submitted the page and pressed "I submitted this"

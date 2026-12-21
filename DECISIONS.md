@@ -225,6 +225,20 @@ are entered and tested in the app.
 
 **Why:** any student looking for a job should be able to set it up in minutes, without installing developer tools by hand.
 
+## Cover letters are filled by themselves
+
+When a form has a cover letter field ("Fill this page": an upload or a
+text box), the extension asks the app for a letter and fills it, outlined
+in yellow. The AI writes it once per job from the resume and the job
+description; code rejects one that names a skill or number not in the
+resume, profile or job, has placeholders or misses the company. It is
+kept on the application (Applications, "Letter") and as a PDF outside the
+repository. No separate button. Workday is not covered yet.
+
+**Why:** the user asked why a separate button was needed. A cover letter
+field is just another field the user reads before Submit, like the other
+AI drafts.
+
 ## AI drafts on every site, shown in yellow
 
 On every site (company sites, Greenhouse, Lever and Workday) the AI drafts

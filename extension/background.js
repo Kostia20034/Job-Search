@@ -291,6 +291,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
       return result;
     }),
+    "pg-cover": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/cover-letter", {
+      method: "POST",
+      body: JSON.stringify({ url: message.url, title: message.title, ref })
+    })).then(r => r.json()),
     "pg-log": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/log", {
       method: "POST",
       body: JSON.stringify({ url: message.url, fields: message.fields, ref })
