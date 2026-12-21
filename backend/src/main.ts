@@ -1,146 +1,58 @@
 import "dotenv/config";
 import { applicationAction } from "./services/applicationActions.js";
-import { loadProfile } from "./auto_apply/profile.js";
-import { scheduleDaily, recordRun } from "./scheduler.js";
+import { scheduleDaily } from "./scheduler.js";
 import { startExtensionApi } from "./api/extensionApi.js";
-import { syncJobs } from "./services/jobSyncService.js";
-import { countJobsSeenSince } from "./database/jobRepository.js";
-import { gmailConnected } from "./services/gmailCodes.js";
 import { checkReplies, scheduleEmailChecks } from "./services/gmailResponses.js";
-import { todayJobs } from "./api/todayJobs.js";
-import { registerUiActions, saveDailySummary } from "./api/uiApi.js";
+import { registerUiActions } from "./api/uiApi.js";
 import { scheduleBackups } from "./services/dbBackup.js";
-import { fetchCandidateDescriptions } from "./services/candidateDescriptions.js";
 import { restartBot, startedByLoop } from "./services/botControl.js";
 import { recoverInterrupted } from "./database/applicationRepository.js";
 import { ensureJobFilters } from "./filters/jobFilters.js";
 import { ensureNotifications, notify } from "./services/notify.js";
-import { routineStep, countdownBeforeRun, decideCountdown } from "./services/runProgress.js";
+import { checkJobs, scheduleJobChecks } from "./services/jobChecks.js";
+import { ELIGIBLE_JOB_SQL, NEW_JOB_SQL } from "./filters/eligibility.js";
 import { pool } from "./database/connection.js";
 
 // The app's background process: the local server (web UI and Chrome
-// extension), the morning routine, email checks and daily backups.
+// extension), job checks and email checks every 2 hours, one short
+// phone note each morning, and daily backups.
 
-// Read again on every use: settings change in the web UI
-const dailySettings = async () => (await loadProfile()).applicationInfo.dailyRun!;
-
-// Morning routine: find jobs, read their descriptions (match scores),
-// check Gmail for replies, and leave one short summary (Today in the
-// app, and the phone). It applies to nothing: the user picks jobs on
-// Today and the extension fills them.
-async function dailyRun() {
-  try {
-    await routineSteps();
-  } finally {
-    routineStep(null);
-  }
-}
-
-async function routineSteps() {
-  // A failed sync still applies to jobs already in the database
-  const syncStart = new Date();
-  let jobsFound: number | null = null;
-  routineStep("jobs");
-  try {
-    await syncJobs();
-    jobsFound = await countJobsSeenSince(syncStart);
-  } catch (error) {
-    console.error("Job sync failed:", error);
-  }
-
-  // Descriptions of the jobs about to be shown (match scores); never
-  // stops the run
-  routineStep("descriptions");
-  await fetchCandidateDescriptions().catch(error => console.error("Job descriptions failed:", error));
-
-
-  // Company replies (Gmail, when connected)
-  let replyList: { company: string; outcome: string }[] | null = null;
-  let emailProblem: string | null = null;
-  if (gmailConnected()) {
-    routineStep("replies");
-    try {
-      const { changed } = await checkReplies();
-      replyList = changed.map(c => ({ company: c.company, outcome: c.outcome }));
-    } catch (error) {
-      emailProblem = error instanceof Error ? error.message : String(error);
-      console.error("Reply check failed:", emailProblem);
-    }
-  }
-
-  const shown = await todayJobs();
-  const newJobs = shown.filter(j => j.isNew).length;
-
-  // Tests whose deadline (from the company's email) is in the next 2 days
+// The morning note on the phone: new jobs since yesterday and tests due
+// soon (company replies get their own notes when they arrive)
+async function morningNote() {
+  const newJobs = (await pool.query(`SELECT count(*)::int AS n FROM jobs j WHERE ${ELIGIBLE_JOB_SQL} AND ${NEW_JOB_SQL}`)
+    .catch(() => ({ rows: [{ n: 0 }] }))).rows[0].n as number;
   const testsDue: string[] = (await pool.query(`
     SELECT DISTINCT COALESCE(s.company_name, r.company_hint, r.sender_domain) AS company
     FROM email_replies r LEFT JOIN submissions s ON s.id = r.submission_id
     WHERE r.outcome = 'assessment' AND r.deadline BETWEEN NOW() AND NOW() + INTERVAL '2 days'
   `).catch(() => ({ rows: [] }))).rows.map(r => r.company);
-
-  // Shown on the web UI's Today screen
-  await saveDailySummary({
-    at: new Date().toISOString(),
-    jobsFound,
-    shown: shown.length,
-    newJobs,
-    replies: replyList
-  });
-
-  // The phone: one short summary
-  await notify("morning", "Good morning",
-    [
-      jobsFound === null ? "I couldn't check for new jobs." : `${jobsFound} new job postings.`,
-      shown.length ? `${shown.length} job(s) for you on Today${newJobs ? ` (${newJobs} new)` : ""}.` : "",
-      replyList?.length ? `${replyList.length} new company repl${replyList.length === 1 ? "y" : "ies"}.` : "",
-      emailProblem ? "I couldn't check your email for replies." : "",
-      testsDue.length ? `Test due soon: ${testsDue.join(", ")}.` : ""
-    ].filter(Boolean).join(" "));
-}
-
-const LAST_RUN_FILE = "logs/last-daily-run.txt";
-let routineRunning = false;
-
-// One morning routine at a time, whoever started it
-async function dailyOnce() {
-  if (routineRunning) return;
-  routineRunning = true;
-  try {
-    await dailyRun();
-  } finally {
-    routineRunning = false;
-  }
+  if (!newJobs && !testsDue.length) return;
+  await notify("morning", "Good morning", [
+    newJobs ? `${newJobs} new job${newJobs === 1 ? "" : "s"} for you on Today.` : "",
+    testsDue.length ? `Test due soon: ${testsDue.join(", ")}.` : ""
+  ].filter(Boolean).join(" "));
 }
 
 async function main() {
-  // The job filter function and default filters (Settings → Which jobs I look for)
+  // The job filter function and default filters (Today's filter bar)
   await ensureJobFilters();
   await ensureNotifications();
 
   // Buttons in the web UI
   registerUiActions({
-    // By hand: counts as today's run (the scheduled one is skipped);
-    // pressed during the countdown it starts at once
-    daily: async () => {
-      if (decideCountdown(true)) return;
-      recordRun(LAST_RUN_FILE);
-      await dailyOnce();
-    },
-    countdown: (go: boolean) => decideCountdown(go),
+    jobs: checkJobs,
     replies: () => checkReplies(),
     application: applicationAction,
     restart: restartBot
   });
 
-  scheduleDaily(dailySettings, LAST_RUN_FILE, async () => {
-    // A minute's notice on Today: Start now or Cancel (today's run
-    // is then skipped)
-    if (await countdownBeforeRun(60_000)) await dailyOnce();
-    else console.log("Morning routine cancelled for today.");
-  });
-
-  // Company replies: every 2 hours, besides the morning routine
+  // New jobs and company replies: every 2 hours
+  scheduleJobChecks();
   scheduleEmailChecks();
+
+  // One phone note a day, at 8:00 (or as soon as the PC is on after that)
+  scheduleDaily(async () => ({ enabled: true, time: "08:00" }), "logs/last-morning-note.txt", morningNote);
 
   // Daily database copy in backups/db/ (newest 14 kept)
   scheduleBackups(message => {

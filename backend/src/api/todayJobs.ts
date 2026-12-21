@@ -2,16 +2,14 @@ import { pool } from "../database/connection.js";
 import { ELIGIBLE_JOB_SQL, NEW_JOB_SQL } from "../filters/eligibility.js";
 import { rankContext, rankJob, dropTwins, byScore } from "../filters/ranking.js";
 import { skillsIn } from "../filters/skills.js";
-import { loadProfile } from "../auto_apply/profile.js";
 import { fetchJobDescription } from "../fetchers/jobDescriptionFetcher.js";
 import { updateJobDescription } from "../database/jobRepository.js";
 
 // Jobs shown on Today, on every platform: the user picks which to apply
 // to and the Chrome extension fills them. Every new job (posted today or
 // yesterday, at most 30) first, then the best older ones up to `fill`,
-// each by score. Jobs below the lowest match score (Settings; 0 = off)
-// are left out; jobs whose skills are not known (many company sites)
-// stay, after the scored ones.
+// each by score; jobs whose skills are not known (many company sites)
+// come after the scored ones.
 
 export type TodayJob = {
   id: number;
@@ -35,10 +33,9 @@ const platformOf = (url: string): TodayJob["platform"] =>
 export async function todayJobs(fill?: number): Promise<TodayJob[]> {
   // Try the first ordered candidates before running the costly eligibility
   // checks on the whole board. Fall back if that window didn't fill the pool.
-  const daily = (await loadProfile()).applicationInfo.dailyRun;
-  const maxAgeDays = daily?.maxAgeDays ?? 0;
-  const minScore = daily?.minScore ?? 0;
-  const older = fill ?? daily?.applications ?? 10;
+  // Jobs posted in the last 2 weeks (the date filter on Today comes next)
+  const maxAgeDays = 14;
+  const older = fill ?? 10;
   async function pool60() {
     const query = (limit: number | null) => pool.query(`
     SELECT j.id, j.company_name, j.title, j.application_url, j.locations, ${NEW_JOB_SQL} AS is_new,
@@ -47,7 +44,6 @@ export async function todayJobs(fill?: number): Promise<TodayJob[]> {
       SELECT j.*, ${NEW_JOB_SQL} AS fresh FROM jobs j
       WHERE j.active
         AND j.application_url ILIKE 'https://%'
-        -- Settings, "Oldest job I pick" (0 = any age)
         AND ($2::int = 0 OR j.posted_at >= current_date - $2::int)
         AND NOT EXISTS (SELECT 1 FROM job_choices c WHERE c.job_id = j.id::text)
       ORDER BY fresh DESC, (j.description IS NOT NULL) DESC, j.posted_at DESC NULLS LAST, j.id
@@ -65,7 +61,6 @@ export async function todayJobs(fill?: number): Promise<TodayJob[]> {
   // Best fit first, new jobs before older ones
   const scored = dropTwins(rows)
     .map(r => ({ ...r, match: rankJob(r, context) }))
-    .filter(r => minScore <= 0 || r.match.score === null || r.match.score >= minScore)
     .sort((a, b) => Number(b.is_new) - Number(a.is_new) || byScore(a.match, b.match));
 
   const fresh = scored.filter(r => r.is_new).slice(0, 30);

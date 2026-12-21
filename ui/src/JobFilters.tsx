@@ -39,7 +39,7 @@ export function JobFiltersCard() {
   return (
     <section className="card">
       <h2>Which jobs I look for</h2>
-      <p className="muted">Only jobs that pass these filters are shown on Today and picked by the morning routine. Nothing is deleted: change them any time. <b>{view.matching}</b> open jobs match now.</p>
+      <p className="muted">Only jobs that pass these filters are shown on Today. Nothing is deleted: change them any time. <b>{view.matching}</b> open jobs match now.</p>
 
       <div className="filter-group">
         <span className="small muted">Job type</span>

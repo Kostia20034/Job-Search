@@ -20,21 +20,16 @@ services.
 ## Which jobs Today shows
 Today lists jobs on every site (Greenhouse, Lever, Workday, Ashby,
 company sites): every job posted today or yesterday (up to 30), then the
-best older ones, up to "Older jobs to show on Today" (Settings → Morning
-routine). The user picks which to apply to and how many.
-"How many of a job's skills must be on my resume" hides jobs below that
-share (0 = any job); jobs whose skills are not known ("?") stay, after
-the scored ones. Places and job titles are chosen under "Which jobs I
-look for"; an empty title box means any title.
-"Oldest job I show, in days" (14 at first, 0 = any age) keeps Today's
-list away from old postings.
+best older ones (up to 10), all posted in the last 14 days. The user
+picks which to apply to and how many. Places and job titles are chosen
+under "Which jobs I look for"; an empty title box means any title.
 
 ## Screens
 - **Today**: the next step (what needs the user first), today's numbers,
   "Picked for you": one job at a time with the share of its skills
   on the resume, with Apply, Later, Not for me and Read more. "Up next"
-  lists the following jobs. Below: the morning summary and replies from
-  companies.
+  lists the following jobs. Below: New jobs (when the app last looked,
+  and "Check for new jobs") and replies from companies.
 - **Applications**: every application with a plain status. Filters: All,
   Needs you, Sent, Replies. Click a column name (Company, Job, Where,
   Status, Reply, Updated) to sort; click it again to reverse. Buttons: Open & fill (opens it in your
@@ -56,9 +51,8 @@ list away from old postings.
   preferences, work permission answers, voluntary questions, the resume
   (upload a new PDF), and "Show answers I learned": the answers the app
   learned from the user, with a way to forget each.
-- **More → Settings**: Run morning routine now, phone access, AI keys,
-  appearance (light/dark), the morning routine (on/off, time, how many
-  jobs, favourite places, oldest job), which jobs to look for, email, Updates (Update now: newest
+- **More → Settings**: Updates, phone access, AI keys, appearance
+  (light/dark), which jobs to look for, email, Updates (Update now: newest
   version from GitHub; profile, answers, keys, resume and applications
   are kept), and "Something not working?": write what happened, add a job
   link if it helps, and press Send; it goes to the app's owner by email
@@ -112,16 +106,15 @@ list away from old postings.
 - Email codes: Workday and others sometimes email a code. The user
   types it in the page.
 
-## The morning routine
-Every morning at the set time (Settings) the app finds new jobs, reads
-their descriptions for the match score, and checks email for company
-replies. It applies to nothing: the jobs are on Today for the user to
-pick. "Run morning routine now" starts it at any time, and then counts
-as today's run (the scheduled one is skipped). At the set time Today
-first shows "Morning routine starts in 1:00" with Start now and Cancel
-today's run. The PC must be on (the app starts by itself when Windows
-starts). While it runs, Today shows the step (finding jobs, reading
-descriptions, checking email). The phone gets one short morning note.
+## New jobs
+Every 2 hours while the app runs (and right after it starts, if the last
+look is older) the app downloads the job lists and reads the newest jobs'
+descriptions for their skills. There is nothing to set. "Check for new
+jobs" (Today, under New jobs) looks right away. It applies to nothing:
+the jobs are on Today for the user to pick. The PC must be on (the app
+starts by itself when Windows starts). While it runs, Today shows the
+step (finding jobs, reading descriptions). At 8:00 (or when the PC is on
+after that) the phone gets one short note: new jobs and tests due soon.
 
 ## Match score
 The share of the job's skills that are on the resume, 0-100. Nothing else
@@ -158,8 +151,8 @@ as naming three. "Not on your resume" lists the skills to learn or mention.
 ## Common problems
 - "Can't reach the app": the bot is not running. Double-click the
   "CS Basher" desktop icon (it starts it).
-- Nothing new on Today: the morning routine has not run, or all jobs
-  were handled. Run it now from Settings or Today.
+- Nothing new on Today: the app hasn't looked yet, or all jobs were
+  handled. Press "Check for new jobs" on Today.
 - Many "Needs you": usually questions only the user can answer
   (salary for a specific company, personal statements). Fill them once;
   the app learns reusable answers.
@@ -185,16 +178,13 @@ as naming three. "Not on your resume" lists the skills to learn or mention.
   fields (Software, AI/ML/Data, Hardware, Product, Quant), words the title
   must have or must not have, only certain places, highest degree, and
   "I need visa sponsorship". Only matching jobs show on Today and are
-  picked in the morning. Nothing is deleted; changes apply at once.
+  Nothing is deleted; changes apply at once.
 - Phone: opened through phone access, the app shows only Notifications
   (applying needs the PC); the full app opens only on the PC. "Turn on notifications" sends the
   morning summary, "applications are ready", company replies, what the app sent, and code requests
   to the phone. iPhone: add the app to the Home Screen first (iOS 16.4+).
 - Restart app (sidebar): restarts the app; the page reloads by itself as
   soon as it is back, usually in a few seconds.
-- To stop everything for a while (an offer, a holiday, something to check):
-  turn off the morning routine in Settings. The user's own buttons still
-  work.
 - Applications → "What was sent" (or "Answers"): every answer and where
   it came from (profile, AI draft, learned, you, agreement).
 - Answers typed by hand on Lever, Workday and company sites are
@@ -204,8 +194,7 @@ as naming three. "Not on your resume" lists the skills to learn or mention.
   full-time after graduating?": answered from Profile → Preferences
   (hours a week while in school, "I can start full-time after
   graduating"). Empty or off: the question stays for the user.
-- Email is checked in the morning routine and every 2 hours while the app
-  runs; Today shows the time of the last check next to Replies.
+- Email is checked every 2 hours while the app runs; Today shows the time of the last check next to Replies.
 - No new replies showing: press Check email on Today; it says how many
   emails were read or why it failed. Many emails take a few minutes
   (Google limits reading per minute).

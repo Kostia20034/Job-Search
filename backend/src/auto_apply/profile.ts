@@ -1,5 +1,4 @@
 
-import { savedSettings, validSettings, DEFAULT_SETTINGS } from "../settings.js";
 import { readFile } from "node:fs/promises";
 
 export type Profile = {
@@ -91,17 +90,6 @@ export type Profile = {
       // Non-compete, non-solicit or other restrictive agreements
       restrictiveAgreement?: boolean;
     };
-    // Find and score new jobs every day at a local time ("08:00");
-    // applications: older jobs shown on Today besides the new ones
-    dailyRun?: {
-      enabled: boolean;
-      time: string;
-      applications: number;
-      // Set in the web UI (src/settings.ts): lowest match score,
-      // oldest posting in days
-      minScore?: number;
-      maxAgeDays?: number;
-    };
   };
 
   workAuthorization: {
@@ -126,16 +114,6 @@ export type Profile = {
   };
 };
 
-// profile.json with the settings changed in the web UI laid over
-// applicationInfo (dailyRun)
 export async function loadProfile(): Promise<Profile> {
-  const profile: Profile = JSON.parse(
-    await readFile("profile.json", "utf8")
-  );
-  const saved = await savedSettings();
-  const info = profile.applicationInfo;
-  const base = validSettings({ dailyRun: info.dailyRun }, DEFAULT_SETTINGS);
-  const settings = validSettings(saved, base);
-  info.dailyRun = settings.dailyRun;
-  return profile;
+  return JSON.parse(await readFile("profile.json", "utf8"));
 }

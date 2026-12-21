@@ -9,7 +9,7 @@ runs their own copy with their own database, profile and API keys.
 ```
  Public job lists                    ┌──────────────── Your computer ────────────────┐
  (SimplifyJobs, Greenhouse,  ─sync─► │  Bot process (Node.js, one per install)       │
-  Lever, Ashby, Workday)             │   ├─ Scheduler: morning routine               │
+  Lever, Ashby, Workday)             │   ├─ Scheduler: jobs and email every 2 hours  │
                                      │   ├─ Ranking: match score                     │
                                      │   ├─ Local HTTP server 127.0.0.1:4317         │
                                      │   │    ├─ Web UI (React)                      │
@@ -77,7 +77,7 @@ and never gets past a human check.
 
 ## From job list to sent application
 
-1. **Fetch:** the morning routine downloads the public lists. All open
+1. **Fetch:** every 2 hours the app downloads the public lists. All open
    jobs are saved in `jobs`, whatever the user's filters say; closed ones
    are removed.
 2. **Filter:** when a list is shown, SQL applies the

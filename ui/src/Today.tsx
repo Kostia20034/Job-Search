@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api, openJob, hasExtension, type Job, type JobDetails } from "./api";
 
 type TodayData = {
-  // Older summaries (from before the routine stopped preparing) have no "shown"
-  summary: null | { at: string; jobsFound: number | null; shown?: number; newJobs?: number };
+  // The last check for new jobs (every 2 hours)
+  summary: null | { at: string; jobsFound: number | null; problem: string | null };
   emailCheck?: { at: string; problem: string | null } | null;
   counts: { preparing: number; ready: number; need_you: number; submitted_today: number; submitted: number };
   replies: { company: string; title: string | null; outcome: string; received_at: string; deadline?: string | null }[];
@@ -15,20 +15,18 @@ type TodayData = {
 
 type Progress = {
   running: boolean;
-  step: "jobs" | "descriptions" | "replies" | "countdown" | null;
+  step: "jobs" | "descriptions" | null;
   since: string | null;
-  startsAt: string | null;
 };
 
 const STEP_TEXT: Record<string, string> = {
   jobs: "Finding new jobs",
-  descriptions: "Reading job descriptions",
-  replies: "Checking your email for company replies"
+  descriptions: "Reading job descriptions"
 };
 
 const clock = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
-// What the morning routine is doing now. Asks every
+// What the job check is doing now. Asks every
 // 3 s while something runs, every 15 s otherwise; onDone reloads Today.
 function RunProgress({ kick, onDone }: { kick: number; onDone: () => void }) {
   const [p, setP] = useState<Progress | null>(null);
@@ -55,34 +53,13 @@ function RunProgress({ kick, onDone }: { kick: number; onDone: () => void }) {
   }, [p?.running]);
   if (!p?.running) return null;
 
-  // The scheduled run waits a minute: Start now or Cancel today's run
-  if (p.step === "countdown" && p.startsAt) {
-    const decide = async (what: "now" | "cancel") => {
-      await api(`/run/daily/${what}`, { method: "POST" }).catch(() => {});
-      setP(null);
-      if (what === "cancel") onDone();
-    };
-    return (
-      <section className="run-progress">
-        <div className="section-head">
-          <h2>☀️ Morning routine starts in {clock(new Date(p.startsAt).getTime() - now)}</h2>
-        </div>
-        <p className="muted small">I'll find new jobs, score them and check your email. Not today? Cancel it; you can still run it later.</p>
-        <div className="row">
-          <button className="primary" onClick={() => decide("now")}>Start now</button>
-          <button onClick={() => decide("cancel")}>Cancel today's run</button>
-        </div>
-      </section>
-    );
-  }
-
   return (
     <section className="run-progress">
       <div className="section-head">
         <h2><span className="spinner" /> {STEP_TEXT[p.step ?? ""] ?? "Working"}…</h2>
         {p.since && <span className="muted small">{clock(now - new Date(p.since).getTime())}</span>}
       </div>
-      <p className="muted small">Step {["jobs", "descriptions", "replies"].indexOf(p.step ?? "") + 1} of 3 of the morning routine. Then your jobs are on Today.</p>
+      <p className="muted small">Step {["jobs", "descriptions"].indexOf(p.step ?? "") + 1} of 2. Then the new jobs are on Today.</p>
     </section>
   );
 }
@@ -171,7 +148,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
-  // Bumped when the morning routine is started here: progress asks at once
+  // Bumped when a job check is started here: progress asks at once
   const [kick, setKick] = useState(0);
   const [reading, setReading] = useState<number | null>(null);
   const [hidden, setHidden] = useState<Job[] | null>(null);
@@ -257,7 +234,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
     return () => window.removeEventListener("keydown", onKey);
   }, [apply, skip, later, reading]);
 
-  const run = async (what: "daily" | "replies") => {
+  const run = async (what: "jobs" | "replies") => {
     if (what === "replies") {
       setBusy("Checking your email… (with many new emails this takes a few minutes)");
       const r = await api<{ ok: boolean; message: string }>("/run/replies", { method: "POST" })
@@ -265,8 +242,9 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
       setBusy(`${r.ok ? "✅" : "⚠️"} ${r.message}`);
       return load();
     }
-    setBusy("Running the morning routine…");
-    await api("/run/daily", { method: "POST" }).catch(() => {});
+    const r = await api<{ message: string }>("/run/jobs", { method: "POST" })
+      .catch(() => ({ message: "The app didn't answer. Try again." }));
+    setBusy(r.message);
     setKick(k => k + 1);
     setTimeout(() => { setBusy(""); load(); }, 4000);
   };
@@ -287,7 +265,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
     ? { text: `${counts.ready} application${counts.ready > 1 ? "s are" : " is"} ready to send.`, hint: "Open & fill each one, check it and press Submit.", go: onApplications, button: "Open applications" }
     : left > 0
     ? { text: `${left} job${left > 1 ? "s" : ""} picked for you.`, hint: onPc ? "Swipe right or press Apply; I fill the form." : "Swipe now, apply later on your PC.", go: null, button: "" }
-    : { text: "You're all caught up.", hint: "New jobs come with the morning routine.", go: null, button: "" };
+    : { text: "You're all caught up.", hint: "I look for new jobs every 2 hours.", go: null, button: "" };
 
   const end = () => {
     if (!drag) return;
@@ -371,7 +349,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
                 </p>
               </div>
             </article>
-          ) : <p className="empty">Nothing left for today. New jobs arrive with the morning routine.</p>}
+          ) : <p className="empty">Nothing left for today. I look for new jobs every 2 hours.</p>}
           <p className="muted small">Keys: → Apply · ↓ Later · ← Not for me. Phone: swipe right, up, left.</p>
           {note && <p className="message small">{note}</p>}
         </div>
@@ -434,15 +412,16 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
 
       <section className="columns">
         <div>
-          <div className="section-head"><h2>This morning</h2></div>
+          <div className="section-head"><h2>New jobs</h2>{summary && <span className="muted small">Checked {new Date(summary.at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</span>}</div>
           {summary ? (
             <ul className="lines">
               {summary.jobsFound !== null && <li><b>{summary.jobsFound}</b> new job postings found</li>}
-              {summary.shown !== undefined && <li><b>{summary.shown}</b> jobs for you, above{summary.newJobs ? ` (${summary.newJobs} posted since yesterday)` : ""}</li>}
+              {summary.problem && <li>⚠️ I couldn't check every job list: {summary.problem}</li>}
             </ul>
-          ) : <p className="muted">The morning routine hasn't run yet.</p>}
+          ) : <p className="muted">I haven't looked for jobs yet.</p>}
+          <p className="muted small">I look every 2 hours while the app runs.</p>
           <div className="row">
-            <button onClick={() => run("daily")}>Run morning routine</button>
+            <button onClick={() => run("jobs")}>Check for new jobs</button>
             <button onClick={() => run("replies")}>Check email</button>
             {busy && <span className="muted small">{busy}</span>}
           </div>

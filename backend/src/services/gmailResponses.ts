@@ -308,7 +308,7 @@ async function markSentFromEmail(applicationId: number, receivedAt: Date): Promi
 
 // Reads emails not checked before, saves one row per email in
 // email_replies and updates submissions.outcome. One check at a time: the
-// button during the morning routine's check waits for that one.
+// button during a scheduled check waits for that one.
 let checking: Promise<CheckResult> | null = null;
 export function checkReplies(): Promise<CheckResult> {
   checking ??= readReplies()
@@ -336,7 +336,7 @@ export async function lastEmailCheck(): Promise<EmailCheck | null> {
 const CHECK_EVERY_MS = 2 * 60 * 60_000;
 export const emailCheckDue = (last: string | null, now = Date.now()) => !last || now - new Date(last).getTime() >= CHECK_EVERY_MS;
 
-// Every 2 hours while the app runs, besides the morning routine; any
+// Every 2 hours while the app runs; any
 // check (also the button, also a failed one) starts the 2 hours again.
 // Looks at the clock once a minute, so a check missed while the PC slept
 // happens right after it wakes up.

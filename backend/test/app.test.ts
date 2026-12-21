@@ -2,15 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validAction } from "../src/assistant/assistant.js";
-import { validSettings, DEFAULT_SETTINGS } from "../src/settings.js";
 
 // The assistant may only propose listed actions with sane values
 test("assistant actions", () => {
   assert.deepEqual(validAction({ type: "open", screen: "settings" }), { type: "open", screen: "settings" });
-  assert.deepEqual(validAction({ type: "setting", name: "dailyTime", value: "07:30" }), { type: "setting", name: "dailyTime", value: "07:30" });
-  assert.deepEqual(validAction({ type: "setting", name: "dailyCount", value: "12" }), { type: "setting", name: "dailyCount", value: 12 });
-  assert.equal(validAction({ type: "setting", name: "dailyCount", value: 500 }), null);
-  assert.equal(validAction({ type: "setting", name: "dailyTime", value: "25:00" }), null);
+  assert.equal(validAction({ type: "setting", name: "dailyTime", value: "07:30" }), null);
+  assert.equal(validAction({ type: "open", screen: "forms" }), null);
   assert.equal(validAction({ type: "setting", name: "workAuthorization", value: true }), null);
   assert.equal(validAction({ type: "submit", id: 5 }), null);
   assert.equal(validAction({ type: "run", what: "delete" }), null);
@@ -19,12 +16,12 @@ test("assistant actions", () => {
   assert.ok(validAction({ type: "link", url: "https://console.groq.com/keys" }));
 });
 
-// The app never sends by itself: an old copy's sending switch is
-// dropped, and the helper can't turn it on
-test("no sending switch, even from an older copy", () => {
-  assert.equal("autoSend" in validSettings({ autoSend: true }, DEFAULT_SETTINGS), false);
+// The helper has no settings to change: only screens, links and the
+// buttons it may offer
+test("the helper can't change settings or send", () => {
   assert.equal(validAction({ type: "setting", name: "autoSend", value: true }), null);
-  assert.equal(validAction({ type: "setting", name: "mode", value: "manual" }), null);
+  assert.equal(validAction({ type: "run", what: "send" }), null);
+  assert.deepEqual(validAction({ type: "run", what: "jobs" }), { type: "run", what: "jobs" });
 });
 
 test("Update never overwrites personal files", async () => {
@@ -87,20 +84,13 @@ test("platform of a job link", async () => {
   assert.equal(leverApplyUrl("https://jobs.lever.co/acme/0b7c2a8e-1d3f-4b5a-9c6d-7e8f9a0b1c2d/apply"), "https://jobs.lever.co/acme/0b7c2a8e-1d3f-4b5a-9c6d-7e8f9a0b1c2d/apply");
 });
 
-// The scheduled morning routine waits a minute: Start now or Cancel
-test("morning routine countdown", async () => {
-  const { countdownBeforeRun, decideCountdown, progress } = await import("../src/services/runProgress.js");
-  assert.equal(decideCountdown(true), false);
-  const cancelled = countdownBeforeRun(60_000);
-  assert.equal(progress().step, "countdown");
-  assert.ok(progress().startsAt);
-  assert.equal(decideCountdown(false), true);
-  assert.equal(await cancelled, false);
-  assert.equal(progress().running, false);
-  const started = countdownBeforeRun(60_000);
-  decideCountdown(true);
-  assert.equal(await started, true);
-  assert.equal(await countdownBeforeRun(10), true);
+// Jobs are checked every 2 hours, and right away when never checked
+test("job checks every 2 hours", async () => {
+  const { jobCheckDue } = await import("../src/services/jobChecks.js");
+  const now = Date.parse("2026-12-21T12:00:00Z");
+  assert.equal(jobCheckDue(null, now), true);
+  assert.equal(jobCheckDue("2026-12-21T10:30:00Z", now), false);
+  assert.equal(jobCheckDue("2026-12-21T10:00:00Z", now), true);
 });
 
 // The extension's Greenhouse form is found from its own address, also

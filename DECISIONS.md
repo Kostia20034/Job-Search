@@ -265,15 +265,20 @@ before the redesign are still filled from what was saved.
 **Why:** fixing a few fields is quickest in the real page, right away,
 and some companies (Relay) hide the form behind their own site.
 
-## One morning routine a day, with a minute to cancel
+## New jobs every 2 hours, with nothing to set
 
-A routine started by hand counts as today's run, and only one runs at a
-time. The scheduled run first shows a one-minute countdown on Today with
-Start now and Cancel today's run. While it runs, Today shows each step.
+(Replaces "One morning routine a day, with a minute to cancel", 2026-12-21.)
+The app looks for new jobs every 2 hours while it runs, like the email
+check, and right after it starts when the last look is older. Only one
+check runs at a time; "Check for new jobs" on Today starts one now. The
+morning routine, its settings (on/off, time, how many older jobs, lowest
+match score, oldest job) and the countdown are gone. The phone still gets
+one short note a day at 8:00: new jobs and tests due soon.
 
-**Why:** pressing the button early and then the schedule both ran, and
-queued a second batch. The user should see what the app is doing and be
-able to stop a run before it starts.
+**Why:** the routine only fetches and scores now, so a time, a countdown
+and a cancel button had nothing to protect, and the settings were not
+used. New postings go fast; looking every 2 hours shows them the same
+day.
 
 ## "I submitted this" remembers the tab
 

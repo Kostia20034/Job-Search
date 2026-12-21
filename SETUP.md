@@ -80,12 +80,12 @@ It connects to the app by itself the next time you open the app.
 
 ## Every day
 
-- In the morning the app finds new jobs, scores them and checks your email.
+- Every 2 hours the app looks for new jobs and checks your email.
 - **Today** shows the jobs for you: **Apply** (opens it; the extension
   fills it and you press Submit), **Later** or **Not for me**.
 - **Applications** shows everything you applied to and the replies.
-- **More → Settings**: the morning time, how many jobs to show, light or
-  dark look, and your phone. The app never sends anything by itself.
+- **More → Settings**: updates, AI keys, light or dark look, which jobs
+  to look for, email and your phone. The app never sends anything by itself.
 
 ## Updating
 

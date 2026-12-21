@@ -90,7 +90,3 @@ export type Application = {
   outcome: string | null; filled: number; required: number; updatedAt: string; submittedAt: string | null;
   problem: string | null; coverLetter: boolean; actions: ("fill" | "not-sent" | "sent")[];
 };
-export type Settings = {
-  dailyRun: { enabled: boolean; time: string; applications: number;
-    minScore: number; maxAgeDays: number };
-};

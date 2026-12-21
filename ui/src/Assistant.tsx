@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type Settings } from "./api";
+import { api } from "./api";
 
 // The chat helper (backend: src/assistant/assistant.ts). Opening a
 // screen happens right away; any other action is a button to press.
@@ -7,34 +7,21 @@ import { api, type Settings } from "./api";
 export type Screen = "today" | "applications" | "profile" | "settings";
 type Action =
   | { type: "open"; screen: Screen }
-  | { type: "run"; what: "morning" | "email" | "restart" }
-  | { type: "setting"; name: string; value: string | number | boolean }
+  | { type: "run"; what: "jobs" | "email" | "restart" }
   | { type: "link"; url: string };
 type Message = { role: "user" | "assistant"; text: string; action?: Action | null; done?: string };
 
 const SUGGESTIONS = ["What should I do now?", "How do I set this up?", "How does applying work?", "Why does an application need me?"];
 const RUN: Record<string, [string, string]> = {
-  morning: ["Run the morning routine", "/run/daily"],
+  jobs: ["Check for new jobs", "/run/jobs"],
   email: ["Check email for replies", "/run/replies"],
   restart: ["Restart the bot", "/run/restart"]
-};
-const SETTING: Record<string, string> = {
-  dailyOn: "Morning routine on", dailyTime: "Morning routine time", dailyCount: "Jobs per day"
 };
 
 function actionLabel(a: Action): string {
   if (a.type === "run") return RUN[a.what]![0];
-  if (a.type === "setting") return `Set "${SETTING[a.name]}" to ${typeof a.value === "boolean" ? (a.value ? "on" : "off") : a.value}`;
   if (a.type === "link") return `Open ${new URL(a.url).hostname} ↗`;
   return `Go to ${a.screen}`;
-}
-
-async function applySetting(name: string, value: string | number | boolean) {
-  const s = await api<Settings>("/settings");
-  if (name === "dailyOn") s.dailyRun.enabled = Boolean(value);
-  if (name === "dailyTime") s.dailyRun.time = String(value);
-  if (name === "dailyCount") s.dailyRun.applications = Number(value);
-  await api("/settings", { method: "PUT", body: JSON.stringify(s) });
 }
 
 export default function Assistant({ screen, onOpen }: { screen: Screen; onOpen: (s: Screen) => void }) {
@@ -68,7 +55,6 @@ export default function Assistant({ screen, onOpen }: { screen: Screen; onOpen: 
     let done = "✓ Done";
     try {
       if (a.type === "run") await api(RUN[a.what]![1], { method: "POST" });
-      if (a.type === "setting") await applySetting(a.name, a.value);
       if (a.type === "link") window.open(a.url, "_blank", "noopener");
       if (a.type === "open") onOpen(a.screen);
     } catch {

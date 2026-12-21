@@ -3,7 +3,6 @@ import { pool } from "../database/connection.js";
 import { aiAvailable, writeWithAI } from "../auto_apply/groq.js";
 import { keyStatus } from "../api/keysApi.js";
 import { getProfile } from "../api/profileApi.js";
-import { loadProfile } from "../auto_apply/profile.js";
 
 // The chat helper in the web UI: answers questions about the app from
 // a fixed guide (help.md), knows the app's state (counts and yes/no
@@ -15,14 +14,11 @@ export type ChatMessage = { role: "user" | "assistant"; text: string };
 
 export type Action =
   | { type: "open"; screen: Screen }
-  | { type: "run"; what: "morning" | "email" | "restart" }
-  | { type: "setting"; name: SettingName; value: string | number | boolean }
+  | { type: "run"; what: "jobs" | "email" | "restart" }
   | { type: "link"; url: string };
 
 const SCREENS = ["today", "applications", "profile", "settings"] as const;
 type Screen = typeof SCREENS[number];
-const SETTINGS = ["dailyOn", "dailyTime", "dailyCount"] as const;
-type SettingName = typeof SETTINGS[number];
 
 // Links the assistant may show (setup pages only)
 const LINK_HOSTS = ["console.groq.com", "aistudio.google.com", "t.me", "tailscale.com", "nodejs.org"];
@@ -39,17 +35,14 @@ Return JSON: {"reply": "...", "action": null or one action}
 Actions (only these, only when they clearly help):
 - {"type":"open","screen":"today|applications|profile|settings"}
   opens the screen right away (a "Go to" button is shown too).
-- {"type":"run","what":"morning|email|restart"}: the morning routine,
+- {"type":"run","what":"jobs|email|restart"}: checking for new jobs,
   checking email for replies, restarting the bot. The user confirms.
-- {"type":"setting","name":"dailyOn|dailyTime|dailyCount","value":...}
-  dailyTime "HH:MM" (24h), dailyCount 1-30, dailyOn true/false. Only when the user asks to change it. The user confirms.
 - {"type":"link","url":"..."}: a setup page from the guide.
 
 Rules:
-- Never claim you did something: "run" and "setting" actions are a
-  button the user presses. Say "Press the button below to ..." (e.g.
-  "Press the button below to move the morning routine to 7:30."),
-  never "I've set" or "Done".
+- Never claim you did something: "run" actions are a button the user
+  presses. Say "Press the button below to ..." (e.g. "Press the button
+  below to check for new jobs."), never "I've done it" or "Done".
 - You cannot send applications, change profile answers, or see keys,
   resumes or answers. Say where the user can do it instead.
 - Use the state to give the next step (setup first: AI key, profile,
@@ -68,7 +61,7 @@ const loadGuide = async () => guide || (guide = await readFile("src/assistant/he
 
 // What the assistant may know about the app right now
 async function appState() {
-  const [counts, profile, settings] = await Promise.all([
+  const [counts, profile] = await Promise.all([
     pool.query(`
       SELECT count(*) FILTER (WHERE status IN ('queued', 'processing'))::int AS preparing,
              count(*) FILTER (WHERE status IN ('ready_for_review', 'approved'))::int AS ready_to_send,
@@ -77,8 +70,7 @@ async function appState() {
              count(*) FILTER (WHERE status = 'submitted' AND submitted_at >= current_date)::int AS sent_today,
              count(*) FILTER (WHERE status = 'submitted')::int AS sent_total
       FROM applications`).then(r => r.rows[0]).catch(() => null),
-    getProfile().catch(() => null),
-    loadProfile().then(p => p.applicationInfo).catch(() => null)
+    getProfile().catch(() => null)
   ]);
   const keys = keyStatus();
   return {
@@ -89,11 +81,7 @@ async function appState() {
       resume: Boolean(profile?.resume),
       gmail: keys.gmail
     },
-    applications: counts,
-    settings: settings ? {
-      lowestMatchScore: settings.dailyRun?.minScore, oldestJobDays: settings.dailyRun?.maxAgeDays,
-      morningRoutine: settings.dailyRun?.enabled, time: settings.dailyRun?.time, jobsPerDay: settings.dailyRun?.applications
-    } : null
+    applications: counts
   };
 }
 
@@ -102,20 +90,13 @@ export function validAction(raw: unknown): Action | null {
   if (!raw || typeof raw !== "object") return null;
   const a = raw as Record<string, unknown>;
   if (a.type === "open" && SCREENS.includes(a.screen as Screen)) return { type: "open", screen: a.screen as Screen };
-  if (a.type === "run" && ["morning", "email", "restart"].includes(String(a.what))) return { type: "run", what: a.what as "morning" };
+  if (a.type === "run" && ["jobs", "email", "restart"].includes(String(a.what))) return { type: "run", what: a.what as "jobs" };
   if (a.type === "link" && typeof a.url === "string") {
     try {
       const url = new URL(a.url);
       if (url.protocol === "https:" && LINK_HOSTS.includes(url.hostname)) return { type: "link", url: url.toString() };
     } catch { /* not a link */ }
     return null;
-  }
-  if (a.type === "setting" && SETTINGS.includes(a.name as SettingName)) {
-    const name = a.name as SettingName;
-    const v = a.value;
-    if (name === "dailyTime" && typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return { type: "setting", name, value: v };
-    if (name === "dailyCount" && Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 30) return { type: "setting", name, value: Number(v) };
-    if (name === "dailyOn" && typeof v === "boolean") return { type: "setting", name, value: v };
   }
   return null;
 }
@@ -150,7 +131,7 @@ export async function chat(messages: ChatMessage[], screen: string): Promise<{ r
     if (typeof reply !== "string" || !reply.trim()) return null;
     const action = validAction((json as { action?: unknown }).action);
     // A button the user has not pressed yet is not done
-    if (action && (action.type === "run" || action.type === "setting") && /\b(I've|I have|I'll|I will)\s+(set|changed|started|run|turned|restarted|updated)\b|\bdone\b/i.test(reply)) return null;
+    if (action && action.type === "run" && /\b(I've|I have|I'll|I will)\s+(set|changed|started|run|turned|restarted|updated)\b|\bdone\b/i.test(reply)) return null;
     return { reply: reply.trim().slice(0, 1200), action: validAction((json as { action?: unknown }).action) };
   });
 

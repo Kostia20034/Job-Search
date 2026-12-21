@@ -111,17 +111,14 @@ test("Today leaves old company-site jobs out too", { skip }, async () => {
     }
     const shown = async () => { const list = (await todayJobs(30)).map(j => j.id); return ids.map(id => list.includes(id)); };
     assert.deepEqual(await shown(), [true, true, false]);
-    await client.query(`INSERT INTO settings (name, value) VALUES ('app', '{"dailyRun": {"maxAgeDays": 0}}')`);
-    assert.deepEqual(await shown(), [true, true, true]);
   } finally {
     back();
-    await client.query("DELETE FROM settings WHERE name = 'app'");
   }
 });
 
 // Today lists every platform (the routine no longer prepares Greenhouse
-// and Lever); a known low score is left out, an unknown one stays
-test("Today lists Greenhouse and Lever jobs and leaves out low scores", { skip }, async () => {
+// and Lever); scored jobs come first, unknown ones stay
+test("Today lists Greenhouse and Lever jobs", { skip }, async () => {
   const { todayJobs } = await import("../src/api/todayJobs.js");
   const back = await useExampleProfile();
   try {
@@ -132,17 +129,15 @@ test("Today lists Greenhouse and Lever jobs and leaves out low scores", { skip }
     await client.query("UPDATE jobs SET posted_at = current_date, application_url = $2 WHERE id = $1",
       [unknown, `https://jobs.lever.co/noskills/${unknown}`]);
     await client.query("UPDATE jobs SET posted_at = current_date WHERE id = ANY($1::bigint[])", [[good, poor]]);
-    await client.query(`INSERT INTO settings (name, value) VALUES ('app', '{"dailyRun": {"minScore": 50}}')`);
     const list = await todayJobs(30);
     const ids = list.map(j => String(j.id));
     assert.ok(ids.includes(good), "a Greenhouse job that fits is shown");
-    assert.ok(!ids.includes(poor), "a known low score is left out");
+    assert.ok(ids.indexOf(good) < ids.indexOf(poor), "a better fit comes first");
     assert.ok(ids.includes(unknown), "a Lever job with unknown skills stays");
     assert.ok(ids.indexOf(good) < ids.indexOf(unknown), "scored jobs come first");
     assert.equal(list.find(j => String(j.id) === unknown)?.platform, "lever");
   } finally {
     back();
-    await client.query("DELETE FROM settings WHERE name = 'app'");
   }
 });
 

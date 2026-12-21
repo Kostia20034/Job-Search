@@ -9,7 +9,6 @@ import { cleanTitle, smartRecruitersCompany, boardTitle } from "../src/api/pageA
 import { skillsIn } from "../src/filters/skills.js";
 import { cleanJobFilters } from "../src/filters/jobFilters.js";
 import { rankJob } from "../src/filters/ranking.js";
-import { validSettings, DEFAULT_SETTINGS } from "../src/settings.js";
 import { payIn } from "../src/api/todayJobs.js";
 
 // Jobs the user is not eligible for
@@ -105,10 +104,5 @@ test("Job filters keep only known values and tidy word lists", () => {
   // Nothing given: every type and field
   assert.equal(cleanJobFilters({}).types.length, 2);
   assert.deepEqual([cleanJobFilters({}).usOnly, cleanJobFilters({ usOnly: false }).usOnly, cleanJobFilters({ hideClearance: false }).hideClearance], [true, false, false]);
-});
-
-test("oldest job setting: 14 days unless changed, 0 = any age", () => {
-  const age = (maxAgeDays?: unknown) => validSettings({ dailyRun: { maxAgeDays } }, DEFAULT_SETTINGS).dailyRun.maxAgeDays;
-  assert.deepEqual([age(), age(0), age(30), age(-5), age("x")], [14, 0, 30, 0, 14]);
 });
 

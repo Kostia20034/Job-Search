@@ -9,7 +9,7 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { pool } from "../database/connection.js";
 import { loadProfile } from "../auto_apply/profile.js";
-import { validSettings, saveSettings, type AppSettings } from "../settings.js";
+import { lastJobCheck, jobCheckRunning } from "../services/jobChecks.js";
 import { recordChoice } from "../database/jobChoices.js";
 import { todayJobs, savedJobs, restoreJob, jobDetails } from "./todayJobs.js";
 import { sentDetails } from "./sentDetails.js";
@@ -30,14 +30,11 @@ import { listNotifications, pushPublicKey, addPushSubscription, removePushSubscr
 type Json = (res: http.ServerResponse, status: number, body: unknown) => void;
 
 const actions: {
-  daily?: () => Promise<void>;
-  countdown?: (go: boolean) => boolean;
+  jobs?: () => Promise<boolean>;
   replies?: () => Promise<{ checked: number; changed: unknown[] }>;
   restart?: () => Promise<{ ok: boolean; message: string }>;
   application?: (action: "not-sent" | "sent", id: number) => Promise<{ ok: boolean; message: string }>;
 } = {};
-
-let dailyRunning = false;
 
 // Changes with every start: the page knows when a restart is over
 const STARTED_AT = Date.now();
@@ -46,31 +43,13 @@ export function registerUiActions(next: typeof actions) {
   Object.assign(actions, next);
 }
 
-// The morning summary, kept for the Today screen
-export type DailySummary = {
-  at: string;
-  jobsFound: number | null;
-  // Jobs on Today after the routine, and how many of them were posted
-  // since yesterday
-  shown: number;
-  newJobs: number;
-  replies: { company: string; outcome: string }[] | null;
-};
-
-export async function saveDailySummary(summary: DailySummary) {
-  await pool.query(`
-    INSERT INTO settings (name, value) VALUES ('last_daily', $1::jsonb)
-    ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
-  `, [JSON.stringify(summary)]).catch(error => console.error("Could not save the morning summary:", error.message));
-}
-
 const platformOf = (url: string) =>
   /greenhouse\.io/i.test(url) ? "greenhouse" : /lever\.co/i.test(url) ? "lever"
     : /myworkdayjobs\.com/i.test(url) ? "workday" : /ashbyhq\.com/i.test(url) ? "ashby" : "site";
 
 async function today() {
   const [summary, counts, replies, jobs] = await Promise.all([
-    pool.query(`SELECT value FROM settings WHERE name = 'last_daily'`).then(r => r.rows[0]?.value ?? null).catch(() => null),
+    lastJobCheck(),
     pool.query(`
       SELECT count(*) FILTER (WHERE status IN ('queued', 'processing'))::int AS preparing,
              count(*) FILTER (WHERE status IN ('ready_for_review', 'approved'))::int AS ready,
@@ -172,11 +151,6 @@ async function coverLetterText(id: number) {
   return { paragraphs: Array.isArray(paragraphs) ? paragraphs.map(String) : [] };
 }
 
-async function currentSettings(): Promise<AppSettings> {
-  const info = (await loadProfile()).applicationInfo;
-  return { dailyRun: info.dailyRun! } as AppSettings;
-}
-
 async function body(req: http.IncomingMessage, limit = 20000): Promise<any> {
   let data = "";
   for await (const chunk of req) {
@@ -206,7 +180,7 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
     json(res, 200, result.rows[0]);
   }
   else if (route === "GET /today") json(res, 200, await today());
-  // What the morning routine is doing now (Today asks every few
+  // What the job check is doing now (Today asks every few
   // seconds while it runs)
   else if (route === "GET /progress") json(res, 200, progress());
   else if (route === "GET /status") json(res, 200, { startedAt: STARTED_AT });
@@ -262,7 +236,6 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   else if (req.method === "POST" && act && actions.application) {
     json(res, 200, await actions.application(act[2] as "sent", Number(act[1])));
   }
-  else if (route === "GET /settings") json(res, 200, await currentSettings());
   else if (route === "GET /profile") json(res, 200, await getProfile());
   else if (route === "PUT /profile") json(res, 200, await updateProfile(await body(req)));
   else if (route === "POST /profile/resume") {
@@ -271,25 +244,11 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   }
   else if (route === "GET /answers") json(res, 200, await getAnswers());
   else if (route === "POST /answers/forget") json(res, 200, await forgetAnswer((await body(req)).question));
-  else if (route === "PUT /settings") {
-    const settings = validSettings(await body(req), await currentSettings());
-    await saveSettings(settings);
-    json(res, 200, settings);
-  } else if (route === "POST /run/daily" && actions.daily) {
-    if (dailyRunning) {
-      json(res, 200, { started: false, message: "The morning routine is already running." });
-    } else {
-      dailyRunning = true;
-      void actions.daily()
-        .catch(error => console.error("Daily run failed:", error))
-        .finally(() => { dailyRunning = false; });
-      json(res, 200, { started: true, message: "Started: finding new jobs and checking email. New jobs show on Today." });
-    }
-  } else if ((route === "POST /run/daily/now" || route === "POST /run/daily/cancel") && actions.countdown) {
-    const go = route.endsWith("/now");
-    json(res, 200, actions.countdown(go)
-      ? { ok: true, message: go ? "Starting the morning routine now." : "Cancelled: no morning routine today. You can still run it from Today or Settings." }
-      : { ok: false, message: "The morning routine isn't waiting to start." });
+  else if (route === "POST /run/jobs" && actions.jobs) {
+    const started = jobCheckRunning() ? false : (void actions.jobs().catch(error => console.error("Job check failed:", error)), true);
+    json(res, 200, started
+      ? { started: true, message: "Checking for new jobs. They show on Today in a minute or two." }
+      : { started: false, message: "Already checking for new jobs." });
   } else if (route === "POST /run/restart" && actions.restart) {
     json(res, 200, await actions.restart());
   } else if (route === "POST /assistant") {
