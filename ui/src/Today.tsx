@@ -106,6 +106,7 @@ function JobPanel({ id, onClose, onApply, onLater, onSkip }: { id: number; onClo
             <h2 className="display small-display">{job.title}</h2>
             <p className="company">{job.company}</p>
             <ul className="facts">
+              <li>{job.score === null ? "Skills not known" : <><b>{job.score}%</b> of its skills on your resume</>}</li>
               {job.locations.length > 0 && <li>{job.locations.slice(0, 3).join(" · ")}</li>}
               {job.pay && <li>{job.pay}</li>}
             </ul>
@@ -134,7 +135,7 @@ function JobList({ title, jobs, empty, buttons }: { title: string; jobs: Job[]; 
         <ul className="lines">
           {jobs.map(j => (
             <li key={j.id}>
-              <span className="n">{age(j.postedAt)}</span>
+              <span className="n">{j.score ?? "–"}</span>
               <span className="grow"><b>{j.company}</b> <span className="muted small">· {j.title}{j.savedAt ? ` · ${day(j.savedAt)}` : ""}</span></span>
               {buttons(j)}
             </li>
@@ -332,19 +333,20 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
             >
               <div className={`swipe-hint ${(drag?.dy ?? 0) < -60 ? "" : dx > 40 ? "yes" : dx < -40 ? "no" : ""}`}>{(drag?.dy ?? 0) < -60 ? "Later" : dx > 40 ? "Apply" : dx < -40 ? "Not for me" : ""}</div>
               <div className="job-score">
-                <b className={job.isNew ? "high" : "low"}>{age(job.postedAt)}</b>
-                <span>{age(job.postedAt) === "Today" ? "posted" : "ago"}</span>
+                <b className={(job.score ?? 0) >= 70 ? "high" : (job.score ?? 0) >= 50 ? "mid" : "low"}>{job.score ?? "?"}</b>
+                <span>{job.score === null ? "skills not known" : "% skills"}</span>
               </div>
               <div className="job-body">
                 <div className="job-meta">
                   {job.isNew && <span className="new">New</span>}
                   <span>{PLATFORM[job.platform] ?? job.platform}</span>
                   {job.location && <span>{job.location}</span>}
+                  {job.postedAt && <span>{age(job.postedAt) === "Today" ? "Posted today" : `Posted ${age(job.postedAt)} ago`}</span>}
                 </div>
                 <div className="company">{job.company}</div>
                 <div className="title">{job.title}</div>
                 {job.reasons.length > 0 && <ul className="reasons">{job.reasons.map(r => <li key={r}>{r}</li>)}</ul>}
-                {job.newSkills.length > 0 && <p className="gap">Not on your resume: {job.newSkills.join(", ")}</p>}
+                {job.newSkills.length > 0 && <p className="gap">Top missing skills: {job.newSkills.join(", ")}</p>}
                 <div className="actions">
                   <button className="ghost" onClick={skip}>Not for me</button>
                   <button className="ghost" onClick={later}>Later</button>
@@ -369,7 +371,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
           {upNext.length ? (
             <ol className="next-list">
               {upNext.map(j => (
-                <li key={j.id} className="clickable" onClick={() => setReading(j.id)} title="Read more"><span className="n">{age(j.postedAt)}</span><span><b>{j.company}</b><br /><span className="muted small">{j.title}</span></span></li>
+                <li key={j.id} className="clickable" onClick={() => setReading(j.id)} title="Read more"><span className="n">{j.score ?? "–"}</span><span><b>{j.company}</b><br /><span className="muted small">{j.title}</span></span></li>
               ))}
             </ol>
           ) : <p className="muted small">Nothing after this one.</p>}

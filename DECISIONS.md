@@ -129,13 +129,15 @@ once, in the database, as before. With no keyword the usual software
 titles are shown. Field, title words to have or skip, degree and
 sponsorship are gone, and so is the Settings card. U.S. only and hiding
 clearance / citizenship jobs stay on, with no switch. Jobs are listed
-newest first and the match score is not shown (the card shows how long
-ago the job was posted).
+newest first. The match score stays on the card (a short try without it
+was undone the same day), with the posting age and the top 5 missing
+skills.
 
 **Why:** the user found the old filters too complicated and the score not
-useful. People know this kind of bar from LinkedIn and other job sites.
-New postings get the most answers, so newest first is the order that
-matters. A better score may come later.
+useful as a ranking. People know this kind of bar from LinkedIn and other
+job sites. New postings get the most answers, so newest first is the order
+that matters. The score and missing skills are still handy at a glance;
+the owner wants to keep this simple and spend the effort on filling forms.
 
 ## The phone is for notifications
 
