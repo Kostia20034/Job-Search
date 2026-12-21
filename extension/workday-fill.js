@@ -550,7 +550,14 @@
     const eeo = profile.eeo || {};
     const disabilityPage = /self.?identification of disability|disability status|have a disability/i.test(text(document.body));
 
-    for (const field of fields.filter(isEmpty)) {
+    for (let field of fields.filter(isEmpty)) {
+      // Workday redraws parts of a step after a choice (Country redraws
+      // the name and phone sections): a field no longer on the page is
+      // read again, or its answer would go into a box nobody sees
+      if (!field.container.isConnected) {
+        field = readFields().find(f => f.id === field.id);
+        if (!field || !isEmpty(field)) continue;
+      }
       let ok = false;
       let handled = true;
       let education = null;
@@ -644,6 +651,7 @@
         for (const answer of result.answers) {
           const q = questions.find(q => q.id === answer.id);
           if (!q || !answer.value) continue;
+          if (!q.field.container.isConnected) q.field = readFields().find(f => f.id === q.id) || q.field;
           let ok = false;
           if (q.type === "select") ok = await fillSelect(q.field.control, answer.value);
           else if (q.type === "radio") ok = fillRadio(q.field.container, answer.value);

@@ -797,6 +797,33 @@ test("Workday: How did you hear ignores another open list; work experience is fi
   }
 });
 
+// Georgia's Workday (Dec 2026): a choice at the top of My Information
+// redraws the name and phone boxes, which were then left empty
+test("Workday: fields redrawn after a choice are filled", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const names = '<div data-automation-id="formField-legalNameSection_firstName"><label>First Name*</label><input></div>' +
+      '<div data-automation-id="formField-legalNameSection_lastName"><label>Last Name*</label><input></div>' +
+      '<div data-automation-id="formField-phoneNumber"><label>Phone Number*</label><input></div>';
+    const body = WD_PAGE.replace('<h2 data-automation-id="pageHeaderTitleText">My Experience</h2>', '<h2 data-automation-id="pageHeaderTitleText">My Information</h2>')
+      .replace("<h3>Work Experience 1</h3>", `<div id="names">${names}</div><h3>Work Experience 1</h3>`)
+      .replace("pop.remove();\n     });", `pop.remove();
+       document.getElementById("names").innerHTML = ${JSON.stringify(names)};
+     });`);
+    assert.ok(body.includes('getElementById("names").innerHTML'), "the page redraws the names");
+    await page.route("https://acme.wd5.myworkdayjobs.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.goto("https://acme.wd5.myworkdayjobs.com/en-US/careers/job/apply");
+    await page.addScriptTag({ content: common });
+    await page.addScriptTag({ content: workdayFill });
+    await page.waitForFunction(() => document.getElementById("ty").value, null, { timeout: 20000 });
+    const values = await page.evaluate(() => [...document.querySelectorAll("#names input")].map(i => i.value));
+    assert.deepEqual(values, ["J", "D", "3125550100"]);
+  } finally {
+    await browser.close();
+  }
+});
+
 // "Fill this page" runs in every frame (Tesla, Dec 2026: "No fields
 // found: 2 frame(s)"). The form in an iCIMS-style frame is filled; the
 // ad frame and the page around it show no box.
