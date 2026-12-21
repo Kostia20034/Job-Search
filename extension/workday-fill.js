@@ -686,135 +686,14 @@
       }))
     });
 
-    if (!missing) await autoNext();
   }
 
-  // ---------- Next ----------
+  // The user clicks Next and Submit: the extension never does
 
-  let autoNextOn = true;
-  chrome.storage.local.get("workdayAutoNext").then(v => {
-    autoNextOn = v.workdayAutoNext !== false;
-    toggle.checked = autoNextOn;
-  });
-
-  const toggleRow = document.createElement("label");
-  toggleRow.setAttribute("style", "display:flex;gap:6px;align-items:center;margin-top:6px;cursor:pointer");
-  toggleRow.innerHTML = '<input type="checkbox" checked> Click Next when a step is complete';
-  const toggle = toggleRow.querySelector("input");
-  toggle.addEventListener("change", () => {
-    autoNextOn = toggle.checked;
-    chrome.storage.local.set({ workdayAutoNext: autoNextOn });
-  });
-  panel.appendChild(toggleRow);
-
-  // ---------- Submit (standing approval) ----------
-
-  let autoSubmitOn = true;
-  const submitRow = document.createElement("label");
-  submitRow.setAttribute("style", "display:flex;gap:6px;align-items:center;margin-top:4px;cursor:pointer");
-  submitRow.innerHTML = '<input type="checkbox" checked> Submit when nothing is red';
-  const submitToggle = submitRow.querySelector("input");
-  submitToggle.addEventListener("change", () => {
-    autoSubmitOn = submitToggle.checked;
-    chrome.storage.local.set({ workdayAutoSubmit: autoSubmitOn });
-  });
-  panel.appendChild(submitRow);
-  chrome.storage.local.get("workdayAutoSubmit").then(v => {
-    autoSubmitOn = v.workdayAutoSubmit !== false;
-    submitToggle.checked = autoSubmitOn;
-  });
-
-  // Pages where Submit was clicked or refused: never twice
-  const submitTried = new Set();
-
+  // Review page (read-only summary with Submit)
   const submitButton = () => [...document.querySelectorAll(
     '[data-automation-id="pageFooterNextButton"], [data-automation-id="bottom-navigation-next-button"], button'
   )].filter(visible).find(b => /^submit$/i.test(text(b))) || null;
-
-  const pageErrors = () => [...document.querySelectorAll(
-    '[data-automation-id="errorBanner"], [data-automation-id="errorMessage"], [role="alert"]'
-  )].filter(visible).some(e => /error|required|invalid/i.test(text(e)));
-
-  // Review page: clicks Submit after a countdown when every step is
-  // complete, Workday shows no error, and the profile approves
-  async function autoSubmit() {
-    const button = submitButton();
-    const page = location.pathname;
-    if (!autoSubmitOn || !button || submitTried.has(page)) return;
-
-    if (pageErrors() || humanCheck() || outlineMissing()) {
-      status("Review: something needs your attention. Click Submit yourself when it is fine.");
-      return;
-    }
-
-    submitTried.add(page);
-    const check = await send({ type: "wd-auto", url: location.href, preview: true });
-    if (!check.allowed) {
-      status(`Review: ${check.reason || check.error || "auto-submit not allowed"}. Click Submit yourself.`);
-      return;
-    }
-
-    for (let seconds = 5; seconds > 0; seconds--) {
-      status(`All steps complete. Submitting in ${seconds}… (untick "Submit" below to stop)`);
-      await sleep(1000);
-      if (!autoSubmitOn || pageErrors() || humanCheck()) {
-        status("Submit cancelled. Click Submit yourself when ready.");
-        return;
-      }
-    }
-
-    // Still the same review page with a Submit button (Workday may redraw
-    // the button, so the one on the page now is clicked)
-    const stillReady = () => autoSubmitOn && location.pathname === page && submitButton() &&
-      !pageErrors() && !humanCheck() && !outlineMissing();
-    const cancelled = "Submit cancelled: the page changed. Check it, then click Submit yourself.";
-    if (!stillReady()) { status(cancelled); return; }
-    const approval = await send({ type: "wd-auto", url: location.href });
-    if (!approval?.allowed) {
-      status(`Review: ${approval?.reason || approval?.error || "auto-submit not allowed"}. Click Submit yourself.`);
-      return;
-    }
-    if (!stillReady()) { status(cancelled); return; }
-    sessionStorage.setItem("__jobHunterAuto", "1");
-    submitButton().click();
-    status("Submitted. Waiting for Workday's confirmation…");
-  }
-
-  // Steps where Next was clicked; a step still showing after Next
-  // has an error, so it is never clicked twice
-  const nextClicked = new Set();
-
-  function nextButton() {
-    const buttons = [...document.querySelectorAll(
-      '[data-automation-id="pageFooterNextButton"], [data-automation-id="bottom-navigation-next-button"], button'
-    )].filter(visible);
-    return buttons.find(b => /^(?:next|continue|save and continue)$/i.test(text(b))) || null;
-  }
-
-  async function autoNext() {
-    const step = `${location.pathname}|${stepName()}`;
-    const button = nextButton();
-
-    // Never Submit; never on the review page
-    if (!autoNextOn || !button || /review/i.test(stepName()) || /submit/i.test(text(button))) return;
-
-    if (nextClicked.has(step)) {
-      status("Workday did not move on: check the page for an error, then click Next.");
-      return;
-    }
-
-    for (let seconds = 3; seconds > 0; seconds--) {
-      status(`${stepName() || "Step"} complete. Next in ${seconds}… (untick below to stop)`);
-      await sleep(1000);
-      if (!autoNextOn || outlineMissing()) {
-        status("Next cancelled. Check the page, then click Next.");
-        return;
-      }
-    }
-
-    nextClicked.add(step);
-    button.click();
-  }
 
   // Red outline and a list for required fields that are still empty
   function outlineMissing() {
@@ -849,9 +728,7 @@
     if (!jobUrl) return;
 
     reported = true;
-    const auto = sessionStorage.getItem("__jobHunterAuto") === "1";
-    sessionStorage.removeItem("__jobHunterAuto");
-    send({ type: "submitted-url", url: jobUrl, auto }).then(r => {
+    send({ type: "submitted-url", url: jobUrl }).then(r => {
       status(r?.ok ? "🎉 Recorded as submitted." : "Submitted. The app could not match this job; add it in the app: Applications → 'Applied to jobs without the app?'.");
     });
   }
@@ -871,7 +748,7 @@
 
       // Review page (read-only summary with Submit)
       if (submitButton() && /review/i.test(stepName() || "review")) {
-        await autoSubmit();
+        status("Review: check every step, then click Submit yourself.");
         return;
       }
 
@@ -889,9 +766,8 @@
         lastStep = step;
         status(`Filling ${stepName() || "this step"}…`);
         await fillStep();
-      } else if (!outlineMissing()) {
-        // The user filled the last red field
-        await autoNext();
+      } else {
+        outlineMissing();
       }
     } catch (error) {
       status(`❌ ${error.message}`);

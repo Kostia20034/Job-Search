@@ -269,14 +269,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       await chrome.tabs.remove(tab.id).catch(() => {});
       return { verified: true };
     },
-    // Standing approval to click Submit (Settings: send finished applications)
-    "wd-auto": () => api(`/api/workday/auto-submit?preview=${message.preview ? 1 : 0}&url=${encodeURIComponent(message.url)}`,
-      { method: message.preview ? "GET" : "POST", cache: "no-store" }).then(r => r.json()),
-    // Confirmation after Submit (clicked by the user, or by the
-    // extension under the standing approval): matched by job URL
+    // Confirmation after the user's Submit: matched by job URL
     "submitted-url": () => api("/api/applications/submitted", {
       method: "POST",
-      body: JSON.stringify({ confirmationUrl: message.url, auto: message.auto === true })
+      body: JSON.stringify({ confirmationUrl: message.url })
     }).then(r => r.json())
   }[message.type];
 
