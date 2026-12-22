@@ -62,14 +62,41 @@ const STATES: Record<string, string> = {
   "west virginia": "wv", wisconsin: "wi", wyoming: "wy", "district of columbia": "dc"
 };
 
-// A typed place and its other spelling: "Illinois" also "il", "IL" also
-// "illinois"; a city as typed
+// Big cities the job lists write short, by state: "NYC", "SF", "LA".
+// "=la" is the whole place, so "La Jolla" and Louisiana don't match.
+const CITIES: { names: string[]; state: string; match: string[] }[] = [
+  { names: ["new york", "new york city", "nyc"], state: "ny", match: ["nyc", "new york city", "new york, ny", "new york, new york"] },
+  { names: ["san francisco", "sf"], state: "ca", match: ["sf", "san francisco"] },
+  { names: ["los angeles", "la"], state: "ca", match: ["=la", "los angeles"] },
+  { names: ["washington", "washington dc", "dc"], state: "dc", match: ["=dc", "washington dc", "washington, dc"] }
+];
+
+// What to look for in a job's places for a typed one, read by job_place() in
+// sql/job_filters.sql: "Illinois" or "IL" finds "Chicago, IL" and "Illinois";
+// "Chicago Illinois" finds "Chicago, IL"; "New York" also "NYC".
 export function placeWords(place: string): string[] {
-  const text = place.toLowerCase().replace(/\s+/g, " ").trim();
-  if (!text) return [];
-  const short = STATES[text];
-  const long = Object.keys(STATES).find(name => STATES[name] === text);
-  return [text, ...(short ? [short] : []), ...(long ? [long] : [])];
+  const text = place.toLowerCase().replace(/\./g, "").replace(/[\s,]+/g, " ").trim()
+    .replace(/ (?:usa|us|united states)$/, "");
+  // Only U.S. jobs are listed anyway
+  if (!text || ["usa", "us", "united states"].includes(text)) return [];
+  const known = CITIES.find(c => c.names.includes(text));
+
+  const state = Object.entries(STATES).find(([name, code]) => text === name || text === code);
+  if (state) {
+    const cities = CITIES.filter(c => c.state === state[1] || c === known).flatMap(c => c.match);
+    return [...new Set([state[0], `, ${state[1]}`, ...cities])];
+  }
+  if (known) return known.match;
+
+  // "Chicago IL", "Buffalo, New York": the city in that state (the longest
+  // state name first: "west virginia" before "virginia")
+  const end = Object.entries(STATES).sort((a, b) => b[0].length - a[0].length)
+    .find(([name, code]) => text.endsWith(` ${name}`) || text.endsWith(` ${code}`));
+  if (!end) return [place.toLowerCase().replace(/\s+/g, " ").trim()];
+  const [name, code] = end;
+  const city = text.slice(0, -(text.endsWith(` ${name}`) ? name : code).length - 1);
+  const short = CITIES.find(c => c.state === code && c.names.includes(city));
+  return [...new Set([`${city}, ${code}`, `${city}, ${name}`, ...(short?.match ?? [])])];
 }
 
 const SQL_FILE = fileURLToPath(new URL("../../sql/job_filters.sql", import.meta.url));

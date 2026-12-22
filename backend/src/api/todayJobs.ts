@@ -48,6 +48,31 @@ export async function todayJobs(limit = 60): Promise<TodayJob[]> {
   return dropTwins(rows).map(toTodayJob);
 }
 
+// The cards on Today: jobs saved for later before today come back on top,
+// but only those the filter bar lets through, like every other job. (The
+// "Saved for later" list always has them all.)
+export async function todayCards(): Promise<TodayJob[]> {
+  const { days } = await loadJobFilters();
+  const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+  const [back, jobs] = await Promise.all([
+    pool.query(`
+      SELECT ${JOB_COLUMNS}, j.saved_at
+      FROM (
+        -- The LIMIT keeps this step first: only saved jobs are checked,
+        -- not the whole board once per saved job
+        SELECT j.*, c.created_at AS saved_at
+        FROM job_choices c JOIN jobs j ON j.id::text = c.job_id
+        WHERE c.choice = 'later' AND c.created_at < $2
+        ORDER BY c.created_at DESC LIMIT 100
+      ) j
+      WHERE ($1::int = 0 OR j.posted_at >= current_date - $1::int)
+        AND ${ELIGIBLE_JOB_SQL}
+      ORDER BY j.saved_at DESC`, [days, startOfDay]),
+    todayJobs()
+  ]);
+  return [...back.rows.map(r => ({ ...toTodayJob(r), savedAt: r.saved_at })), ...jobs];
+}
+
 // The same job listed twice (other link or Workday site) counts once;
 // the same title in other cities is a different job
 function dropTwins<T extends { company_name: string; title: string; locations: string[] | null }>(rows: T[]): T[] {
@@ -67,13 +92,14 @@ function toTodayJob(r: any): TodayJob {
     title: r.title,
     url: r.application_url,
     platform: platformOf(r.application_url),
-    location: Array.isArray(r.locations) ? String(r.locations[0] ?? "") : "",
+    // The place that was searched, else the first one
+    location: r.place_found ?? (Array.isArray(r.locations) ? String(r.locations[0] ?? "") : ""),
     isNew: r.is_new === true,
     postedAt: r.posted_at ? new Date(r.posted_at).toISOString() : null
   };
 }
 
-const JOB_COLUMNS = `j.id, j.company_name, j.title, j.application_url, j.locations, j.posted_at, ${NEW_JOB_SQL} AS is_new, j.description`;
+const JOB_COLUMNS = `j.id, j.company_name, j.title, j.application_url, j.locations, j.posted_at, ${NEW_JOB_SQL} AS is_new, j.description, job_place_found(j.locations) AS place_found`;
 
 // "Later" jobs (still open, newest choice first) and hidden jobs
 // ("Not for me", and skips from before job_choices), for the lists

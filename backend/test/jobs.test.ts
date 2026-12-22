@@ -78,7 +78,7 @@ test("Today's filter bar keeps only known values", () => {
   });
   assert.deepEqual(f.types, ["internships"]);
   assert.equal(f.days, 3);
-  assert.deepEqual([f.place, f.placeMatch], ["Illinois", ["illinois", "il"]]);
+  assert.deepEqual([f.place, f.placeMatch], ["Illinois", ["illinois", ", il"]]);
   assert.equal(f.remote, false);
   assert.equal(f.keyword, "front end");
   // The old, longer filters are gone; the software titles stay for an empty keyword
@@ -87,8 +87,10 @@ test("Today's filter bar keeps only known values", () => {
   // Nothing given: both types, the past week, anywhere
   assert.deepEqual([cleanJobFilters({}).types.length, cleanJobFilters({}).days, cleanJobFilters({ days: 5 }).days], [2, 7, 7]);
   assert.deepEqual(cleanJobFilters({ types: [] }).types, ["internships", "newGrad"]);
-  assert.deepEqual(placeWords("IL"), ["il", "illinois"]);
+  assert.deepEqual(placeWords("IL"), ["illinois", ", il"]);
   assert.deepEqual(placeWords("Chicago"), ["chicago"]);
+  assert.deepEqual(placeWords("Charleston, West Virginia"), ["charleston, wv", "charleston, west virginia"]);
+  assert.deepEqual([placeWords("  "), placeWords("USA")], [[], []]);
   assert.deepEqual([cleanJobFilters({}).usOnly, cleanJobFilters({ usOnly: false }).usOnly, cleanJobFilters({ hideClearance: false }).hideClearance], [true, false, false]);
 });
 

@@ -304,6 +304,112 @@ test("Today's filter bar is applied in SQL", { skip }, async () => {
   }
 });
 
+// The Search button from end to end: the filters are saved through the same
+// API the page calls, then Today's cards are read back
+async function searchToday(filters: object) {
+  const http = await import("node:http");
+  const { handleUiApi } = await import("../src/api/uiApi.js");
+  const server = http.createServer((req, res) => {
+    void handleUiApi(req, res, new URL(req.url!, "http://127.0.0.1"), (r, status, value) => { r.statusCode = status; r.end(JSON.stringify(value)); });
+  });
+  await new Promise<void>(done => server.listen(0, "127.0.0.1", done));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/ui`;
+  try {
+    assert.equal((await fetch(`${base}/job-filters`, { method: "PUT", body: JSON.stringify(filters) })).status, 200);
+    return await (await fetch(`${base}/today`)).json() as { jobs: { id: number; location: string }[]; later: { id: number }[] };
+  } finally {
+    server.close();
+  }
+}
+
+test("Search filters the jobs saved for later too: they don't stay on top of every search", { skip }, async () => {
+  const back = await useExampleProfile();
+  try {
+    // Saved for later two days ago: comes back on top of the cards
+    const saved = Number(await addJob("LaterCo", "Backend Engineer Intern", ["Denver, CO"]));
+    const fresh = Number(await addJob("FreshCo", "Frontend Engineer, New Grad", ["Boise, ID"], { feed: "newGrad" }));
+    await client.query("UPDATE jobs SET posted_at = current_date - 4 WHERE id = $1", [saved]);
+    await client.query("UPDATE jobs SET posted_at = current_date WHERE id = $1", [fresh]);
+    await client.query("INSERT INTO job_choices (job_id, choice, company_name, title, created_at) VALUES ($1, 'later', 'LaterCo', 'Backend Engineer Intern', NOW() - INTERVAL '2 days')", [String(saved)]);
+    const cards = async (filters: object) => {
+      const data = await searchToday(filters);
+      assert.ok(data.later.some(j => j.id === saved), "always kept in the Saved for later list");
+      const ids = data.jobs.map(j => j.id);
+      return [ids.indexOf(saved), ids.includes(fresh)];
+    };
+    assert.equal((await cards({ days: 7 }))[0], 0, "fits the filters: on top, as before");
+    assert.deepEqual(await cards({ days: 7, keyword: "frontend" }), [-1, true], "another keyword");
+    assert.deepEqual(await cards({ days: 7, keyword: "engineer", place: "Boise" }), [-1, true], "another city");
+    assert.deepEqual(await cards({ days: 7, keyword: "engineer", types: ["newGrad"] }), [-1, true], "another job type");
+    assert.deepEqual(await cards({ days: 1, keyword: "engineer" }), [-1, true], "posted too long ago");
+    assert.deepEqual((await searchToday({ days: 0, keyword: "zookeeper" })).jobs, [], "nothing matches: no cards at all");
+  } finally {
+    back();
+    await client.query("DELETE FROM job_choices");
+    await client.query("DELETE FROM settings WHERE name = 'job_filters'");
+  }
+});
+
+test("a job in many cities shows the city that was searched", { skip }, async () => {
+  const back = await useExampleProfile();
+  try {
+    const id = Number(await addJob("ManyCo", "Backend Engineer Intern", ["Pittsburgh, PA", "Remote in USA", "NYC"]));
+    await client.query("UPDATE jobs SET posted_at = current_date WHERE id = $1", [id]);
+    const place = async (filters: object) => (await searchToday(filters)).jobs.find(j => j.id === id)?.location;
+    assert.equal(await place({ place: "New York" }), "NYC");
+    assert.equal(await place({ remote: true }), "Remote in USA");
+    assert.equal(await place({}), "Pittsburgh, PA", "no place searched: the first one");
+  } finally {
+    back();
+    await client.query("DELETE FROM settings WHERE name = 'job_filters'");
+  }
+});
+
+test("Search finds places however they are written, and every typed word in the title", { skip }, async () => {
+  const { saveJobFilters } = await import("../src/filters/jobFilters.js");
+  const places: Record<string, string> = {
+    nyc: "NYC", buffalo: "Buffalo, NY", sf: "SF", southSf: "South SF", sfLong: "San Francisco, CA", la: "LA", newOrleans: "New Orleans, LA",
+    lajolla: "La Jolla, CA", arlington: "Arlington County, Arlington, VA", texas: "Texas", indy: "Indianapolis, IN", remote: "Remote in USA",
+    toronto: "Toronto, ON, Canada", perth: "Perth, WA, Australia"
+  };
+  const ids: Record<string, string> = {};
+  for (const [name, place] of Object.entries(places)) ids[name] = await addJob(`Place ${name}`, "Software Engineer Intern", [place]);
+  const found = async (filters: object) => {
+    await saveJobFilters(filters);
+    const all = await eligibleIds();
+    return Object.keys(ids).filter(name => all.has(ids[name]!)).sort();
+  };
+  try {
+    assert.deepEqual(await found({}), Object.keys(ids).filter(n => !["toronto", "perth"].includes(n)).sort(), "NYC, SF, LA and Texas are in the U.S.");
+    assert.deepEqual(await found({ place: "New York" }), ["buffalo", "nyc"]);
+    assert.deepEqual(await found({ place: "NYC" }), ["nyc"]);
+    assert.deepEqual(await found({ place: "New York, NY" }), ["nyc"]);
+    assert.deepEqual(await found({ place: "San Francisco" }), ["sf", "sfLong", "southSf"]);
+    assert.deepEqual(await found({ place: "san francisco ca" }), ["sf", "sfLong", "southSf"]);
+    assert.deepEqual(await found({ place: "California" }), ["la", "lajolla", "sf", "sfLong", "southSf"]);
+    assert.deepEqual(await found({ place: "Los Angeles" }), ["la"]);
+    assert.deepEqual(await found({ place: "Louisiana" }), ["newOrleans"]);
+    assert.deepEqual(await found({ place: "Indiana" }), ["indy"], "not \"Remote in USA\"");
+    assert.deepEqual(await found({ place: "IN" }), ["indy"]);
+    assert.deepEqual(await found({ place: "Buffalo, New York" }), ["buffalo"]);
+    assert.deepEqual(await found({ place: "Virginia" }), ["arlington"]);
+    assert.deepEqual(await found({ place: "Atlantis" }), []);
+
+    const title = async (company: string, text: string) => addJob(company, text, ["Chicago, IL"]);
+    const backend = await title("Words", "Backend Software Engineer - Summer Intern");
+    const ai = await title("Words", "AI Engineer Intern");
+    const chain = await title("Words", "Supply Chain Maintenance Intern");
+    const words = async (keyword: string) => { await saveJobFilters({ keyword }); const all = await eligibleIds(); return [backend, ai, chain].map(id => all.has(id)); };
+    assert.deepEqual(await words("backend intern"), [true, false, false], "words apart, any order");
+    assert.deepEqual(await words("Intern BACKEND"), [true, false, false]);
+    assert.deepEqual(await words("ai"), [false, true, false], "a short word is a whole word: not \"Chain\"");
+    assert.deepEqual(await words("backend zookeeper"), [false, false, false]);
+    assert.deepEqual(await words("100% (.*"), [false, false, false], "signs are only text");
+  } finally {
+    await client.query("DELETE FROM settings WHERE name = 'job_filters'");
+  }
+});
+
 // Handshake and other sites the app doesn't know: "I submitted this"
 // keeps the company and title the extension read from the page, so the
 // company's emails can be matched to it

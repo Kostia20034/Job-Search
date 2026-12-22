@@ -11,7 +11,7 @@ import { pool } from "../database/connection.js";
 import { loadProfile } from "../auto_apply/profile.js";
 import { lastJobCheck, jobCheckRunning } from "../services/jobChecks.js";
 import { recordChoice } from "../database/jobChoices.js";
-import { todayJobs, savedJobs, restoreJob, jobDetails } from "./todayJobs.js";
+import { todayCards, savedJobs, restoreJob, jobDetails } from "./todayJobs.js";
 import { sentDetails } from "./sentDetails.js";
 import { lastEmailCheck } from "../services/gmailResponses.js";
 import { gmailConnected } from "../services/gmailCodes.js";
@@ -19,7 +19,6 @@ import { gmailStatus, startGmailConnect, disconnectGmail } from "../services/gma
 import { setManualReply, MANUAL_OUTCOMES, type ManualOutcome } from "../database/manualReplies.js";
 import { getProfile, updateProfile, replaceResume, getAnswers, forgetAnswer } from "./profileApi.js";
 import { loadJobFilters, saveJobFilters } from "../filters/jobFilters.js";
-import { ELIGIBLE_JOB_SQL } from "../filters/eligibility.js";
 import { progress } from "../services/runProgress.js";
 import { listNotifications, pushPublicKey, addPushSubscription, removePushSubscription } from "../services/notify.js";
 
@@ -67,14 +66,10 @@ async function today() {
         WHERE r.outcome IN ('rejected', 'next_step', 'interview', 'assessment', 'offer')
         ORDER BY COALESCE(s.id::text, lower(COALESCE(r.company_hint, r.sender_domain))), r.outcome, r.received_at DESC
       ) t ORDER BY received_at DESC LIMIT 10`).then(r => r.rows).catch(() => []),
-    todayJobs()
+    todayCards()
   ]);
-  // Saved for later: shown in their own list; ones saved before
-  // today come back at the top of the cards
   const [later, applied] = await Promise.all([savedJobs("later"), savedJobs("applied")]);
-  const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
-  const back = later.filter(j => new Date(j.savedAt) < startOfDay);
-  return { summary, counts, replies, jobs: [...back, ...jobs], later, applied, emailCheck: gmailConnected() ? await lastEmailCheck() : null };
+  return { summary, counts, replies, jobs, later, applied, emailCheck: gmailConnected() ? await lastEmailCheck() : null };
 }
 
 // A job the user does not want: never queued or shown again
@@ -94,15 +89,6 @@ async function skipJob(jobId: number) {
 async function chooseJob(jobId: number) {
   await recordChoice(jobId, "apply");
   return { ok: true };
-}
-
-// The filters and how many open jobs they let through (Today's filter bar)
-async function jobFiltersView() {
-  const [filters, matching] = await Promise.all([
-    loadJobFilters(),
-    pool.query(`SELECT count(*)::int AS n FROM jobs j WHERE ${ELIGIBLE_JOB_SQL}`).then(r => r.rows[0].n as number)
-  ]);
-  return { filters, matching };
 }
 
 async function applications() {
@@ -202,8 +188,8 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   }
   else if (route === "GET /update") json(res, 200, await updateStatus());
   else if (route === "POST /update") json(res, 200, actions.restart ? await startUpdate(actions.restart) : { ok: false, message: "Not available." });
-  else if (route === "GET /job-filters") json(res, 200, await jobFiltersView());
-  else if (route === "PUT /job-filters") { await saveJobFilters(await body(req)); json(res, 200, await jobFiltersView()); }
+  else if (route === "GET /job-filters") json(res, 200, { filters: await loadJobFilters() });
+  else if (route === "PUT /job-filters") json(res, 200, { filters: await saveJobFilters(await body(req)) });
   // Phone view: notifications, and phones that get them
   else if (route === "GET /notifications") json(res, 200, { notifications: await listNotifications() });
   else if (route === "GET /push/key") json(res, 200, { key: await pushPublicKey() });
