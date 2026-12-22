@@ -41,10 +41,10 @@ export function ReportProblem() {
       if (!response.ok || answer?.success !== true) throw new Error("not sent");
       setWhat("");
       setLink("");
-      setMessage("✅ Sent. Thank you!");
+      setMessage("Sent. Thank you!");
     } catch {
       // The text stays until it is really sent
-      setMessage("⚠️ It wasn't sent. Your text is still here: try again in a minute, or press Copy.");
+      setMessage("It wasn't sent. Your text is still here: try again in a minute, or press Copy.");
     }
     setSending(false);
   };

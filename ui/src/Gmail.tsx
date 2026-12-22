@@ -44,7 +44,7 @@ export function GmailCard() {
       <p className="muted">Connect Gmail and I read, only, the emails that matter: verification codes (Greenhouse, Workday) and company replies (interview, test, rejection, offer). I never send, change or delete email, and nothing leaves this computer. Without it, type codes in the box that appears here and mark replies yourself in Applications.</p>
       {status.connected ? (
         <div className="row">
-          <span>✅ Gmail connected{status.email ? `: ${status.email}` : ""}</span>
+          <span>Gmail connected{status.email ? `: ${status.email}` : ""}</span>
           <button className="ghost" onClick={disconnect}>Disconnect</button>
         </div>
       ) : status.available ? (

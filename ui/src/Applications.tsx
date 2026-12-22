@@ -55,7 +55,7 @@ function SentPanel({ id, onClose }: { id: number; onClose: () => void }) {
             <h2 className="display small-display">{data.company}</h2>
             <p className="muted">{data.title}</p>
             {data.status === "submitted" && (
-              <p className="small">✅ {data.sentAt ? new Date(data.sentAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Sent"}
+              <p className="small">{data.sentAt ? new Date(data.sentAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Sent"}
                 {data.approval && APPROVAL[data.approval] ? ` · ${APPROVAL[data.approval]}` : ""}</p>
             )}
             {data.byExtension && <p className="muted small">Filled in your browser: if you changed a field before pressing Submit, the page has your version.</p>}
@@ -108,14 +108,14 @@ export default function Applications() {
   const act = async (a: Application, action: string) => {
     // In the user's own browser: the extension fills it there
     if (action === "fill") {
-      if (!hasExtension()) return setMessage("⚠️ Open & fill needs the CS Basher extension in Chrome on this PC.");
+      if (!hasExtension()) return setMessage("Open & fill needs the CS Basher extension in Chrome on this PC.");
       openJob({ url: a.url, platform: "site" });
-      return setMessage(`✅ ${a.company} opened in a new tab: the extension fills it. Check the red-outlined fields, then press Submit application.`);
+      return setMessage(`${a.company} opened in a new tab: the extension fills it. Check the red-outlined fields, then press Submit application.`);
     }
     if (action === "sent" && !confirm(`Mark ${a.company} as sent? Only if you already submitted it.`)) return;
     const result = await api<{ ok: boolean; message: string }>(`/applications/${a.id}/${action}`, { method: "POST" })
       .catch(() => ({ ok: false, message: "Can't reach the app." }));
-    setMessage(`${result.ok ? "✅" : "⚠️"} ${a.company}: ${result.message}`);
+    setMessage(`${a.company}: ${result.message}`);
     setTimeout(load, 1500);
   };
 

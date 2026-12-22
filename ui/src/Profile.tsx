@@ -8,14 +8,14 @@ type Answers = { total: number; reusable: { question: string; answer: string }[]
 // Section titles and field names in plain words
 const SECTIONS: [string, string, Record<string, string>][] = [
   ["personal", "About you", { firstName: "First name", lastName: "Last name", email: "Email", phone: "Phone" }],
-  ["applicationInfo", "✍️ For applications", { preferredName: "Preferred name", pronouns: "Pronouns", hourlyRate: "Expected hourly pay ($)", heardAbout: "How you heard about jobs (e.g. LinkedIn)", acceptAgreements: "Accept privacy notices and agreements for me (you still check before sending)" }],
+  ["applicationInfo", "For applications", { preferredName: "Preferred name", pronouns: "Pronouns", hourlyRate: "Expected hourly pay ($)", heardAbout: "How you heard about jobs (e.g. LinkedIn)", acceptAgreements: "Accept privacy notices and agreements for me (you still check before sending)" }],
   ["address", "Address", { street: "Street", apartment: "Apartment", city: "City", state: "State", stateCode: "State code", zipCode: "ZIP code", country: "Country" }],
   ["links", "Links", { linkedin: "LinkedIn", github: "GitHub" }],
   ["education", "Education", { university: "School", degree: "Degree", major: "Major", startMonth: "Start month", startYear: "Start year", graduationMonth: "Graduation month", graduationYear: "Graduation year" }],
   ["employment", "Latest job", { company: "Company", title: "Job title", startMonth: "Start month", startYear: "Start year", endMonth: "End month", endYear: "End year", current: "I still work there" }],
   ["preferences", "Preferences", { relocation: "Open to moving", onsiteWorkAccepted: "OK with working in the office", preferredLocation: "Preferred location", candidateLocation: "Where you live now", internSeason: "Internship season", idealStartDate: "Earliest start date", hoursPerWeekDuringSchool: "Hours a week I can work while in school", fullTimeAfterGraduation: "I can start full-time after graduating" }],
-  ["workAuthorization", "🛂 Work permission (answered exactly as set here)", { authorizedToWorkInUS: "I can work in the US", requiresSponsorshipNow: "I need visa sponsorship now", requiresSponsorshipInFuture: "I will need visa sponsorship later" }],
-  ["voluntaryIdentification", "🤝 Voluntary questions (exact wording from the forms)", { gender: "Gender", hispanicEthnicity: "Hispanic or Latino", race: "Race", veteranStatus: "Veteran status", disabilityStatus: "Disability" }]
+  ["workAuthorization", "Work permission (answered exactly as set here)", { authorizedToWorkInUS: "I can work in the US", requiresSponsorshipNow: "I need visa sponsorship now", requiresSponsorshipInFuture: "I will need visa sponsorship later" }],
+  ["voluntaryIdentification", "Voluntary questions (exact wording from the forms)", { gender: "Gender", hispanicEthnicity: "Hispanic or Latino", race: "Race", veteranStatus: "Veteran status", disabilityStatus: "Disability" }]
 ];
 
 export default function Profile() {
@@ -40,9 +40,9 @@ export default function Profile() {
   const save = async () => {
     try {
       setData(await api<ProfileData>("/profile", { method: "PUT", body: JSON.stringify(data.sections) }));
-      flash("✅ Saved. New applications use it right away.");
+      flash("Saved. New applications use it right away.");
     } catch {
-      flash("❌ Could not save.");
+      flash("Could not save.");
     }
   };
 
@@ -53,9 +53,9 @@ export default function Profile() {
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     try {
       setData(await api<ProfileData>("/profile/resume", { method: "POST", body: JSON.stringify({ name: file.name, base64: btoa(binary) }) }));
-      flash("✅ New resume saved.");
+      flash("New resume saved.");
     } catch {
-      flash("❌ Please choose a PDF under 8 MB.");
+      flash("Please choose a PDF under 8 MB.");
     }
   };
 

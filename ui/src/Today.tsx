@@ -197,12 +197,12 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
           ? `${target.company} opened in a new tab. Press "Fill this page" in the extension if it isn't filled, then Submit. It stays under "Applied, not sent yet" until it's confirmed sent.`
           : `${target.company} opened in a normal tab: the extension didn't answer (if you just reloaded it, reload this window with Ctrl+R). Use "Fill this page" there, then Submit.`);
       })
-      .catch(() => setNote(`⚠️ The app didn't answer, so ${target.company} stays here. Is it running? Try Apply again.`));
+      .catch(() => setNote(`The app didn't answer, so ${target.company} stays here. Is it running? Try Apply again.`));
   }, [onPc, done]);
   // "I sent it" on a job under "Applied, not sent yet"
   const sentFor = async (target: Job) => {
     const r = await api<{ result: string }>(`/jobs/${target.id}/sent`, { method: "POST" }).catch(() => null);
-    if (!r) return setNote("⚠️ The app didn't answer. Try again.");
+    if (!r) return setNote("The app didn't answer. Try again.");
     setData(d => d && { ...d, applied: (d.applied ?? []).filter(j => j.id !== target.id) });
     setNote(r.result);
   };
@@ -244,7 +244,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
       setBusy("Checking your email… (with many new emails this takes a few minutes)");
       const r = await api<{ ok: boolean; message: string }>("/run/replies", { method: "POST" })
         .catch(() => ({ ok: false, message: "The app didn't answer. Try again." }));
-      setBusy(`${r.ok ? "✅" : "⚠️"} ${r.message}`);
+      setBusy(`${r.message}`);
       return load();
     }
     const r = await api<{ message: string }>("/run/jobs", { method: "POST" })
@@ -418,7 +418,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
           {summary ? (
             <ul className="lines">
               {summary.jobsFound !== null && <li><b>{summary.jobsFound}</b> new job postings found</li>}
-              {summary.problem && <li>⚠️ I couldn't check every job list: {summary.problem}</li>}
+              {summary.problem && <li>I couldn't check every job list: {summary.problem}</li>}
             </ul>
           ) : <p className="muted">I haven't looked for jobs yet.</p>}
           <p className="muted small">I look every 2 hours while the app runs.</p>
@@ -430,7 +430,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
         </div>
         <div>
           <div className="section-head"><h2>Replies</h2>{data.emailCheck && <span className="muted small">Email checked {new Date(data.emailCheck.at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</span>}</div>
-          {data.emailCheck?.problem && <p className="small">⚠️ I couldn't check your email: {data.emailCheck.problem}. Press Check email to try again.</p>}
+          {data.emailCheck?.problem && <p className="small">I couldn't check your email: {data.emailCheck.problem}. Press Check email to try again.</p>}
           {replies.length ? (
             <ul className="lines">
               {replies.map((r, i) => (

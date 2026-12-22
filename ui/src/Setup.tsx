@@ -72,7 +72,7 @@ export default function Setup({ start, onDone }: { start: ProfileData; onDone: (
       setData({ ...data, resume: saved.resume });
       setMessage("");
     } catch {
-      setMessage("❌ That PDF can't be read. Use a text PDF (not a scan) under 8 MB.");
+      setMessage("That PDF can't be read. Use a text PDF (not a scan) under 8 MB.");
     }
   };
 
@@ -89,10 +89,10 @@ export default function Setup({ start, onDone }: { start: ProfileData; onDone: (
     }
     try {
       const saved = await api<ProfileData>("/profile", { method: "PUT", body: JSON.stringify(data.sections) });
-      if (saved.setupNeeded) setMessage(saved.keys && !saved.keys.groq && !saved.keys.gemini ? "❌ Add an AI key first (top of the page)." : "❌ Something is still missing. Check the fields above.");
+      if (saved.setupNeeded) setMessage(saved.keys && !saved.keys.groq && !saved.keys.gemini ? "Add an AI key first (top of the page)." : "Something is still missing. Check the fields above.");
       else onDone();
     } catch {
-      setMessage("❌ Could not save. Is the bot running?");
+      setMessage("Could not save. Is the bot running?");
     }
   };
 
@@ -109,7 +109,7 @@ export default function Setup({ start, onDone }: { start: ProfileData; onDone: (
 
       <section className="card">
         <h2>Resume (PDF)</h2>
-        <p>{data.resume ? <>✅ Using <b>{data.resume}</b></> : "The AI reads it to answer questions about your experience."}</p>
+        <p>{data.resume ? <>Using <b>{data.resume}</b></> : "The AI reads it to answer questions about your experience."}</p>
         <label className="upload">{data.resume ? "Choose another PDF" : "Choose your resume PDF"} <input type="file" accept="application/pdf" onChange={e => uploadResume(e.target.files?.[0])} /></label>
       </section>
 
