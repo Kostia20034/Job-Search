@@ -238,6 +238,7 @@ code { font-size: 13px; background: var(--soft); padding: 1px 6px; border-radius
 .reply-pick { font-size: 13px; padding: 3px 6px; max-width: 130px; }
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 0 0 16px; }
 .filter-bar input[type="search"] { flex: 1 1 200px; min-width: 0; }
+.filter-bar .filter-status { flex: 1 0 100%; margin: 0; }
 .filter-bar .toggle { display: flex; align-items: center; gap: 6px; font-size: 14px; }
 .filter-bar .chip { text-transform: none; }
 .filter-bar .segmented .chip:disabled { opacity: .5; cursor: default; }

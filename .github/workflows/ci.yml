@@ -42,6 +42,10 @@ jobs:
         run: npx tsc --noEmit -p .
       - name: Browser for the extension tests
         run: npx playwright install --with-deps chromium
+      # test/ui.test.mjs builds the page and presses its buttons
+      - name: UI packages for the page tests
+        run: npm ci
+        working-directory: ui
       - name: Tests
         run: npm test
 

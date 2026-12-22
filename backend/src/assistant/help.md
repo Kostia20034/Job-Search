@@ -21,14 +21,16 @@ services.
 Today lists jobs on every site (Greenhouse, Lever, Workday, Ashby,
 company sites), newest first (up to 60). The user picks which to apply
 to and how many. The filter bar on top of Today:
-- Search job titles: a word in the title ("frontend", "data"). Empty:
+- Search job titles: words in the title, in any order ("frontend",
+  "backend intern"). Empty:
   the usual software jobs (software engineer, backend, data engineer…).
-- City or state: "Chicago", "Illinois" or "IL" (a state finds its
-  cities). Remote: also jobs whose place says remote. Empty: anywhere.
+- City or state: "Chicago", "Chicago IL", "Illinois" or "IL" (a state
+  finds its cities; "New York" also finds "NYC"). Remote: also jobs whose place says remote. Empty: anywhere.
 - Date posted: past 24 hours, 3 days, week (at first), month, any time.
 - Job type: a toggle, Internships or New grad; tick Both for both.
 Typed text is used when the user presses Search or Enter; the other
-choices apply at once. Jobs
+choices apply at once. The line under the bar says how many jobs match,
+that none do (with Clear filters), or why the search failed. Jobs
 outside the U.S. and jobs that need a security clearance or U.S.
 citizenship are always hidden. Each card shows where the job is and when
 it was posted. There is no match score.
@@ -168,7 +170,7 @@ after that) the phone gets one short note: new jobs and tests due soon.
   the app once (it hands the extension its key).
 - Wrong answer on forms: fix it in Profile; new applications use it.
 - Job cards: Apply, Later (kept under "Saved for later", comes back
-  the next day, never sent by itself), Not for me (hidden; "Show jobs
+  on top the next day if it fits the filters, never sent by itself), Not for me (hidden; "Show jobs
   I hid" → Restore), Read more (description, pay, places). Keys: →
   Apply, ↓ Later, ← Not for me; phone: swipe right, up, left.
   "See all N jobs" (under Up next) lists every job picked today, each

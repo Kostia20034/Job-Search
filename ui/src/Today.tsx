@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, openJob, hasExtension, type Job, type JobDetails } from "./api";
-import { FilterBar } from "./JobFilters";
+import { FilterBar, type Filters, type SearchState } from "./JobFilters";
 
 type TodayData = {
   // The last check for new jobs (every 2 hours)
@@ -161,15 +161,47 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
   // A phone (no extension) can't fill job forms: "later" keeps the job for the PC
   const onPc = hasExtension();
 
+  const [search, setSearch] = useState<SearchState>("done");
+  // Only the newest answer is shown: a slow older one never replaces it
+  const asked = useRef(0);
+  const searches = useRef(0);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+
+  const fetchToday = useCallback(async () => {
+    const mine = ++asked.current;
+    const d = await api<TodayData>("/today");
+    if (mine === asked.current) { setData(d); setIndex(0); setError(""); }
+  }, []);
+
   const load = useCallback(() => {
-    api<TodayData>("/today")
-      .then(d => { setData(d); setIndex(0); setError(""); })
-      .catch(e => e.message === "unauthorized" ? onLoggedOut() : setError("Can't reach the app. Is the bot running?"));
-  }, [onLoggedOut]);
+    fetchToday().catch(e => e.message === "unauthorized" ? onLoggedOut() : setError("Can't reach the app. Is the bot running?"));
+  }, [fetchToday, onLoggedOut]);
+
+  // The filter bar: save the filters, then load the jobs they let through.
+  // Saved one after another, so the last one pressed is the one kept.
+  const searchJobs = useCallback(async (filters: Filters) => {
+    const mine = ++searches.current;
+    setSearch("searching");
+    try {
+      const saved = saving.current.then(() => api("/job-filters", { method: "PUT", body: JSON.stringify(filters) }));
+      saving.current = saved.catch(() => {});
+      await saved;
+      if (mine !== searches.current) return;
+      await fetchToday();
+      if (mine === searches.current) setSearch("done");
+    } catch (e) {
+      if (mine !== searches.current) return;
+      const why = e instanceof Error ? e.message : "";
+      if (why === "unauthorized") return onLoggedOut();
+      setSearch({ failed: why.startsWith("The app answered") ? `the app had a problem (${why.replace(/\D/g, "")}).` : "the app didn't answer. Is it running?" });
+    }
+  }, [fetchToday, onLoggedOut]);
 
   useEffect(load, [load]);
 
-  const job = data?.jobs[index];
+  // After a failed search the old jobs are not shown as if they were found
+  const failed = typeof search === "object";
+  const job = failed ? undefined : data?.jobs[index];
 
   // A job leaves the cards (and the later list) once decided
   const done = useCallback((target: Job) => {
@@ -256,7 +288,7 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
   if (!data) return <div className="muted">Loading…</div>;
 
   const { summary, counts, replies } = data;
-  const left = data.jobs.length - index;
+  const left = failed ? 0 : data.jobs.length - index;
   // A good reply from the last 7 days
   const interview = replies.find(r => ["interview", "offer", "assessment", "next_step"].includes(r.outcome) &&
     Date.now() - new Date(r.received_at).getTime() < 7 * 86400000);
@@ -268,6 +300,8 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
     ? { text: `${counts.ready} application${counts.ready > 1 ? "s are" : " is"} ready to send.`, hint: "Open & fill each one, check it and press Submit.", go: onApplications, button: "Open applications" }
     : left > 0
     ? { text: `${left} job${left > 1 ? "s" : ""} picked for you.`, hint: onPc ? "Swipe right or press Apply; I fill the form." : "Swipe now, apply later on your PC.", go: null, button: "" }
+    : failed || !data.jobs.length
+    ? { text: "No jobs to show.", hint: "Change the filters below. I look for new jobs every 2 hours.", go: null, button: "" }
     : { text: "You're all caught up.", hint: "I look for new jobs every 2 hours.", go: null, button: "" };
 
   const end = () => {
@@ -279,7 +313,7 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
   };
   const dx = drag?.dx ?? 0;
 
-  const upNext = data.jobs.slice(index + 1, index + 5);
+  const upNext = failed ? [] : data.jobs.slice(index + 1, index + 5);
   const positive = new Set(replies.filter(r => r.outcome !== "rejected").map(r => r.company.toLowerCase())).size;
 
   return (
@@ -299,7 +333,7 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
         <div><b>{positive}</b><span>good replies</span></div>
       </section>
 
-      <FilterBar onChange={load} />
+      <FilterBar onSearch={searchJobs} state={search} found={left} none={!data.jobs.length} />
 
       <RunProgress kick={kick} onDone={load} />
 
@@ -348,7 +382,7 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
                 </p>
               </div>
             </article>
-          ) : <p className="empty">Nothing left for today. I look for new jobs every 2 hours.</p>}
+          ) : <p className="empty">{failed ? "The search didn't work, so no jobs are shown." : data.jobs.length ? "Nothing left for today. I look for new jobs every 2 hours." : "No jobs match these filters."}</p>}
           <p className="muted small">Keys: → Apply · ↓ Later · ← Not for me. Phone: swipe right, up, left.</p>
           {note && <p className="message small">{note}</p>}
         </div>
@@ -368,7 +402,7 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
         </aside>
       </section>
 
-      {showAll && (
+      {showAll && !failed && (
         <section>
           <JobList title="All picked jobs" jobs={data.jobs.slice(index)} empty="No jobs left for today."
             buttons={j => (

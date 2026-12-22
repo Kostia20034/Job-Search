@@ -147,6 +147,20 @@ useful as a ranking. People know this kind of bar from LinkedIn and other
 job sites. New postings get the most answers, so newest first is the order
 that matters. The owner wants to keep this simple and spend the effort on filling forms.
 
+## Search filters every card, and says what it found
+
+(2026-12-22) Jobs saved with "Later" come back on top of the cards only
+when they fit the filter bar; the "Saved for later" list keeps them all.
+A keyword's words may be anywhere in the title. Places match as the job
+lists write them: "New York" also finds "NYC", "California" also "SF" and
+"LA", and those short names and a state alone count as in the U.S. A line
+under the bar says how many jobs match, that none do, or that the search
+failed; after a failure the old jobs are hidden.
+
+**Why:** 14 saved jobs stayed on top of every search, so Search seemed to
+do nothing. Jobs whose only place was "NYC", "SF" or "LA" were taken for
+foreign ones and never shown.
+
 ## The phone is for notifications
 
 On a phone the app shows only notifications (a morning note, company
