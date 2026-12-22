@@ -60,7 +60,7 @@ function PushSwitch() {
   return (
     <section className="card phone-push">
       {state === "on" && <div className="row"><span>Notifications are on for this phone</span><button className="ghost" onClick={turnOff}>Turn off</button></div>}
-      {state === "off" && <><p>Get a notification when a company replies, the morning summary is ready, your applications are prepared, or the app sent something.</p><button className="primary" disabled={busy} onClick={turnOn}>Turn on notifications</button></>}
+      {state === "off" && <><p>Get a notification when a company replies, and a short note each morning with new jobs and tests due soon.</p><button className="primary" disabled={busy} onClick={turnOn}>Turn on notifications</button></>}
       {state === "install" && <p>To get notifications on an iPhone, add this app to your Home Screen first: tap <b>Share</b> → <b>Add to Home Screen</b>, then open it from there (iOS 16.4 or newer).</p>}
       {state === "blocked" && <p>Notifications are blocked for this site. Allow them in your phone's settings for this app, then come back.</p>}
       {state === "unsupported" && <p className="muted">This browser can't show notifications from the app. On Android use Chrome; on iPhone add the app to the Home Screen.</p>}
@@ -80,7 +80,7 @@ function Notifications() {
     <>
       <PushSwitch />
       {notes === null ? <p className="muted">Loading…</p> : notes.length === 0 ? (
-        <p className="muted">Nothing yet. The morning summary, company replies and sent applications show up here.</p>
+        <p className="muted">Nothing yet. The morning note and company replies show up here.</p>
       ) : (
         <ul className="notes">
           {notes.map(n => (

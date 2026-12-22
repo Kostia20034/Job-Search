@@ -3,7 +3,7 @@ import { api } from "./api";
 
 type GmailStatus = { available: boolean; connected: boolean; email: string | null };
 
-// Settings: connect Gmail (optional, read-only) for verification codes
+// Settings: connect Gmail (optional, read-only) for Workday sign-up links
 // and company replies
 export function GmailCard() {
   const [status, setStatus] = useState<GmailStatus | null>(null);
@@ -31,7 +31,7 @@ export function GmailCard() {
     setMessage("Google's page opened: pick your Gmail and press Allow. If Google says the app isn't verified, press Advanced → Go to CS Basher.");
   };
   const disconnect = async () => {
-    if (!confirm("Disconnect Gmail? I'll stop reading codes and replies, and Google forgets the access.")) return;
+    if (!confirm("Disconnect Gmail? I'll stop reading sign-up links and replies, and Google forgets the access.")) return;
     await api("/gmail/disconnect", { method: "POST" }).catch(() => {});
     setMessage("Gmail disconnected.");
     void load();
@@ -41,7 +41,7 @@ export function GmailCard() {
   return (
     <section className="card">
       <h2>Email (optional)</h2>
-      <p className="muted">Connect Gmail and I read, only, the emails that matter: verification codes (Greenhouse, Workday) and company replies (interview, test, rejection, offer). I never send, change or delete email, and nothing leaves this computer. Without it, type codes in the box that appears here and mark replies yourself in Applications.</p>
+      <p className="muted">Connect Gmail and I read, only, the emails that matter: Workday sign-up links and company replies (interview, test, rejection, offer). I never send, change or delete email, and nothing leaves this computer. Without it, type codes in the box that appears here and mark replies yourself in Applications.</p>
       {status.connected ? (
         <div className="row">
           <span>Gmail connected{status.email ? `: ${status.email}` : ""}</span>
