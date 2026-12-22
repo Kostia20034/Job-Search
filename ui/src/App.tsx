@@ -39,7 +39,6 @@ type Tab = typeof TABS[number]["id"];
 export default function App() {
   const [ready, setReady] = useState<boolean | null>(null);
   const [tab, setTab] = useState<Tab>("today");
-  const [name, setName] = useState("");
   const [theme, setThemeState] = useState(() => applyTheme());
   const [needYou, setNeedYou] = useState(0);
   const [more, setMore] = useState<typeof MORE[number]["id"]>("profile");
@@ -52,7 +51,6 @@ export default function App() {
     if (!ready) return;
     api<ProfileData>("/profile").then(p => {
       setSetup(p.setupNeeded ? p : null);
-      setName(String(p.sections.personal?.firstName ?? ""));
     }).catch(() => {});
   }, [ready]);
   const onLoggedOut = useCallback(() => setReady(false), []);
@@ -118,7 +116,7 @@ export default function App() {
         </button>
       </header>
       <main>
-        {tab === "today" && <Today name={name} onLoggedOut={onLoggedOut} onApplications={() => setTab("applications")} />}
+        {tab === "today" && <Today onLoggedOut={onLoggedOut} onApplications={() => setTab("applications")} />}
         {tab === "applications" && <Applications />}
         {tab === "more" && (
           <>

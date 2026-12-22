@@ -15,7 +15,7 @@ function Appearance() {
       <div className="chips segmented">
         {(["system", "light", "dark"] as const).map(c => (
           <button key={c} className={choice === c ? "chip active" : "chip"} onClick={() => pick(c)}>
-            {c === "system" ? "Same as device" : c}
+            {c === "system" ? "Same as device" : c === "light" ? "Light" : "Dark"}
           </button>
         ))}
       </div>

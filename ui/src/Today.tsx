@@ -145,9 +145,7 @@ function JobList({ title, jobs, empty, buttons }: { title: string; jobs: Job[]; 
 const REPLY: Record<string, string> = { rejected: "said no", interview: "wants an interview", assessment: "sent a test", next_step: "moved you to the next step", offer: "made an offer" };
 const PLATFORM: Record<string, string> = { workday: "Workday", ashby: "Ashby", greenhouse: "Greenhouse", lever: "Lever", site: "Company site" };
 
-const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
-
-export default function Today({ name, onLoggedOut, onApplications }: { name: string; onLoggedOut: () => void; onApplications: () => void }) {
+export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: () => void; onApplications: () => void }) {
   const [data, setData] = useState<TodayData | null>(null);
   const [error, setError] = useState("");
   const [index, setIndex] = useState(0);
@@ -288,8 +286,7 @@ export default function Today({ name, onLoggedOut, onApplications }: { name: str
     <div className="today">
       <section className="hero">
         <div>
-          <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
-          <h1 className="display">{greeting()}{name ? `, ${name}` : ""}.</h1>
+          <h1 className="display">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h1>
           <p className="lede">{next.text} <span className="muted">{next.hint}</span></p>
         </div>
         {next.go && <button className="primary" onClick={next.go}>{next.button} →</button>}

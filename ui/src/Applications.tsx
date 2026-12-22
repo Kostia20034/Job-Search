@@ -137,7 +137,7 @@ export default function Applications() {
   return (
     <div className="card">
       <div className="row">
-        {FILTERS.map(f => <button key={f} className={filter === f ? "chip active" : "chip"} onClick={() => setFilter(f)}>{f}</button>)}
+        {FILTERS.map(f => <button key={f} className={filter === f ? "chip active" : "chip"} onClick={() => setFilter(f)}>{f[0].toUpperCase() + f.slice(1)}</button>)}
         <input className="search" placeholder="Search company or title" value={search} onChange={e => setSearch(e.target.value)} />
       </div>
       {message && <div className="message">{message}</div>}
@@ -191,7 +191,7 @@ export default function Applications() {
                     </select>
                   ) : ""}
                 </td>
-                <td className="muted small" title={a.submittedAt ? "Sent" : "Last change"}>{new Date(a.submittedAt || a.updatedAt).toLocaleDateString()}</td>
+                <td className="muted small" title={a.submittedAt ? "Sent" : "Last change"}>{new Date(a.submittedAt || a.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</td>
                 <td className="buttons">
                   {!["queued", "processing", "job_closed"].includes(a.status) && (
                     <button className="small-button" title="Every answer and where it came from" onClick={() => setDetails(a.id)}>{a.status === "submitted" ? "What was sent" : "Answers"}</button>
