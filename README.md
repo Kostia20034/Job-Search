@@ -4,7 +4,7 @@
 
 <p align="center"><a href="https://github.com/Kostia20034/Job-Search/actions/workflows/ci.yml"><img src="https://github.com/Kostia20034/Job-Search/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a></p>
 
-<p align="center">Finds internship and new-grad software jobs every morning, fills in the applications for you, and sends only the ones you allow.<br>Runs on your own computer. Free.</p>
+<p align="center">Finds internship and new-grad software jobs every 2 hours and fills in the applications in your own Chrome. You check each one and press Submit.<br>Runs on your own computer. Free.</p>
 
 <p align="center">
   <img src="docs/today.png" width="49%" alt="Today: one job at a time, newest first">
@@ -15,7 +15,7 @@
 
 | | |
 |---|---|
-| **Backend** | TypeScript on Node.js, about 8.6k lines in 72 modules: job sync, ranking, a shared answer engine, scheduler, email checks, local HTTP API |
+| **Backend** | TypeScript on Node.js, about 8.5k lines in 73 modules: job sync, filters, a shared answer engine, scheduler, email checks, local HTTP API |
 | **Database** | PostgreSQL: JSONB for each application's questions, answers and sources; a trigger keeps a permanent history of what was sent |
 | **Chrome extension** | Manifest V3, plain JavaScript: fills Greenhouse, Lever, Workday, Ashby and other company career sites in the user's own browser, and learns the answers the user types |
 | **AI** | Groq and Gemini free models tried in order with fallback; questions batched into one prompt, every answer checked against the real options and the user's facts; rate limits shared with Postgres advisory locks |
@@ -112,6 +112,7 @@ Optional, any time later in **More → Settings**:
 - **Simple filters, like a job site:** search titles, city or state, remote, date posted, internships or new grad.
 - **Reads company replies** (optional, Gmail, read-only) every 2 hours: tests with their deadline, interviews, answers.
 - **Remembers the answers you type** and reuses them when the question means the same.
+- **Records where you applied**, also on LinkedIn, Handshake and any other site ("I submitted this" in the extension), listed by day in Applications.
 - **Updates in the app:** Settings → Updates gets the newest version; your personal files are kept.
 
 Your data stays on your computer. [Privacy policy](https://kostia20034.github.io/privacy.html) · Full guide: [SETUP.md](SETUP.md) · How it works: [ARCHITECTURE.md](ARCHITECTURE.md) · Why it works this way: [DECISIONS.md](DECISIONS.md)
