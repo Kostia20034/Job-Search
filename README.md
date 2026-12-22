@@ -18,7 +18,7 @@
 | **Backend** | TypeScript on Node.js, about 8.5k lines in 73 modules: job sync, filters, a shared answer engine, scheduler, email checks, local HTTP API |
 | **Database** | PostgreSQL: JSONB for each application's questions, answers and sources; a trigger keeps a permanent history of what was sent |
 | **Chrome extension** | Manifest V3, plain JavaScript: fills Greenhouse, Lever, Workday, Ashby and other company career sites in the user's own browser, and learns the answers the user types |
-| **AI** | Groq and Gemini free models tried in order with fallback; questions batched into one prompt, every answer checked against the real options and the user's facts; rate limits shared with Postgres advisory locks |
+| **AI** | Groq and Gemini free models tried in order with fallback; questions batched into one prompt, every choice checked against the form's real options, cover letters rejected when they name a skill or number that isn't in the resume, profile or job description; rate limits shared with Postgres advisory locks |
 | **Web UI** | React and Vite, light and dark themes, swipe cards |
 | **Integrations** | Gmail API (OAuth, read-only) for Workday sign-up links and company replies; Web Push to the phone over the user's own Tailscale network |
 | **Security** | Server listens on 127.0.0.1 only behind a token; site passwords encrypted with AES-256-GCM; job pages treated as untrusted input |
@@ -84,7 +84,7 @@ The app shows a **Set up** screen. Follow it:
 
 Optional, any time later in **More → Settings**:
 - **Connect Gmail**: the app reads Workday sign-up links and company replies by itself (read-only). Google may say *"hasn't verified this app"*: press **Advanced → Go to CS Basher**.
-- **Phone**: notifications (morning summary, replies, what was sent): Settings → Use it on your phone.
+- **Phone**: notifications (a morning note and company replies): Settings → Use it on your phone.
 
 **Next time:** open **CS Basher** from your desktop (Mac: Launchpad or Desktop). It also starts by itself when you turn on your computer.
 
@@ -106,8 +106,8 @@ Optional, any time later in **More → Settings**:
 
 ## What it does
 
-- **Finds jobs** (Greenhouse, Lever, Ashby, Workday, company sites) every 2 hours, newest first, with a simple filter bar.
-- **Fills applications** from your own profile and resume. Never makes up experience, never guesses your work permission.
+- **Finds jobs** every 2 hours from the public SimplifyJobs lists of internships and new-grad jobs (on Greenhouse, Lever, Ashby, Workday and company sites), newest first.
+- **Fills applications** from your own profile and resume. The AI is told to use only your facts, and its drafts are outlined in yellow for you to check. Your work permission is never guessed.
 - **You stay in control:** the app never sends anything. The extension fills the form in your own Chrome; you check it and press Submit.
 - **Simple filters, like a job site:** search titles, city or state, remote, date posted, internships or new grad.
 - **Reads company replies** (optional, Gmail, read-only) every 2 hours: tests with their deadline, interviews, answers.

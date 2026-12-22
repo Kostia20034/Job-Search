@@ -1,7 +1,8 @@
 # Setting up CS Basher
 
-CS Basher finds internships and new-grad software jobs, fills in
-the applications for you, and sends the ones you allow. It runs on
+CS Basher finds internships and new-grad software jobs and fills in
+the applications for you. You check each one and press Submit: the app
+never sends anything. It runs on
 your own computer (Windows or Mac): your data stays there, except the questions sent
 to the free AI services to draft answers.
 
@@ -18,7 +19,7 @@ assistant knows every step.
    Windows asks for permission.
 
 It installs what is missing (Node.js and the PostgreSQL database),
-sets everything up, puts an **CS Basher** icon on your desktop,
+sets everything up, puts a **CS Basher** icon on your desktop,
 and opens the app. If PostgreSQL is already on your PC, it asks for
 the password you chose back then.
 
@@ -41,7 +42,7 @@ The app starts by itself when Windows starts.
    shows while you type) and press Enter.
 
 It installs what is missing (Homebrew, Node.js and the PostgreSQL
-database), sets everything up, adds an **CS Basher** app (Launchpad,
+database), sets everything up, adds a **CS Basher** app (Launchpad,
 Spotlight and your Desktop), and opens the app. The first run takes
 10–20 minutes. Chrome is recommended (the extension needs it).
 
