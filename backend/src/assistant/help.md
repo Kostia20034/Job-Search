@@ -41,7 +41,9 @@ it was posted. There is no match score.
   and "Check for new jobs") and replies from companies.
 - **Applications**: every application with a plain status. Filters: All,
   Needs you, Sent, Replies. Click a column name (Company, Job, Where,
-  Status, Reply, Updated) to sort; click it again to reverse. Buttons: Open & fill (opens it in your
+  Status, Reply, Date) to sort; click it again to reverse. Sorted by Date
+  (the default) the list has one section per day ("Today", "Yesterday",
+  "Mon, Dec 15") with how many companies; the date is the day it was sent. Buttons: Open & fill (opens it in your
   Chrome; press "Fill this page" if it isn't filled), I sent it (you sent it yourself),
   It wasn't sent, Letter (reads the cover letter the app wrote). At the
   bottom, "Applied to jobs without the app? Add them": paste job links to

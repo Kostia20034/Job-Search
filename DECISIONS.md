@@ -526,3 +526,15 @@ for most company-site jobs even with the browser), and the owner wants the
 app to do one thing well: fill applications. Replaces "The match score is
 only the skills" and "A hidden browser reads job pages for skills".
 
+
+## Applications by day
+
+Sorted by Date (the default), Applications shows one section per day
+("Today", "Yesterday", "Mon, Dec 15") with how many companies. The date is
+the day the application was sent, else its last change. The "Want to change
+an answer before it's sent?" tip is gone.
+
+**Why:** the owner wants to see which companies they applied to on which
+day. A later reply changed the old "Updated" date and moved an application
+to another day. The tip described the old preparation flow (Greenhouse
+prepared by the app) and was clutter.

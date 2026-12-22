@@ -271,7 +271,6 @@ code { font-size: 13px; background: var(--soft); padding: 1px 6px; border-radius
 .due.soon { color: var(--red); font-weight: 600; }
 
 /* Applications: how to change an answer */
-.tip { border-left: 3px solid var(--blue); background: var(--soft); padding: 10px 16px; border-radius: 0 10px 10px 0; margin: 10px 0; }
-.tip summary { cursor: pointer; font-weight: 600; }
-.tip ol { margin: 8px 0 4px; padding-left: 20px; }
-.tip li { margin: 4px 0; }
+
+/* Applications sorted by date: a heading row for each day */
+.day-row td { background: var(--soft); padding-top: 14px; border-bottom: 1px solid var(--line); }

@@ -61,6 +61,23 @@ test("sorting applications", async () => {
   assert.deepEqual(nextSort({ key: "status", reverse: true }, "reply"), { key: "reply", reverse: false });
 });
 
+// Sorted by date, Applications is cut into one section per day; the day an
+// application was sent counts, not its last change (a reply later)
+test("applications by day", async () => {
+  const { sortApplications, byDay } = await import("../../ui/src/sortApplications.js");
+  const at = (day: number, hour = 10) => new Date(2026, 11, day, hour).toISOString();
+  const row = (company: string, sent: string | null, updated: string) =>
+    ({ company, title: "Intern", platform: "site", status: sent ? "submitted" : "manual_review", outcome: null, submittedAt: sent, updatedAt: updated });
+  const rows = sortApplications([
+    row("Old", at(15), at(21, 9)), row("Acme", at(21, 8), at(21, 8)), row("Beta", at(21, 9), at(21, 9)),
+    row("Core", at(20), at(20)), row("Draft", null, at(20, 12)), row("Last year", new Date(2025, 11, 30).toISOString(), at(1))
+  ], { key: "updated", reverse: false });
+  const days = byDay(rows, new Date(2026, 11, 21, 18)).map(g => [g.day, g.rows.map(r => r.company)]);
+  assert.deepEqual(days, [
+    ["Today", ["Beta", "Acme"]], ["Yesterday", ["Draft", "Core"]], ["Tue, Dec 15", ["Old"]], ["Tue, Dec 30, 2025", ["Last year"]]
+  ]);
+});
+
 // Today's progress card: the routine's step, nothing when idle
 test("morning routine progress", async () => {
   const { progress, routineStep } = await import("../src/services/runProgress.js");

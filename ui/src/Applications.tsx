@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, openJob, hasExtension, type Application } from "./api";
-import { nextSort, sortApplications, type Sort, type SortKey } from "./sortApplications";
+import { byDay, nextSort, sortApplications, type Sort, type SortKey } from "./sortApplications";
 
 // Plain words for each status
 const STATUS: Record<string, [string, string]> = {
@@ -14,7 +14,7 @@ const STATUS: Record<string, [string, string]> = {
   job_closed: ["Closed", "gray"]
 };
 const OUTCOME: Record<string, string> = { rejected: "Rejected", interview: "Interview", assessment: "Test", next_step: "Next step", offer: "Offer" };
-const COLUMNS: [SortKey, string][] = [["company", "Company"], ["title", "Job"], ["platform", "Where"], ["status", "Status"], ["reply", "Reply"], ["updated", "Updated"]];
+const COLUMNS: [SortKey, string][] = [["company", "Company"], ["title", "Job"], ["platform", "Where"], ["status", "Status"], ["reply", "Reply"], ["updated", "Date"]];
 const FILTERS = ["all", "needs you", "sent", "replies"] as const;
 
 // Buttons, in plain words
@@ -141,7 +141,6 @@ export default function Applications() {
         <input className="search" placeholder="Search company or title" value={search} onChange={e => setSearch(e.target.value)} />
       </div>
       {message && <div className="message">{message}</div>}
-      {list?.some(x => ["ready_for_review", "manual_review", "approved"].includes(x.status)) && <ChangeAnswerTip />}
       {letter && (
         <div className="letter">
           <div className="row"><b>Cover letter for {letter.company}</b><span className="muted small">AI draft, checked against your resume. Sent only with your OK.</span>
@@ -164,7 +163,14 @@ export default function Applications() {
           <th></th>
         </tr></thead>
         <tbody>
-          {shown.map(a => {
+          {/* Sorted by date: one section per day, with its count */}
+          {(sort.key === "updated" ? byDay(shown, new Date()) : [{ day: "", rows: shown }]).map(group => [
+            group.day && (
+              <tr key={`day-${group.day}`} className="day-row">
+                <td colSpan={COLUMNS.length + 1}><b>{group.day}</b> <span className="muted small">· {group.rows.length} {group.rows.length === 1 ? "company" : "companies"}</span></td>
+              </tr>
+            ),
+            ...group.rows.map(a => {
             const [label, color] = STATUS[a.status] ?? [a.status, "gray"];
             return (
               <tr key={a.id}>
@@ -185,7 +191,7 @@ export default function Applications() {
                     </select>
                   ) : ""}
                 </td>
-                <td className="muted small">{new Date(a.updatedAt).toLocaleDateString()}</td>
+                <td className="muted small" title={a.submittedAt ? "Sent" : "Last change"}>{new Date(a.submittedAt || a.updatedAt).toLocaleDateString()}</td>
                 <td className="buttons">
                   {!["queued", "processing", "job_closed"].includes(a.status) && (
                     <button className="small-button" title="Every answer and where it came from" onClick={() => setDetails(a.id)}>{a.status === "submitted" ? "What was sent" : "Answers"}</button>
@@ -198,29 +204,14 @@ export default function Applications() {
                 </td>
               </tr>
             );
-          })}
+          })
+          ])}
         </tbody>
       </table>
       {!shown.length && <p className="muted">Nothing here.</p>}
       {details !== null && <SentPanel id={details} onClose={() => setDetails(null)} />}
       <AppliedElsewhere onDone={load} />
     </div>
-  );
-}
-
-// How to see and change an answer before a prepared application is sent
-function ChangeAnswerTip() {
-  return (
-    <details className="tip">
-      <summary>✏️ Want to change an answer before it's sent?</summary>
-      <ol>
-        <li><b>Answers</b> shows everything I filled and where each answer came from (your profile, a learned answer, an AI draft).</li>
-        <li><b>Greenhouse:</b> press <b>Open &amp; fill</b>. The job opens in your own browser (also on the company's own site) and the extension fills what I prepared.
-          Change anything there, then press Submit application; I record it as sent. Nothing is sent until you press Submit.</li>
-        <li><b>Lever, Workday and company sites:</b> the form opens in your own browser, filled by the extension. Change anything there before you press the site's Submit.</li>
-      </ol>
-      <p className="muted small">Your changes are remembered for the same question next time, except answers about one employer, pay, location, legal consent and work permission.</p>
-    </details>
   );
 }
 
