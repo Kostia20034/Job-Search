@@ -53,16 +53,15 @@ it was posted. There is no match score.
   empty" in the extension's panel to jump to that field (the first line
   goes to the first one); on Greenhouse and Lever click the top bar to go
   to the next red field.
-- Changing an answer before it is sent (Applications, "Want to change an
-  answer before it's sent?"): Answers shows every answer and its source.
-  Every site: change it in your browser before the site's Submit. Changes are
+- Changing an answer before it is sent: "Answers" in Applications shows
+  every answer and its source. On every site, change it in your browser before the site's Submit. Changes are
   remembered for the same question, except employer-specific, pay,
   location, legal consent and work-permission answers.
 - **More → Profile**: name, contact, address, school, latest job,
   preferences, work permission answers, voluntary questions, the resume
   (upload a new PDF), and "Show answers I learned": the answers the app
   learned from the user, with a way to forget each.
-- **More → Settings**: Updates, phone access, AI keys, appearance
+- **More → Settings**: phone access, AI keys, appearance
   (light/dark), email, Updates (Update now: newest
   version from GitHub; profile, answers, keys, resume and applications
   are kept), and "Something not working?": write what happened, add a job
@@ -122,7 +121,7 @@ it was posted. There is no match score.
 ## New jobs
 Every 2 hours while the app runs (and right after it starts, if the last
 look is older) the app downloads the job lists and reads the newest jobs'
-descriptions for their skills. There is nothing to set. "Check for new
+descriptions (for Read more and cover letters). There is nothing to set. "Check for new
 jobs" (Today, under New jobs) looks right away. It applies to nothing:
 the jobs are on Today for the user to pick. The PC must be on (the app
 starts by itself when Windows starts). While it runs, Today shows the
@@ -130,7 +129,9 @@ step (finding jobs, reading descriptions). At 8:00 (or when the PC is on
 after that) the phone gets one short note: new jobs and tests due soon.
 
 ## Rules the app keeps (answer "why" questions with these)
-- It never invents experience, skills or numbers.
+- The AI is told to use only facts from the resume and profile, never to
+  invent experience, skills or numbers. It can still make a mistake: read
+  its drafts (yellow) before Submit.
 - It never guesses work permission, visa or citizenship answers: they
   come only from Profile.
 - It never accepts legal agreements unless the user allowed it.
@@ -149,7 +150,7 @@ after that) the phone gets one short note: new jobs and tests due soon.
 4. Chrome extension: open chrome://extensions, turn on Developer mode
    (top right), "Load unpacked", choose the folder "extension" inside
    the app folder. It connects to the app by itself.
-6. Optional: phone app: install Tailscale on the PC and the phone (same
+5. Optional: phone app: install Tailscale on the PC and the phone (same
    account), Settings → "Turn on phone access", copy the link to the
    phone, open it, Share → Add to Home Screen.
 
@@ -168,24 +169,23 @@ after that) the phone gets one short note: new jobs and tests due soon.
 - Wrong answer on forms: fix it in Profile; new applications use it.
 - Job cards: Apply, Later (kept under "Saved for later", comes back
   the next day, never sent by itself), Not for me (hidden; "Show jobs
-  I hid" → Restore), Read more (description, pay, skills). Keys: →
+  I hid" → Restore), Read more (description, pay, places). Keys: →
   Apply, ↓ Later, ← Not for me; phone: swipe right, up, left.
   "See all N jobs" (under Up next) lists every job picked today, each
   with Read more, Later and Apply, so any of them can be chosen.
 - Email (Settings → Email, optional): "Connect Gmail" lets the app read
-  only verification codes and company replies (read-only; never sends,
+  only Workday sign-up links and company replies (read-only; never sends,
   changes or deletes). Google may say the app isn't verified: press
-  Advanced → Go to CS Basher. Disconnect anytime. Without Gmail: when
-  Greenhouse emails a code, a box appears at the top of the app to paste
-  it; mark replies in Applications with the Reply
+  Advanced → Go to CS Basher. Disconnect anytime. Without Gmail:
+  open Workday's sign-up emails yourself, and mark replies in Applications with the Reply
   menu (No reply yet, Next step, Test, Interview, Rejected, Offer).
 - Too few jobs on Today: widen the filter bar (Any time, empty city,
   empty search, both job types). Nothing is deleted; changes apply at
   once.
 - Phone: opened through phone access, the app shows only Notifications
   (applying needs the PC); the full app opens only on the PC. "Turn on notifications" sends the
-  morning summary, "applications are ready", company replies, what the app sent, and code requests
-  to the phone. iPhone: add the app to the Home Screen first (iOS 16.4+).
+  morning note (new jobs, tests due soon), company replies and a failed
+  backup to the phone. iPhone: add the app to the Home Screen first (iOS 16.4+).
 - Restart app (sidebar): restarts the app; the page reloads by itself as
   soon as it is back, usually in a few seconds.
 - Applications → "What was sent" (or "Answers"): every answer and where
@@ -201,8 +201,8 @@ after that) the phone gets one short note: new jobs and tests due soon.
 - No new replies showing: press Check email on Today; it says how many
   emails were read or why it failed. Many emails take a few minutes
   (Google limits reading per minute).
-- A company replied: replies are read from Gmail (only if Gmail was set
-  up by the owner) and shown on Today. For a test (HackerRank, CodeSignal,
+- A company replied: replies are read from Gmail (only if Gmail is
+  connected) and shown on Today. For a test (HackerRank, CodeSignal,
   take-home), the deadline is read from the email when it says one
   ("within 7 days", "by March 5") and shown next to it (red when under
   two days); the morning note lists tests due in the next 2 days.
