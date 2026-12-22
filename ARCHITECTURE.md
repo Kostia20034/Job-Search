@@ -8,8 +8,8 @@ runs their own copy with their own database, profile and API keys.
 
 ```
  Public job lists                    ┌──────────────── Your computer ────────────────┐
- (SimplifyJobs, Greenhouse,  ─sync─► │  Bot process (Node.js, one per install)       │
-  Lever, Ashby, Workday)             │   ├─ Scheduler: jobs and email every 2 hours  │
+ (SimplifyJobs: internships, ─sync─► │  Bot process (Node.js, one per install)       │
+  new grad)                          │   ├─ Scheduler: jobs and email every 2 hours  │
                                      │   ├─ Local HTTP server 127.0.0.1:4317         │
                                      │   │    ├─ Web UI (React)                      │
                                      │   │    ├─ API for the UI                      │
@@ -83,7 +83,7 @@ and never gets past a human check.
    filter bar on Today (also U.S. only and clearance jobs) and "not
    applied to yet". New filters work at once, without
    fetching again.
-3. **Order:** newest first; the skills found on the resume are listed.
+3. **Order:** newest first; there is no match score.
 4. **Choose:** Apply, Later and Not for me are rows in `job_choices`.
 5. **Fill:** Apply opens the page through the extension, which remembers
    which job the tab belongs to and asks the app for the answers.
@@ -155,7 +155,7 @@ jobs ──< job_choices      Apply / Later / Not for me (job_id)
   └───< applications      one per job (job_id, application_url)
              └─ trigger ─> submissions ──< email_replies (submission_id)
 field_issues, fill_reports   by website; no link to a job needed
-settings                     job_filters, schedule, sending switch
+settings                     job_filters, last job and email checks, phone access
 workday_accounts, notifications, push_subscriptions   on their own
 ```
 

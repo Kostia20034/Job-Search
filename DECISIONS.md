@@ -28,7 +28,7 @@ The AI never invents experience, education or personal facts, never
 guesses work authorization, and never accepts legal agreements unless the
 user opted in (then by fixed code, not AI). Uncertain questions are left
 for the user. On company sites, where the user reads every field, the AI drafts
-more (see "Company sites: more AI drafts, shown in yellow").
+more (see "AI drafts on every site, shown in yellow").
 
 **Why:** a wrong answer on an application is worse than an empty one.
 
@@ -39,7 +39,9 @@ before, and only the rest go to the AI, all questions of a form in one
 request, each answer checked against the field's real options.
 
 **Why:** fewer AI calls (they are free but rate-limited), faster runs and
-fewer wrong answers. About 89% of form answers are filled without the user.
+fewer wrong answers. In the form reports of December 19-21, 2026 the
+extension filled about 70% of the required fields that were still empty
+(325 of 461, AI drafts included).
 
 ## Free AI models with fallback
 
@@ -50,6 +52,10 @@ quota or fails is skipped for the rest of the run.
 limits stop a run.
 
 ## The morning routine only finds and scores jobs
+
+(Replaced on 2026-12-21 by "New jobs every 2 hours, with nothing to set"
+and "No match score". Still true: the app queues and prepares nothing,
+and the user picks every job.)
 
 The morning routine finds new jobs, reads their descriptions for the
 match score and checks email for replies. It queues and prepares
@@ -109,6 +115,9 @@ shape, and a history that cleanup can never delete.
 
 ## Apply and Not for me don't change the scores
 
+(The score itself is gone since 2026-12-21, see "No match score". Still
+true: the app learns no job preferences from the user's choices.)
+
 A job's match score comes only from the job, the resume and the settings.
 The app no longer learns title words or companies from the user's choices
 or from replies. Answers the user types are still remembered, behind a
@@ -129,20 +138,19 @@ once, in the database, as before. With no keyword the usual software
 titles are shown. Field, title words to have or skip, degree and
 sponsorship are gone, and so is the Settings card. U.S. only and hiding
 clearance / citizenship jobs stay on, with no switch. Jobs are listed
-newest first. The match score stays on the card (a short try without it
-was undone the same day), with the posting age and the top 5 missing
-skills.
+newest first, with the posting age on the card. (The match score and
+missing skills first stayed on the card and were removed later the same
+day, see "No match score".)
 
 **Why:** the user found the old filters too complicated and the score not
 useful as a ranking. People know this kind of bar from LinkedIn and other
 job sites. New postings get the most answers, so newest first is the order
-that matters. The score and missing skills are still handy at a glance;
-the owner wants to keep this simple and spend the effort on filling forms.
+that matters. The owner wants to keep this simple and spend the effort on filling forms.
 
 ## The phone is for notifications
 
-On a phone the app shows only notifications (morning summary, company
-replies, what was sent, code requests), with real phone notifications.
+On a phone the app shows only notifications (a morning note, company
+replies, a failed backup), with real phone notifications.
 
 **Why:** applying needs the PC anyway (the Chrome extension fills
 Lever, Workday and company sites, and the user presses Submit), so the
@@ -150,10 +158,10 @@ phone only needs to tell the user what happened.
 
 ## Gmail is optional and read-only
 
-Connecting Gmail lets the app read verification codes and company
+Connecting Gmail lets the app read Workday sign-up links and company
 replies. It never sends, changes or deletes email, and stores no email
-content. Without Gmail, the user pastes codes into the app and marks
-replies by hand.
+content. Without Gmail, the user opens those links and marks replies by
+hand.
 
 **Why:** it saves a lot of manual work for those who want it, without
 making anyone hand over their inbox.
@@ -500,15 +508,16 @@ itself.
 
 ## Job descriptions from more sites, asked for politely
 
-Descriptions (for the match score and missing skills) now also come from
+(Since "No match score" the descriptions serve cover letters and "Read
+more" only.) Descriptions now also come from
 SmartRecruiters' public postings API and, on any other company site, from
 the posting block in the page that search engines read (JSON-LD
 JobPosting). Every request names the app ("CS-Basher/1.0") and a language,
 and Workday is asked at most once every 2 seconds per server. No browser
 and no disguise: a page that builds itself with scripts stays without a
-score.
+description.
 
-**Why:** with jobs newest first, only 2 of 51 jobs on Today had a score.
+**Why:** with jobs newest first, only 2 of 51 jobs on Today had a score (there was one then).
 Company sites were never read, and Workday answered every request without
 a name with "429 Too Many Requests". In a test, the same Workday requests
 with the app's name were answered.
