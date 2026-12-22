@@ -393,7 +393,7 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
         </section>
       )}
 
-      <section className="columns">
+      <section className="columns wide-left">
         <JobList title="Saved for later" jobs={data.later} empty="Press Later on a job to keep it here."
           buttons={j => <span className="row-buttons"><button className="ghost" onClick={() => setReading(j.id)}>Read more</button><button className="primary" onClick={() => applyTo(j)}>Apply</button></span>} />
         <div>
