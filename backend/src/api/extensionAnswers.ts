@@ -1,3 +1,10 @@
+/*
+ * Answers for a form that is open in the browser
+ *
+ * In plain words: the Chrome extension sends the questions it sees on a form. This file finds the
+ * answers, saves them with the application and sends them back.
+ */
+
 import { pool } from "../database/connection.js";
 import { loadProfile } from "../auto_apply/profile.js";
 import type { Question } from "../auto_apply/question.js";
@@ -23,8 +30,11 @@ export type ApplicationRow = {
   form_data: { answers?: SavedAnswer[]; questions?: Question[] } | null;
 };
 
+// The kinds of questions the app can answer
 const QUESTION_TYPES = ["text", "textarea", "select", "radio", "checkbox"];
 
+// Takes the questions of one page and returns the answers, plus the questions that are left for
+// the user
 export async function answerForApplication(
   app: ApplicationRow,
   input: ExtensionQuestion[],

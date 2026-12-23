@@ -1,3 +1,10 @@
+/*
+ * The Profile screen
+ *
+ * In plain words: reads and saves the user's own details, resume and learned answers. A copy is
+ * made before every change, so nothing is lost by mistake.
+ */
+
 import fs from "node:fs/promises";
 import { keyStatus } from "./keysApi.js";
 import path from "node:path";
@@ -71,6 +78,7 @@ const NUMBERS = new Set([
 // Switches even when the profile has no value yet (off = not stated)
 const BOOLEANS = new Set(["preferences.fullTimeAfterGraduation"]);
 
+// Keeps a dated copy of a file before it changes
 async function backup(file: string) {
   const dir = path.resolve("backups");
   await fs.mkdir(dir, { recursive: true });
@@ -78,15 +86,18 @@ async function backup(file: string) {
   await fs.copyFile(file, path.join(dir, `${path.basename(file, ".json")}-${stamp}.json`)).catch(() => {});
 }
 
+// Saves a file safely: the new version is written next to the old one, then takes its place
 async function writeJson(file: string, data: unknown) {
   await backup(file);
   await fs.writeFile(`${file}.tmp`, JSON.stringify(data, null, 2));
   await fs.rename(`${file}.tmp`, file);
 }
 
+// Reads a file, or gives the fallback when there is none yet
 const readJson = async (file: string, fallback: any) =>
   JSON.parse(await fs.readFile(file, "utf8").catch(() => JSON.stringify(fallback)));
 
+// What the Profile screen shows
 export async function getProfile() {
   const profile = await readJson(PROFILE, {});
   const sections = Object.fromEntries(

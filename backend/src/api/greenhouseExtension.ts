@@ -1,3 +1,10 @@
+/*
+ * Saved answers for Greenhouse forms
+ *
+ * In plain words: Greenhouse is a website many companies use to collect applications. This file
+ * finds what the app already saved for such a form, so the extension can fill it in.
+ */
+
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { pool } from "../database/connection.js";
@@ -10,6 +17,7 @@ import { pool } from "../database/connection.js";
 // user checks the form and clicks Submit; the thanks message is
 // reported back here.
 
+// Applications that are not sent yet
 const OPEN_STATUSES = ["ready_for_review", "approved", "manual_review"];
 
 // Board and job number from any Greenhouse form address

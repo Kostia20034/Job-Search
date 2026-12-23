@@ -1,3 +1,10 @@
+/*
+ * The list of jobs on the Today screen
+ *
+ * In plain words: picks the jobs worth showing today. They match the user's search, are not
+ * applied to yet and are sorted newest first.
+ */
+
 import { pool } from "../database/connection.js";
 import { ELIGIBLE_JOB_SQL, NEW_JOB_SQL } from "../filters/eligibility.js";
 import { loadJobFilters } from "../filters/jobFilters.js";
@@ -19,6 +26,7 @@ export type TodayJob = {
   postedAt: string | null;
 };
 
+// Which application website a job link belongs to
 const platformOf = (url: string): TodayJob["platform"] =>
   /myworkdayjobs\.com/i.test(url)
     ? "workday"
@@ -30,6 +38,7 @@ const platformOf = (url: string): TodayJob["platform"] =>
           ? "lever"
           : "site";
 
+// The jobs for today, newest first
 export async function todayJobs(limit = 60): Promise<TodayJob[]> {
   // Date posted, from the filter bar (0 = any time)
   const { days } = await loadJobFilters();
@@ -104,6 +113,7 @@ function dropTwins<T extends { company_name: string; title: string; locations: s
   });
 }
 
+// One job from the database in the form the website needs
 function toTodayJob(r: any): TodayJob {
   return {
     id: Number(r.id),
@@ -118,6 +128,7 @@ function toTodayJob(r: any): TodayJob {
   };
 }
 
+// What is read from the database for each job
 const JOB_COLUMNS = `j.id, j.company_name, j.title, j.application_url, j.locations, j.posted_at, ${NEW_JOB_SQL} AS is_new, j.description, job_place_found(j.locations) AS place_found`;
 
 // "Later" jobs (still open, newest choice first) and hidden jobs

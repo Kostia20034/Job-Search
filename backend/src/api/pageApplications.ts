@@ -1,3 +1,10 @@
+/*
+ * Applications on company websites
+ *
+ * In plain words: supports the "Fill this page" button. It works out which job an open web page
+ * belongs to, keeps a record of that application and finds the answers for its form.
+ */
+
 import { pool } from "../database/connection.js";
 import { jobKey } from "../database/manualApplications.js";
 import { platformFor } from "../auto_apply/platforms.js";
@@ -64,6 +71,8 @@ export function isFillable(url: string): boolean {
   );
 }
 
+// Finds the job or application saved for a web address, also when the address is written a little
+// differently
 async function findByKey(table: "jobs" | "applications", url: string) {
   const page = pageKey(url);
   if (!page) return [];
@@ -186,6 +195,7 @@ async function applicationFor(url: string, pageTitle: string) {
   return created;
 }
 
+// The answers for the form on this page
 export async function pageAnswers(url: string, pageTitle: string, input: ExtensionQuestion[]) {
   if (!isFillable(url)) throw new Error("Not a job application page");
 

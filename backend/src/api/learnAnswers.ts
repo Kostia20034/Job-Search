@@ -1,3 +1,10 @@
+/*
+ * Learning from what the user types
+ *
+ * In plain words: when the user answers a question the app could not, the app remembers the answer
+ * for next time. Sensitive answers are never remembered.
+ */
+
 import { saveReusableAnswer } from "../auto_apply/answerMemory.js";
 import { isSensitive } from "../auto_apply/resolveAnswers.js";
 import { isWorkAuthorizationQuestion, isImmigrationStatusQuestion } from "../auto_apply/profileAnswers.js";
@@ -9,10 +16,11 @@ import { recordFieldIssues, hostOf } from "../database/fieldIssues.js";
 // saveReusableAnswer keeps employer-, location- and pay-specific ones
 // for this job only; sensitive and legal-status answers are never
 // kept. The field (label, type, options; never the value) is counted
-// as "user filled it by hand" for Fix missed fields.
+// as "user filled it by hand" in the missed fields report.
 
 export type TypedAnswer = { label: string; type: string; options?: string[]; value: string };
 
+// True when the answer is safe to remember
 export function learnable(answer: TypedAnswer): boolean {
   const label = String(answer.label ?? "").trim();
   const value = String(answer.value ?? "").trim();
@@ -27,6 +35,7 @@ export function learnable(answer: TypedAnswer): boolean {
   return !isSensitive(question) && !isWorkAuthorizationQuestion(label) && !isImmigrationStatusQuestion(label);
 }
 
+// Remembers the safe answers and counts the questions the app missed
 export async function learnTyped(
   url: string,
   platform: string,

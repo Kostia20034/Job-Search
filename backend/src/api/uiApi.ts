@@ -1,3 +1,10 @@
+/*
+ * What the website can ask the app
+ *
+ * In plain words: every button and screen of the app's website sends its request here, for example
+ * "show today's jobs", "save my profile" or "check my email".
+ */
+
 import { fileURLToPath } from "node:url";
 import http from "node:http";
 import { chat } from "../assistant/assistant.js";
@@ -29,8 +36,9 @@ import {
 
 // API for the web UI (ui/, served from this same local server). Every
 // route needs the same token as the extension. Actions that live in
-// the bot process (daily run, reply check) are registered by the bot.
+// the bot process (job check, reply check, restart) are registered by the bot.
 
+// The function that sends an answer back
 type Json = (res: http.ServerResponse, status: number, body: unknown) => void;
 
 const actions: {
@@ -43,10 +51,12 @@ const actions: {
 // Changes with every start: the page knows when a restart is over
 const STARTED_AT = Date.now();
 
+// main.ts connects the buttons (check jobs, check email, restart) to their code here
 export function registerUiActions(next: typeof actions) {
   Object.assign(actions, next);
 }
 
+// Which application website a job link belongs to
 const platformOf = (url: string) =>
   /greenhouse\.io/i.test(url)
     ? "greenhouse"
@@ -58,6 +68,7 @@ const platformOf = (url: string) =>
           ? "ashby"
           : "site";
 
+// Everything the Today screen shows, collected at the same time to be fast
 async function today() {
   const [summary, counts, replies, jobs] = await Promise.all([
     lastJobCheck(),
@@ -123,6 +134,7 @@ async function chooseJob(jobId: number) {
   return { ok: true };
 }
 
+// The newest 300 applications for the Applications screen
 async function applications() {
   const result = await pool.query(`
     SELECT a.id, a.company_name, a.title, a.application_url, a.status, a.updated_at, a.submitted_at,
@@ -171,6 +183,7 @@ async function coverLetterText(id: number) {
   return { paragraphs: Array.isArray(paragraphs) ? paragraphs.map(String) : [] };
 }
 
+// Reads the data that came with a request; refuses very large ones
 async function body(req: http.IncomingMessage, limit = 20000): Promise<any> {
   let data = "";
   for await (const chunk of req) {
@@ -340,6 +353,7 @@ export async function handleUiApi(
 // The built web UI (ui/dist); any other path gets index.html
 // From this file, not the working folder
 const UI_DIR = fileURLToPath(new URL("../../../ui/dist", import.meta.url)).replace(/[\\/]$/, "");
+// The kinds of files the website is made of
 const TYPES: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -350,6 +364,7 @@ const TYPES: Record<string, string> = {
   ".webmanifest": "application/manifest+json"
 };
 
+// Sends the website's own files (pages, styles, pictures) to the browser
 export async function serveUi(res: http.ServerResponse, pathname: string): Promise<void> {
   const file = path.resolve(UI_DIR, `.${decodeURIComponent(pathname)}`);
   const safe = file.startsWith(UI_DIR + path.sep) && path.extname(file) in TYPES;

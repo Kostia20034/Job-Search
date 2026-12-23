@@ -1,3 +1,11 @@
+/*
+ * The app's local server
+ *
+ * In plain words: the "front desk" of the app. The website and the Chrome extension send their
+ * requests here, and this file passes each one to the right place. It answers only this computer,
+ * and only with the secret app key.
+ */
+
 import { learnTyped } from "./learnAnswers.js";
 import { currentCompanyValue } from "../auto_apply/profileAnswers.js";
 import http from "node:http";
@@ -36,19 +44,23 @@ import { recordFieldIssues, hostOf, type FieldIssue } from "../database/fieldIss
 
 // Local API for the Chrome extension. Listens on 127.0.0.1 only and
 // requires the EXTENSION_TOKEN from .env on every request.
-// Greenhouse is submitted by the app itself; the extension fills
-// other platforms in the user's own Chrome, and the user submits.
+// The extension fills the forms in the user's own Chrome, and the
+// user submits them.
 
+// Applications that are not sent yet
 const OPEN_STATUSES = ["ready_for_review", "approved", "manual_review"];
 
 type Answer = { id: string; label: string; type: string; value: string | null; status?: string };
 
+// Checks the secret app key. The comparison always takes the same time, so the key can't be
+// guessed from how fast the answer comes.
 function authorized(req: http.IncomingMessage, token: string): boolean {
   const given = Buffer.from(String(req.headers["x-job-hunter-token"] ?? ""));
   const expected = Buffer.from(token);
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
+// Sends an answer back
 function json(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json" });
   res.end(JSON.stringify(body));
@@ -172,6 +184,7 @@ function emptyRequired(
     }));
 }
 
+// Reads the data that came with a request; refuses very large ones
 async function readBody(req: http.IncomingMessage): Promise<unknown> {
   let body = "";
   for await (const chunk of req) {
@@ -191,6 +204,7 @@ function refOf(ref: unknown): PageRef {
   };
 }
 
+// Starts the server and connects every address to the code that handles it
 export function startExtensionApi(): void {
   const token = process.env.EXTENSION_TOKEN;
   const port = Number(process.env.EXTENSION_API_PORT || 4317);
@@ -446,7 +460,7 @@ export function startExtensionApi(): void {
         return json(res, 200, { ok: true });
       }
 
-      // Workday: verification link from the admin's Gmail
+      // Workday: verification link from the user's Gmail, when connected
       if (req.method === "GET" && url.pathname === "/api/workday/verify-link") {
         return json(
           res,

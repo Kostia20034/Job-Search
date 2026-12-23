@@ -1,3 +1,10 @@
+/*
+ * Saving the keys for the AI services
+ *
+ * In plain words: a "key" is like a password that lets the app use a free AI service. This file
+ * tests a new key, saves it on this computer and never shows it again.
+ */
+
 import { readFile, rename, writeFile } from "node:fs/promises";
 
 // Keys entered in the website's Set up and Settings screens. Each key
@@ -8,11 +15,13 @@ const ENV_FILE = ".env";
 
 export type KeyName = "groq" | "gemini";
 
+// The name each key has in the settings file (.env)
 const VARIABLE: Record<KeyName, string> = {
   groq: "GROQ_API_KEY",
   gemini: "GEMINI_API_KEY"
 };
 
+// Which keys are set: only yes or no, never the key itself
 export function keyStatus() {
   const has = (name: string) => Boolean(process.env[name]?.trim());
   return {
@@ -22,6 +31,7 @@ export function keyStatus() {
   };
 }
 
+// True when the service accepts the request, so the key works
 async function reachable(url: string, init: RequestInit = {}): Promise<boolean> {
   try {
     const response = await fetch(url, { ...init, signal: AbortSignal.timeout(10000) });

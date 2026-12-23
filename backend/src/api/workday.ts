@@ -1,3 +1,11 @@
+/*
+ * Workday applications
+ *
+ * In plain words: Workday is a website many large companies use for applications. It needs an
+ * account for each company and has several pages. This file matches pages to jobs, looks after
+ * those accounts and gives the extension the user's details.
+ */
+
 import { loadJobFilters } from "../filters/jobFilters.js";
 import { pool } from "../database/connection.js";
 
@@ -13,6 +21,7 @@ import { gmailConnected, waitForEmailCode, workdayVerificationLink } from "../se
 // them with the shared resolver and keeps the application in
 // PostgreSQL. The user clicks Next and Submit.
 
+// True for a Workday web address
 export function isWorkdayUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
@@ -137,6 +146,8 @@ export type WorkdayAccount = {
   acceptAgreements: boolean;
 };
 
+// The account for one company's Workday site. The first time, a strong password is made and stored
+// encrypted (scrambled, so nobody can read it).
 export async function workdayAccount(host: string): Promise<WorkdayAccount> {
   if (!host.endsWith(".myworkdayjobs.com")) throw new Error("Not a Workday host");
 

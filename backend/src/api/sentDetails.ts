@@ -1,3 +1,10 @@
+/*
+ * "What was sent"
+ *
+ * In plain words: shows every answer in an application and where it came from (the profile, the
+ * AI, an earlier answer or the user), so nothing is hidden.
+ */
+
 import { pool } from "../database/connection.js";
 
 // "What was sent": every value the app put into an application and
@@ -5,6 +12,7 @@ import { pool } from "../database/connection.js";
 // For Lever, Workday and company sites it is what the app filled; the
 // user may have changed fields before pressing Submit.
 
+// Where an answer came from, in plain words
 const SOURCE: Record<string, string> = {
   Profile: "Your profile",
   AI: "AI draft",
@@ -14,6 +22,7 @@ const SOURCE: Record<string, string> = {
   Default: "Your defaults"
 };
 
+// Readable names for the usual form fields
 const STANDARD: Record<string, string> = {
   first_name: "First name",
   last_name: "Last name",
@@ -36,6 +45,7 @@ const STANDARD: Record<string, string> = {
   urls_portfolio: "Portfolio"
 };
 
+// Names some websites give to those same fields
 const RENAMED: Record<string, string> = {
   "candidate-location": "Location",
   "location-input": "Location",
@@ -107,6 +117,7 @@ export type SentDetails = {
   byExtension: boolean;
 };
 
+// Everything saved for one application, ready to show
 export async function sentDetails(id: number): Promise<SentDetails | null> {
   const row = (
     await pool.query(
