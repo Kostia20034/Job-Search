@@ -31,10 +31,27 @@ export type JobFilters = {
 
 // The roles the app looks for when no keyword is typed
 const SOFTWARE_TITLES = [
-  "backend", "back-end", "back end", "software engineer", "software engineering", "software developer",
-  "software development", "swe", "security engineer", "application security", "sdet", "qa automation",
-  "test automation", "devops", "data engineer", "data engineering", "ai engineer", "ai engineering",
-  "ml engineer", "ml engineering", "security engineering"
+  "backend",
+  "back-end",
+  "back end",
+  "software engineer",
+  "software engineering",
+  "software developer",
+  "software development",
+  "swe",
+  "security engineer",
+  "application security",
+  "sdet",
+  "qa automation",
+  "test automation",
+  "devops",
+  "data engineer",
+  "data engineering",
+  "ai engineer",
+  "ai engineering",
+  "ml engineer",
+  "ml engineering",
+  "security engineering"
 ];
 
 export const DEFAULT_JOB_FILTERS: JobFilters = {
@@ -50,32 +67,85 @@ export const DEFAULT_JOB_FILTERS: JobFilters = {
 };
 
 const STATES: Record<string, string> = {
-  alabama: "al", alaska: "ak", arizona: "az", arkansas: "ar", california: "ca", colorado: "co",
-  connecticut: "ct", delaware: "de", florida: "fl", georgia: "ga", hawaii: "hi", idaho: "id",
-  illinois: "il", indiana: "in", iowa: "ia", kansas: "ks", kentucky: "ky", louisiana: "la",
-  maine: "me", maryland: "md", massachusetts: "ma", michigan: "mi", minnesota: "mn",
-  mississippi: "ms", missouri: "mo", montana: "mt", nebraska: "ne", nevada: "nv",
-  "new hampshire": "nh", "new jersey": "nj", "new mexico": "nm", "new york": "ny",
-  "north carolina": "nc", "north dakota": "nd", ohio: "oh", oklahoma: "ok", oregon: "or",
-  pennsylvania: "pa", "rhode island": "ri", "south carolina": "sc", "south dakota": "sd",
-  tennessee: "tn", texas: "tx", utah: "ut", vermont: "vt", virginia: "va", washington: "wa",
-  "west virginia": "wv", wisconsin: "wi", wyoming: "wy", "district of columbia": "dc"
+  alabama: "al",
+  alaska: "ak",
+  arizona: "az",
+  arkansas: "ar",
+  california: "ca",
+  colorado: "co",
+  connecticut: "ct",
+  delaware: "de",
+  florida: "fl",
+  georgia: "ga",
+  hawaii: "hi",
+  idaho: "id",
+  illinois: "il",
+  indiana: "in",
+  iowa: "ia",
+  kansas: "ks",
+  kentucky: "ky",
+  louisiana: "la",
+  maine: "me",
+  maryland: "md",
+  massachusetts: "ma",
+  michigan: "mi",
+  minnesota: "mn",
+  mississippi: "ms",
+  missouri: "mo",
+  montana: "mt",
+  nebraska: "ne",
+  nevada: "nv",
+  "new hampshire": "nh",
+  "new jersey": "nj",
+  "new mexico": "nm",
+  "new york": "ny",
+  "north carolina": "nc",
+  "north dakota": "nd",
+  ohio: "oh",
+  oklahoma: "ok",
+  oregon: "or",
+  pennsylvania: "pa",
+  "rhode island": "ri",
+  "south carolina": "sc",
+  "south dakota": "sd",
+  tennessee: "tn",
+  texas: "tx",
+  utah: "ut",
+  vermont: "vt",
+  virginia: "va",
+  washington: "wa",
+  "west virginia": "wv",
+  wisconsin: "wi",
+  wyoming: "wy",
+  "district of columbia": "dc"
 };
 
 // Big cities the job lists write short, by state: "NYC", "SF", "LA".
 // "=la" is the whole place, so "La Jolla" and Louisiana don't match.
 const CITIES: { names: string[]; state: string; match: string[] }[] = [
-  { names: ["new york", "new york city", "nyc"], state: "ny", match: ["nyc", "new york city", "new york, ny", "new york, new york"] },
+  {
+    names: ["new york", "new york city", "nyc"],
+    state: "ny",
+    match: ["nyc", "new york city", "new york, ny", "new york, new york"]
+  },
   { names: ["san francisco", "sf"], state: "ca", match: ["sf", "san francisco"] },
   { names: ["los angeles", "la"], state: "ca", match: ["=la", "los angeles"] },
-  { names: ["washington", "washington dc", "dc"], state: "dc", match: ["=dc", "washington dc", "washington, dc"] }
+  {
+    names: ["washington", "washington dc", "dc"],
+    state: "dc",
+    match: ["=dc", "washington dc", "washington, dc"]
+  }
 ];
 
 // What to look for in a job's places for a typed one, read by job_place() in
 // sql/job_filters.sql: "Illinois" or "IL" finds "Chicago, IL" and "Illinois";
 // "Chicago Illinois" finds "Chicago, IL"; "New York" also "NYC".
 export function placeWords(place: string): string[] {
-  const text = place.toLowerCase().replace(/\./g, "").replace(/[\s,]+/g, " ").trim()
+  const text = place
+    .toLowerCase()
+    .replace(/\./g, "")
+    .replace(/[\s,]+/g, " ")
+    .trim()
     .replace(/ (?:usa|us|united states)$/, "");
   // Only U.S. jobs are listed anyway
   if (!text || ["usa", "us", "united states"].includes(text)) return [];
@@ -90,7 +160,8 @@ export function placeWords(place: string): string[] {
 
   // "Chicago IL", "Buffalo, New York": the city in that state (the longest
   // state name first: "west virginia" before "virginia")
-  const end = Object.entries(STATES).sort((a, b) => b[0].length - a[0].length)
+  const end = Object.entries(STATES)
+    .sort((a, b) => b[0].length - a[0].length)
     .find(([name, code]) => text.endsWith(` ${name}`) || text.endsWith(` ${code}`));
   if (!end) return [place.toLowerCase().replace(/\s+/g, " ").trim()];
   const [name, code] = end;
@@ -116,7 +187,13 @@ export async function loadJobFilters(): Promise<JobFilters> {
 
 // Short plain text only
 const plain = (value: unknown) =>
-  typeof value === "string" ? value.replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) : "";
+  typeof value === "string"
+    ? value
+        .replace(/[\u0000-\u001f]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 60)
+    : "";
 
 export function cleanJobFilters(input: any): JobFilters {
   const types = Array.isArray(input?.types) ? JOB_TYPES.filter(t => input.types.includes(t)) : [...JOB_TYPES];
@@ -137,9 +214,12 @@ export function cleanJobFilters(input: any): JobFilters {
 
 export async function saveJobFilters(input: unknown): Promise<JobFilters> {
   const filters = cleanJobFilters(input);
-  await pool.query(`
+  await pool.query(
+    `
     INSERT INTO settings (name, value) VALUES ('job_filters', $1::jsonb)
     ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
-  `, [JSON.stringify(filters)]);
+  `,
+    [JSON.stringify(filters)]
+  );
   return filters;
 }

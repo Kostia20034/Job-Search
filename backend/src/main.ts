@@ -20,18 +20,33 @@ import { pool } from "./database/connection.js";
 // The morning note on the phone: new jobs since yesterday and tests due
 // soon (company replies get their own notes when they arrive)
 async function morningNote() {
-  const newJobs = (await pool.query(`SELECT count(*)::int AS n FROM jobs j WHERE ${ELIGIBLE_JOB_SQL} AND ${NEW_JOB_SQL}`)
-    .catch(() => ({ rows: [{ n: 0 }] }))).rows[0].n as number;
-  const testsDue: string[] = (await pool.query(`
+  const newJobs = (
+    await pool
+      .query(`SELECT count(*)::int AS n FROM jobs j WHERE ${ELIGIBLE_JOB_SQL} AND ${NEW_JOB_SQL}`)
+      .catch(() => ({ rows: [{ n: 0 }] }))
+  ).rows[0].n as number;
+  const testsDue: string[] = (
+    await pool
+      .query(
+        `
     SELECT DISTINCT COALESCE(s.company_name, r.company_hint, r.sender_domain) AS company
     FROM email_replies r LEFT JOIN submissions s ON s.id = r.submission_id
     WHERE r.outcome = 'assessment' AND r.deadline BETWEEN NOW() AND NOW() + INTERVAL '2 days'
-  `).catch(() => ({ rows: [] }))).rows.map(r => r.company);
+  `
+      )
+      .catch(() => ({ rows: [] }))
+  ).rows.map(r => r.company);
   if (!newJobs && !testsDue.length) return;
-  await notify("morning", "Good morning", [
-    newJobs ? `${newJobs} new job${newJobs === 1 ? "" : "s"} for you on Today.` : "",
-    testsDue.length ? `Test due soon: ${testsDue.join(", ")}.` : ""
-  ].filter(Boolean).join(" "));
+  await notify(
+    "morning",
+    "Good morning",
+    [
+      newJobs ? `${newJobs} new job${newJobs === 1 ? "" : "s"} for you on Today.` : "",
+      testsDue.length ? `Test due soon: ${testsDue.join(", ")}.` : ""
+    ]
+      .filter(Boolean)
+      .join(" ")
+  );
 }
 
 async function main() {
@@ -69,7 +84,9 @@ async function main() {
     return [];
   });
   if (recovered.length) {
-    console.log(`Recovered interrupted applications: ${recovered.map(r => `${r.n} → ${r.status}`).join(", ")}`);
+    console.log(
+      `Recovered interrupted applications: ${recovered.map(r => `${r.n} → ${r.status}`).join(", ")}`
+    );
   }
 
   console.log("CS Basher is running: http://127.0.0.1:4317");

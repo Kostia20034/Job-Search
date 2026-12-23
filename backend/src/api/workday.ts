@@ -46,14 +46,14 @@ async function findByKey(table: "jobs" | "applications", url: string) {
   if (!key) return [];
 
   const host = key.split("|")[0]!;
-  const columns = table === "jobs"
-    ? "id, company_name, title, application_url, description"
-    : "id, company_name, title, application_url, status, form_data";
+  const columns =
+    table === "jobs"
+      ? "id, company_name, title, application_url, description"
+      : "id, company_name, title, application_url, status, form_data";
 
-  const result = await pool.query(
-    `SELECT ${columns} FROM ${table} WHERE lower(application_url) LIKE $1`,
-    [`https://${host}/%`]
-  );
+  const result = await pool.query(`SELECT ${columns} FROM ${table} WHERE lower(application_url) LIKE $1`, [
+    `https://${host}/%`
+  ]);
 
   return result.rows.filter(row => workdayJobKey(row.application_url) === key);
 }
@@ -68,16 +68,19 @@ async function applicationFor(url: string, pageTitle: string) {
   const tenant = new URL(url).hostname.split(".")[0] ?? "Workday";
   const jobUrl = job?.application_url ?? url.split("?")[0]!.replace(/\/apply(\/.*)?$/, "");
 
-  await pool.query(`
+  await pool.query(
+    `
     INSERT INTO applications (job_id, company_name, title, application_url, status, form_data)
     VALUES ($1, $2, $3, $4, 'manual_review', '{"platform": "workday"}'::jsonb)
     ON CONFLICT DO NOTHING
-  `, [
-    job ? String(job.id) : `workday:${workdayJobKey(url)}`,
-    job?.company_name ?? tenant,
-    job?.title ?? (pageTitle.slice(0, 200) || "(Workday job)"),
-    jobUrl
-  ]);
+  `,
+    [
+      job ? String(job.id) : `workday:${workdayJobKey(url)}`,
+      job?.company_name ?? tenant,
+      job?.title ?? (pageTitle.slice(0, 200) || "(Workday job)"),
+      jobUrl
+    ]
+  );
 
   const [created] = await findByKey("applications", url);
   return created;
@@ -97,7 +100,8 @@ export async function workdayAnswers(url: string, pageTitle: string, input: Exte
 // Newest Workday jobs not applied to yet. Each gets an
 // application (manual_review) so it shows in the extension list.
 export async function nextWorkdayJobs(limit: number) {
-  const result = await pool.query(`
+  const result = await pool.query(
+    `
     INSERT INTO applications (job_id, company_name, title, application_url, status, form_data)
     SELECT j.id::text, j.company_name, j.title, j.application_url, 'manual_review',
            '{"platform": "workday"}'::jsonb
@@ -112,7 +116,9 @@ export async function nextWorkdayJobs(limit: number) {
     LIMIT $1
     ON CONFLICT DO NOTHING
     RETURNING id, company_name, title, application_url
-  `, [Math.min(Math.max(limit, 1), 20)]);
+  `,
+    [Math.min(Math.max(limit, 1), 20)]
+  );
 
   return result.rows.map(row => ({
     id: Number(row.id),
@@ -160,7 +166,7 @@ export async function workdayAccount(host: string): Promise<WorkdayAccount> {
   );
 
   // Another request may have created it first
-  return { ...await workdayAccount(host), isNew: true };
+  return { ...(await workdayAccount(host)), isNew: true };
 }
 
 // "linkedin.com/in/x" -> "https://www.linkedin.com/in/x"

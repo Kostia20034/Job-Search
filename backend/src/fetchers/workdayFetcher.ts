@@ -1,68 +1,62 @@
-
 import { htmlToText } from "./htmlToText.js";
 import { FETCH_HEADERS } from "./request.js";
 
 export async function fetchWorkday(url: URL): Promise<string> {
-    const hostname = url.hostname.toLowerCase();
-    const parts = url.pathname.split("/").filter(Boolean);
+  const hostname = url.hostname.toLowerCase();
+  const parts = url.pathname.split("/").filter(Boolean);
 
-    let tenant: string;
-    let site: string;
-    let jobParts: string[];
+  let tenant: string;
+  let site: string;
+  let jobParts: string[];
 
-    if (hostname.endsWith(".myworkdayjobs.com")) {
+  if (hostname.endsWith(".myworkdayjobs.com")) {
+    tenant = hostname.split(".")[0] ?? "";
 
-        tenant = hostname.split(".")[0] ?? "";
-
-        // Remove optional language prefix
-        if (/^[a-z]{2}-[a-z]{2}$/i.test(parts[0] ?? "")) {
-            parts.shift();
-        }
-
-        site = parts.shift() ?? "";
-        jobParts = parts;
-
-    } else if (hostname.endsWith(".myworkdaysite.com")) {
-
-        if (parts[0] !== "recruiting") {
-            throw new Error("Invalid Workday URL");
-        }
-
-        tenant = parts[1] ?? "";
-        site = parts[2] ?? "";
-        jobParts = parts.slice(3);
-
-    } else {
-        throw new Error("Unsupported Workday domain");
+    // Remove optional language prefix
+    if (/^[a-z]{2}-[a-z]{2}$/i.test(parts[0] ?? "")) {
+      parts.shift();
     }
 
-    if (!tenant || !site || jobParts[0] !== "job" || jobParts.length < 2) {
-        throw new Error("Invalid Workday job URL");
+    site = parts.shift() ?? "";
+    jobParts = parts;
+  } else if (hostname.endsWith(".myworkdaysite.com")) {
+    if (parts[0] !== "recruiting") {
+      throw new Error("Invalid Workday URL");
     }
 
-    const apiUrl =
-        `${url.origin}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/${jobParts.join("/")}`;
+    tenant = parts[1] ?? "";
+    site = parts[2] ?? "";
+    jobParts = parts.slice(3);
+  } else {
+    throw new Error("Unsupported Workday domain");
+  }
 
-    const response = await fetch(apiUrl, {
-        headers: { ...FETCH_HEADERS, Accept: "application/json" },
-        signal: AbortSignal.timeout(15000)
-    });
+  if (!tenant || !site || jobParts[0] !== "job" || jobParts.length < 2) {
+    throw new Error("Invalid Workday job URL");
+  }
 
-    if (!response.ok) {
-        throw new Error(`Workday error: ${response.status}`);
-    }
+  const apiUrl = `${url.origin}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/${jobParts.join("/")}`;
 
-    const data = await response.json() as {
-        jobPostingInfo?: {
-            jobDescription?: string;
-        };
+  const response = await fetch(apiUrl, {
+    headers: { ...FETCH_HEADERS, Accept: "application/json" },
+    signal: AbortSignal.timeout(15000)
+  });
+
+  if (!response.ok) {
+    throw new Error(`Workday error: ${response.status}`);
+  }
+
+  const data = (await response.json()) as {
+    jobPostingInfo?: {
+      jobDescription?: string;
     };
+  };
 
-    const html = data.jobPostingInfo?.jobDescription;
+  const html = data.jobPostingInfo?.jobDescription;
 
-    if (!html) {
-        throw new Error("Workday description missing");
-    }
+  if (!html) {
+    throw new Error("Workday description missing");
+  }
 
-    return htmlToText(html);
+  return htmlToText(html);
 }

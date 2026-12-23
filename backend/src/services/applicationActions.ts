@@ -7,7 +7,8 @@ import { pool } from "../database/connection.js";
 // The user confirms no confirmation email arrived: the unconfirmed
 // attempt is kept in history and the application can be sent again
 async function reopenNotSent(id: number) {
-  return pool.query(`
+  return pool.query(
+    `
     UPDATE applications
     SET status = 'approved',
         last_error = NULL,
@@ -19,14 +20,17 @@ async function reopenNotSent(id: number) {
     WHERE id = $1 AND status = 'failed'
       AND COALESCE(form_data->'submission' ? 'clickedAt', FALSE)
     RETURNING id
-  `, [id]);
+  `,
+    [id]
+  );
 }
 
 // The user sent an extension application (Workday, Lever, company
 // site) in their own browser but the thanks page was not seen: their
 // word in the web UI ("I sent it") is the confirmation
 async function markSentByUser(id: number) {
-  return pool.query(`
+  return pool.query(
+    `
     UPDATE applications
     SET status = 'submitted',
         submitted_at = NOW(),
@@ -38,7 +42,9 @@ async function markSentByUser(id: number) {
         )
     WHERE id = $1 AND status IN ('manual_review', 'ready_for_review', 'approved', 'failed')
     RETURNING id
-  `, [id]);
+  `,
+    [id]
+  );
 }
 
 // Buttons in the web UI's Applications screen
@@ -65,5 +71,8 @@ export async function applicationAction(
       : { ok: false, message: "Not available for this application." };
   }
 
-  return { ok: false, message: "The app does not send applications: open it and press Submit in your browser." };
+  return {
+    ok: false,
+    message: "The app does not send applications: open it and press Submit in your browser."
+  };
 }

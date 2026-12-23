@@ -1,48 +1,43 @@
-
 export async function fetchAshby(url: URL): Promise<string> {
-    const parts = url.pathname.split("/").filter(Boolean);
+  const parts = url.pathname.split("/").filter(Boolean);
 
-    const company = parts[0];
-    const jobId = parts[1];
+  const company = parts[0];
+  const jobId = parts[1];
 
-    if (!company || !jobId) {
-        throw new Error("Invalid Ashby URL");
-    }
+  if (!company || !jobId) {
+    throw new Error("Invalid Ashby URL");
+  }
 
-    const apiUrl =
-        `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(company)}`;
+  const apiUrl = `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(company)}`;
 
-    const response = await fetch(apiUrl);
+  const response = await fetch(apiUrl);
 
-    if (!response.ok) {
-        throw new Error(`Ashby error: ${response.status}`);
-    }
+  if (!response.ok) {
+    throw new Error(`Ashby error: ${response.status}`);
+  }
 
-    const data = await response.json() as {
-        jobs?: Array<{
-            jobUrl?: string;
-            applyUrl?: string;
-            descriptionPlain?: string;
-        }>;
-    };
+  const data = (await response.json()) as {
+    jobs?: Array<{
+      jobUrl?: string;
+      applyUrl?: string;
+      descriptionPlain?: string;
+    }>;
+  };
 
-    if (!Array.isArray(data.jobs)) {
-        throw new Error("Invalid Ashby response");
-    }
+  if (!Array.isArray(data.jobs)) {
+    throw new Error("Invalid Ashby response");
+  }
 
-    const job = data.jobs.find(item => {
-        const jobUrl = item.jobUrl ?? "";
-        const applyUrl = item.applyUrl ?? "";
+  const job = data.jobs.find(item => {
+    const jobUrl = item.jobUrl ?? "";
+    const applyUrl = item.applyUrl ?? "";
 
-        return (
-            jobUrl.includes(`/${jobId}`) ||
-            applyUrl.includes(`/${jobId}`)
-        );
-    });
+    return jobUrl.includes(`/${jobId}`) || applyUrl.includes(`/${jobId}`);
+  });
 
-    if (!job?.descriptionPlain) {
-        throw new Error("Ashby description missing");
-    }
+  if (!job?.descriptionPlain) {
+    throw new Error("Ashby description missing");
+  }
 
-    return job.descriptionPlain.trim();
+  return job.descriptionPlain.trim();
 }

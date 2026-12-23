@@ -34,11 +34,15 @@ export async function pushPublicKey(): Promise<string> {
 export async function addPushSubscription(input: any): Promise<{ ok: boolean }> {
   const endpoint = String(input?.endpoint ?? "");
   const keys = input?.keys;
-  if (!/^https:\/\//.test(endpoint) || typeof keys?.p256dh !== "string" || typeof keys?.auth !== "string") return { ok: false };
-  await pool.query(`
+  if (!/^https:\/\//.test(endpoint) || typeof keys?.p256dh !== "string" || typeof keys?.auth !== "string")
+    return { ok: false };
+  await pool.query(
+    `
     INSERT INTO push_subscriptions (endpoint, keys) VALUES ($1, $2::jsonb)
     ON CONFLICT (endpoint) DO UPDATE SET keys = EXCLUDED.keys
-  `, [endpoint, JSON.stringify({ p256dh: keys.p256dh, auth: keys.auth })]);
+  `,
+    [endpoint, JSON.stringify({ p256dh: keys.p256dh, auth: keys.auth })]
+  );
   return { ok: true };
 }
 
@@ -48,17 +52,23 @@ export async function removePushSubscription(endpoint: string): Promise<{ ok: bo
 }
 
 export async function listNotifications(limit = 50) {
-  return (await pool.query(
-    `SELECT id, kind, title, body, created_at AS "createdAt" FROM notifications ORDER BY created_at DESC LIMIT $1`,
-    [limit]
-  )).rows;
+  return (
+    await pool.query(
+      `SELECT id, kind, title, body, created_at AS "createdAt" FROM notifications ORDER BY created_at DESC LIMIT $1`,
+      [limit]
+    )
+  ).rows;
 }
 
 // Saves it and pushes it to the phones; never throws (a failed
 // notification never stops the work that caused it)
 export async function notify(kind: NotificationKind, title: string, body = ""): Promise<void> {
   try {
-    await pool.query(`INSERT INTO notifications (kind, title, body) VALUES ($1, $2, $3)`, [kind, title.slice(0, 120), body.slice(0, 400)]);
+    await pool.query(`INSERT INTO notifications (kind, title, body) VALUES ($1, $2, $3)`, [
+      kind,
+      title.slice(0, 120),
+      body.slice(0, 400)
+    ]);
     await pool.query(`DELETE FROM notifications WHERE created_at < NOW() - INTERVAL '60 days'`);
 
     const subscriptions = (await pool.query(`SELECT endpoint, keys FROM push_subscriptions`)).rows;
@@ -66,15 +76,18 @@ export async function notify(kind: NotificationKind, title: string, body = ""): 
     const { publicKey, privateKey } = await vapid();
     webpush.setVapidDetails("https://kostia20034.github.io", publicKey, privateKey);
     const payload = JSON.stringify({ title, body, kind });
-    await Promise.all(subscriptions.map(async s => {
-      try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, payload, { TTL: 24 * 3600 });
-      } catch (error: any) {
-        // The phone turned notifications off or the subscription expired
-        if (error?.statusCode === 404 || error?.statusCode === 410) await removePushSubscription(s.endpoint);
-        else console.error("Phone notification failed:", error?.statusCode ?? error?.message ?? error);
-      }
-    }));
+    await Promise.all(
+      subscriptions.map(async s => {
+        try {
+          await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, payload, { TTL: 24 * 3600 });
+        } catch (error: any) {
+          // The phone turned notifications off or the subscription expired
+          if (error?.statusCode === 404 || error?.statusCode === 410)
+            await removePushSubscription(s.endpoint);
+          else console.error("Phone notification failed:", error?.statusCode ?? error?.message ?? error);
+        }
+      })
+    );
   } catch (error) {
     console.error("Notification failed:", error instanceof Error ? error.message : error);
   }

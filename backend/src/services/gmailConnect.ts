@@ -22,7 +22,10 @@ export async function gmailStatus() {
   if (connected && !connectedEmail) {
     connectedEmail = await accessToken()
       .then(token => get<{ emailAddress: string }>(token, "/profile"))
-      .then(p => p.emailAddress, () => null);
+      .then(
+        p => p.emailAddress,
+        () => null
+      );
   }
   return { available, connected, email: connected ? connectedEmail : null };
 }
@@ -40,9 +43,13 @@ export async function startGmailConnect(): Promise<{ ok: boolean; url?: string; 
     const code = url.searchParams.get("code");
     response.setHeader("content-type", "text/html; charset=utf-8");
     if (!code || url.searchParams.get("state") !== state) {
-      response.end(PAGE(url.searchParams.get("error") === "access_denied"
-        ? "Gmail was not connected. You can close this tab."
-        : "Something went wrong. Close this tab and press Connect Gmail again."));
+      response.end(
+        PAGE(
+          url.searchParams.get("error") === "access_denied"
+            ? "Gmail was not connected. You can close this tab."
+            : "Something went wrong. Close this tab and press Connect Gmail again."
+        )
+      );
       return;
     }
     try {
@@ -51,18 +58,25 @@ export async function startGmailConnect(): Promise<{ ok: boolean; url?: string; 
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
-          code, client_id: client.id, client_secret: client.secret,
-          redirect_uri: `http://127.0.0.1:${port}`, grant_type: "authorization_code"
+          code,
+          client_id: client.id,
+          client_secret: client.secret,
+          redirect_uri: `http://127.0.0.1:${port}`,
+          grant_type: "authorization_code"
         }),
         signal: AbortSignal.timeout(15000)
       });
-      const body = await token.json() as { refresh_token?: string; scope?: string };
+      const body = (await token.json()) as { refresh_token?: string; scope?: string };
       if (!body.refresh_token || !String(body.scope ?? "").includes(SCOPE)) throw new Error("no access");
       await writeEnv({ GMAIL_REFRESH_TOKEN: body.refresh_token });
       connectedEmail = null;
       response.end(PAGE("✅ Gmail connected. You can close this tab and go back to the app."));
     } catch {
-      response.end(PAGE("Google didn't give read access. Close this tab and press Connect Gmail again (tick the Gmail box)."));
+      response.end(
+        PAGE(
+          "Google didn't give read access. Close this tab and press Connect Gmail again (tick the Gmail box)."
+        )
+      );
     } finally {
       server.close();
       if (waiting === server) waiting = null;
@@ -76,8 +90,13 @@ export async function startGmailConnect(): Promise<{ ok: boolean; url?: string; 
   const { port } = server.address() as { port: number };
   const consent = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   consent.search = new URLSearchParams({
-    client_id: client.id, redirect_uri: `http://127.0.0.1:${port}`, response_type: "code",
-    scope: SCOPE, access_type: "offline", prompt: "consent", state
+    client_id: client.id,
+    redirect_uri: `http://127.0.0.1:${port}`,
+    response_type: "code",
+    scope: SCOPE,
+    access_type: "offline",
+    prompt: "consent",
+    state
   }).toString();
   return { ok: true, url: consent.toString() };
 }

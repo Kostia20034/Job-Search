@@ -54,8 +54,18 @@ export function checkLetter(paragraphs: string[], facts: string, company: string
   if (words < 110 || words > 280) return `length ${words}`;
   if (PLACEHOLDER.test(text)) return "placeholder";
   // Location and schedule commitments are the user's to make
-  if (/\b(?:relocat\w*|on-?site|in[- ]office|commut\w*|available to (?:start|work)|start (?:on|in|immediately))\b/i.test(text)) return "location or start promise";
-  if (/\b(?:January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d\b/.test(text)) return "graduation month";
+  if (
+    /\b(?:relocat\w*|on-?site|in[- ]office|commut\w*|available to (?:start|work)|start (?:on|in|immediately))\b/i.test(
+      text
+    )
+  )
+    return "location or start promise";
+  if (
+    /\b(?:January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d\b/.test(
+      text
+    )
+  )
+    return "graduation month";
   if (company && !text.toLowerCase().includes(company.toLowerCase().split(/[\s,(]/)[0]!)) return "company";
 
   const known = new Set(skillsIn(facts));
@@ -102,10 +112,17 @@ export async function writeCoverLetter(input: {
     const paragraphs = (json as { paragraphs?: unknown })?.paragraphs;
     if (!Array.isArray(paragraphs) || !paragraphs.every(p => typeof p === "string")) return null;
     // Plain characters (models like non-breaking hyphens and curly quotes)
-    const clean = paragraphs.map(p => p
-      .replace(/[\u2010-\u2013\u2212]/g, "-").replace(/\u2014/g, " - ")
-      .replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"')
-      .replace(/\s+/g, " ").trim()).filter(Boolean);
+    const clean = paragraphs
+      .map(p =>
+        p
+          .replace(/[\u2010-\u2013\u2212]/g, "-")
+          .replace(/\u2014/g, " - ")
+          .replace(/[\u2018\u2019]/g, "'")
+          .replace(/[\u201C\u201D]/g, '"')
+          .replace(/\s+/g, " ")
+          .trim()
+      )
+      .filter(Boolean);
     const problem = checkLetter(clean, facts, company);
     if (problem) {
       console.log(`Cover letter rejected: ${problem}`);
@@ -117,7 +134,8 @@ export async function writeCoverLetter(input: {
   return written ? { paragraphs: written.result, provider: written.provider } : null;
 }
 
-const escape = (v: string) => v.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+const escape = (v: string) =>
+  v.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 // A one-page PDF, saved outside the repository
 export async function saveCoverLetterPdf(
@@ -133,9 +151,17 @@ export async function saveCoverLetterPdf(
 
   // US numbers as (312) 555-0100
   const digits = p.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
-  const phone = digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : p.phone;
-  const contact = [p.email, phone, `${profile.address.city}, ${profile.address.stateCode}`, profile.links.linkedin]
-    .filter(Boolean).map(escape).join(" | ");
+  const phone =
+    digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : p.phone;
+  const contact = [
+    p.email,
+    phone,
+    `${profile.address.city}, ${profile.address.stateCode}`,
+    profile.links.linkedin
+  ]
+    .filter(Boolean)
+    .map(escape)
+    .join(" | ");
   const date = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>

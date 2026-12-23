@@ -31,7 +31,8 @@ function tailscale(args: string[], timeout = 20000): Promise<{ ok: boolean; out:
   const bin = existsSync(WINDOWS_PATH) ? WINDOWS_PATH : existsSync(MAC_PATH) ? MAC_PATH : "tailscale";
   return new Promise(resolve => {
     execFile(bin, args, { timeout, windowsHide: true }, (error, stdout, stderr) =>
-      resolve({ ok: !error, out: `${stdout}${stderr}`.trim() }));
+      resolve({ ok: !error, out: `${stdout}${stderr}`.trim() })
+    );
   });
 }
 
@@ -64,19 +65,28 @@ export async function phoneStatus(): Promise<PhoneStatus> {
 export async function enablePhone(): Promise<PhoneStatus> {
   const status = await phoneStatus();
   if (!status.installed) return { ...status, message: "Install Tailscale first." };
-  if (!status.signedIn || !status.host) return { ...status, message: "Open Tailscale on this PC and sign in first." };
+  if (!status.signedIn || !status.host)
+    return { ...status, message: "Open Tailscale on this PC and sign in first." };
 
   const serve = await tailscale(["serve", "--bg", String(PORT)]);
   if (!serve.ok) {
     // Usually: HTTPS is not turned on for the network yet (the output has the link)
     const link = serve.out.match(/https:\/\/login\.tailscale\.com\/\S+/)?.[0];
-    return { ...status, message: link ? `Turn on HTTPS for your Tailscale network here, then press the button again: ${link}` : `Tailscale said: ${serve.out.slice(0, 300)}` };
+    return {
+      ...status,
+      message: link
+        ? `Turn on HTTPS for your Tailscale network here, then press the button again: ${link}`
+        : `Tailscale said: ${serve.out.slice(0, 300)}`
+    };
   }
 
-  await pool.query(`
+  await pool.query(
+    `
     INSERT INTO settings (name, value) VALUES ('phone_host', $1::jsonb)
     ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value
-  `, [JSON.stringify(status.host)]);
+  `,
+    [JSON.stringify(status.host)]
+  );
   phoneHost = status.host;
   return { ...status, on: true };
 }

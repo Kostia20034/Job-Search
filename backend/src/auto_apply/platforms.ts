@@ -4,7 +4,12 @@
 export type Platform = { name: "greenhouse" | "lever" };
 
 const HOSTS: Record<Platform["name"], string[]> = {
-  greenhouse: ["boards.greenhouse.io", "job-boards.greenhouse.io", "boards.eu.greenhouse.io", "job-boards.eu.greenhouse.io"],
+  greenhouse: [
+    "boards.greenhouse.io",
+    "job-boards.greenhouse.io",
+    "boards.eu.greenhouse.io",
+    "job-boards.eu.greenhouse.io"
+  ],
   lever: ["jobs.lever.co", "jobs.eu.lever.co"]
 };
 

@@ -17,24 +17,47 @@ export function learnable(answer: TypedAnswer): boolean {
   const label = String(answer.label ?? "").trim();
   const value = String(answer.value ?? "").trim();
   if (!label || !value || value.length > 2000 || label.length > 1000 || answer.type === "file") return false;
-  const question = { id: "", label, type: String(answer.type), options: (answer.options ?? []).map(String), required: false };
+  const question = {
+    id: "",
+    label,
+    type: String(answer.type),
+    options: (answer.options ?? []).map(String),
+    required: false
+  };
   return !isSensitive(question) && !isWorkAuthorizationQuestion(label) && !isImmigrationStatusQuestion(label);
 }
 
-export async function learnTyped(url: string, platform: string, input: unknown): Promise<{ learned: number }> {
+export async function learnTyped(
+  url: string,
+  platform: string,
+  input: unknown
+): Promise<{ learned: number }> {
   const answers = (Array.isArray(input) ? input : []).slice(0, 60) as TypedAnswer[];
   let learned = 0;
   for (const answer of answers) {
     if (!learnable(answer)) continue;
     try {
-      saveReusableAnswer(String(answer.label).trim(), String(answer.value).trim(), url.split(/[?#]/)[0]!.slice(0, 500));
+      saveReusableAnswer(
+        String(answer.label).trim(),
+        String(answer.value).trim(),
+        url.split(/[?#]/)[0]!.slice(0, 500)
+      );
       learned++;
     } catch (error) {
       console.log("Could not save a learned answer:", error instanceof Error ? error.message : error);
     }
   }
-  await recordFieldIssues(answers
-    .filter(a => a && typeof a.label === "string")
-    .map(a => ({ platform, host: hostOf(url), label: a.label, type: a.type, reason: "user filled it by hand", options: a.options })));
+  await recordFieldIssues(
+    answers
+      .filter(a => a && typeof a.label === "string")
+      .map(a => ({
+        platform,
+        host: hostOf(url),
+        label: a.label,
+        type: a.type,
+        reason: "user filled it by hand",
+        options: a.options
+      }))
+  );
   return { learned };
 }

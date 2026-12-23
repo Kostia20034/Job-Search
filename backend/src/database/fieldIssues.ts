@@ -21,7 +21,8 @@ export async function recordFieldIssues(issues: FieldIssue[]): Promise<void> {
     if (!label) continue;
 
     try {
-      await pool.query(`
+      await pool.query(
+        `
         INSERT INTO field_issues (platform, host, label, type, reason, options, application_id)
         VALUES ($1, $2, $3, $4, $5, $6, $7)
         ON CONFLICT (platform, host, label, reason) DO UPDATE
@@ -30,15 +31,17 @@ export async function recordFieldIssues(issues: FieldIssue[]): Promise<void> {
             type = EXCLUDED.type,
             options = EXCLUDED.options,
             application_id = COALESCE(EXCLUDED.application_id, field_issues.application_id)
-      `, [
-        issue.platform,
-        issue.host.toLowerCase(),
-        label,
-        issue.type ?? null,
-        issue.reason,
-        (issue.options ?? []).slice(0, 40).map(o => String(o).slice(0, 120)),
-        issue.applicationId ?? null
-      ]);
+      `,
+        [
+          issue.platform,
+          issue.host.toLowerCase(),
+          label,
+          issue.type ?? null,
+          issue.reason,
+          (issue.options ?? []).slice(0, 40).map(o => String(o).slice(0, 120)),
+          issue.applicationId ?? null
+        ]
+      );
     } catch (error) {
       console.log("Could not record field issue:", error instanceof Error ? error.message : error);
       return;

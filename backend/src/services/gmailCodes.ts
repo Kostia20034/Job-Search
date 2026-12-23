@@ -82,7 +82,7 @@ export async function accessToken(): Promise<string> {
     signal: AbortSignal.timeout(15000)
   });
 
-  const body = await response.json() as { access_token?: string; error?: string };
+  const body = (await response.json()) as { access_token?: string; error?: string };
 
   if (!response.ok || !body.access_token) {
     throw new Error(
@@ -107,14 +107,20 @@ export async function get<T>(token: string, path: string, waits = QUOTA_WAITS_MS
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(15000)
     });
-    if (response.ok) return await response.json() as T;
+    if (response.ok) return (await response.json()) as T;
 
     // Only the kind of refusal is read, e.g. "rateLimitExceeded"
-    const reason = await response.json().then((b: any) => String(b?.error?.errors?.[0]?.reason ?? ""), () => "");
+    const reason = await response.json().then(
+      (b: any) => String(b?.error?.errors?.[0]?.reason ?? ""),
+      () => ""
+    );
     const quota = response.status === 429 || (response.status === 403 && /rateLimitExceeded/i.test(reason));
     if (!quota) throw new Error(`Gmail request failed (${response.status})`);
     const wait = waits[attempt];
-    if (wait === undefined) throw new GmailQuotaError("Google's limit for reading email was reached; the rest is read at the next check");
+    if (wait === undefined)
+      throw new GmailQuotaError(
+        "Google's limit for reading email was reached; the rest is read at the next check"
+      );
     await new Promise(resolve => setTimeout(resolve, wait));
   }
 }
@@ -136,9 +142,7 @@ export function emailContent(part: Part): Email {
 
   while (stack.length) {
     const p = stack.pop()!;
-    const data = p.body?.data
-      ? Buffer.from(p.body.data, "base64url").toString("utf8")
-      : "";
+    const data = p.body?.data ? Buffer.from(p.body.data, "base64url").toString("utf8") : "";
 
     if (p.mimeType === "text/plain") plain.push(data);
     if (p.mimeType === "text/html") html.push(data);
@@ -148,7 +152,10 @@ export function emailContent(part: Part): Email {
 
   const text = plain.length
     ? plain.join("\n")
-    : html.join("\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
+    : html
+        .join("\n")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&nbsp;/g, " ");
 
   return { text: text.replace(/\s+/g, " "), html: html.join("\n") };
 }
@@ -167,10 +174,7 @@ async function findCode(source: CodeSource, since: number): Promise<string | nul
   for (const { id } of list.messages ?? []) {
     if (used.has(id)) continue;
 
-    const message = await get<{ internalDate: string; payload: Part }>(
-      token,
-      `/messages/${id}?format=full`
-    );
+    const message = await get<{ internalDate: string; payload: Part }>(token, `/messages/${id}?format=full`);
 
     if (Number(message.internalDate) < since) continue;
 
@@ -187,11 +191,7 @@ async function findCode(source: CodeSource, since: number): Promise<string | nul
 
 // Polls Gmail for up to two minutes. Returns null if no code (or
 // link) came, so the caller can fall back to asking the user.
-export async function waitForEmailCode(
-  source: CodeSource,
-  since: number
-): Promise<string | null> {
-
+export async function waitForEmailCode(source: CodeSource, since: number): Promise<string | null> {
   const deadline = Date.now() + WAIT_MS;
 
   while (Date.now() < deadline) {

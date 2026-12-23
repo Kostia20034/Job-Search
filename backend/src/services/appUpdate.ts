@@ -20,9 +20,16 @@ const run = promisify(exec);
 
 // Paths (from the app folder) an update never writes
 const KEEP = [
-  "backend/.env", "backend/profile.json", "backend/answers.json", "backend/resume.txt",
-  "backend/backups", "backend/logs", "backend/node_modules", "ui/node_modules",
-  `backend/${INSTALLED_VERSION_FILE}`, ".git"
+  "backend/.env",
+  "backend/profile.json",
+  "backend/answers.json",
+  "backend/resume.txt",
+  "backend/backups",
+  "backend/logs",
+  "backend/node_modules",
+  "ui/node_modules",
+  `backend/${INSTALLED_VERSION_FILE}`,
+  ".git"
 ];
 
 type UpdateState = { running: boolean; step: string; message: string; finishedAt: string | null };
@@ -54,7 +61,14 @@ export async function updateStatus() {
     const available = isClone() ? await cloneBehind() : current !== latest;
     return { ...state, current, latest, available, clone: isClone() };
   } catch (error) {
-    return { ...state, current, latest: null, available: false, clone: isClone(), error: `Can't check for updates: ${error instanceof Error ? error.message : error}` };
+    return {
+      ...state,
+      current,
+      latest: null,
+      available: false,
+      clone: isClone(),
+      error: `Can't check for updates: ${error instanceof Error ? error.message : error}`
+    };
   }
 }
 
@@ -62,10 +76,19 @@ export async function startUpdate(restart: () => Promise<{ ok: boolean; message:
   if (state.running) return { ok: false, message: "An update is already running." };
   if (isClone()) {
     const { stdout } = await run("git status --porcelain", { cwd: ROOT });
-    if (stdout.trim()) return { ok: false, message: "This copy has code changes that aren't committed (a developer copy). Update it with git yourself." };
+    if (stdout.trim())
+      return {
+        ok: false,
+        message:
+          "This copy has code changes that aren't committed (a developer copy). Update it with git yourself."
+      };
   }
   Object.assign(state, { running: true, step: "Starting", message: "", finishedAt: null });
-  void doUpdate(restart).catch(error => finish(`❌ The update stopped: ${String(error instanceof Error ? error.message : error).slice(0, 300)}. Your profile, answers, keys and applications are untouched. If the app misbehaves after it restarts, run the installer again (it keeps your data).`));
+  void doUpdate(restart).catch(error =>
+    finish(
+      `❌ The update stopped: ${String(error instanceof Error ? error.message : error).slice(0, 300)}. Your profile, answers, keys and applications are untouched. If the app misbehaves after it restarts, run the installer again (it keeps your data).`
+    )
+  );
   return { ok: true, message: "Updating… this takes a few minutes." };
 }
 
@@ -74,7 +97,10 @@ function finish(message: string) {
   console.log(`Update: ${message}`);
 }
 
-const step = (text: string) => { state.step = text; console.log(`Update: ${text}`); };
+const step = (text: string) => {
+  state.step = text;
+  console.log(`Update: ${text}`);
+};
 
 // Copies the downloaded files over the app folder, skipping KEEP
 export async function copyOver(from: string, to: string, relative = ""): Promise<number> {
@@ -106,16 +132,22 @@ async function doUpdate(restart: () => Promise<{ ok: boolean; message: string }>
     step("Downloading");
     const temp = await mkdtemp(path.join(os.tmpdir(), "cs-basher-update-"));
     try {
-      const response = await fetch(`https://codeload.github.com/${REPO}/tar.gz/${latest}`, { signal: AbortSignal.timeout(120000) });
+      const response = await fetch(`https://codeload.github.com/${REPO}/tar.gz/${latest}`, {
+        signal: AbortSignal.timeout(120000)
+      });
       if (!response.ok) throw new Error(`download failed (${response.status})`);
       const archive = path.join(temp, "app.tar.gz");
       await writeFile(archive, Buffer.from(await response.arrayBuffer()));
       step("Unpacking");
       // Windows 10+ has tar.exe; macOS has tar
-      const tar = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
+      const tar =
+        process.platform === "win32"
+          ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
+          : "tar";
       await run(`"${tar}" -xzf app.tar.gz`, { cwd: temp, timeout: 120000 });
       const folder = (await readdir(temp, { withFileTypes: true })).find(e => e.isDirectory());
-      if (!folder || !existsSync(path.join(temp, folder.name, "backend", "package.json"))) throw new Error("the download doesn't look like the app");
+      if (!folder || !existsSync(path.join(temp, folder.name, "backend", "package.json")))
+        throw new Error("the download doesn't look like the app");
       step("Installing the new files");
       await copyOver(path.join(temp, folder.name), ROOT);
     } finally {
@@ -130,7 +162,9 @@ async function doUpdate(restart: () => Promise<{ ok: boolean; message: string }>
   if (!isClone()) await writeFile(INSTALLED_VERSION_FILE, latest, "utf8");
 
   const restarted = await restart();
-  finish(restarted.ok
-    ? "✅ Updated. The app is restarting with the new version."
-    : "✅ Updated. Close the app and open it again from the desktop icon to use the new version.");
+  finish(
+    restarted.ok
+      ? "✅ Updated. The app is restarting with the new version."
+      : "✅ Updated. Close the app and open it again from the desktop icon to use the new version."
+  );
 }

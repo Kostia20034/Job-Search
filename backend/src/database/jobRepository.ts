@@ -1,10 +1,6 @@
-
 import { pool } from "./connection.js";
 import { PLACE_SQL } from "../filters/eligibility.js";
 import type { StoredJob } from "../models/StoredJob.js";
-
-
-
 
 export async function deleteInactiveJobs(): Promise<void> {
   const result = await pool.query(`
@@ -15,27 +11,19 @@ export async function deleteInactiveJobs(): Promise<void> {
   console.log(`Deleted ${result.rowCount} inactive jobs.`);
 }
 
-
-
-export async function updateJobDescription(
-    id: string,
-    description: string
-): Promise<void> {
-    await pool.query(
-        `UPDATE jobs
+export async function updateJobDescription(id: string, description: string): Promise<void> {
+  await pool.query(
+    `UPDATE jobs
          SET description = $1,
              description_fetched_at = NOW()
          WHERE id = $2`,
-        [description, id]
-    );
+    [description, id]
+  );
 }
 
-
 export async function saveJobs(jobs: StoredJob[]): Promise<void> {
-
-    for (const job of jobs) {
-
-        const sql = `
+  for (const job of jobs) {
+    const sql = `
             INSERT INTO jobs (
                 source_feed,
                 external_id,
@@ -70,50 +58,43 @@ export async function saveJobs(jobs: StoredJob[]): Promise<void> {
                 last_seen_at = NOW();
         `;
 
-        const values = [
-            job.sourceFeed,
-            job.externalId,
-            job.companyName,
-            job.title,
-            job.category,
-            job.locations,
-            job.applicationUrl,
-            job.active,
-            job.isVisible,
-            job.postedAt,
-            job.sourceUpdatedAt,
-            JSON.stringify(job.rawData)
-        ];
+    const values = [
+      job.sourceFeed,
+      job.externalId,
+      job.companyName,
+      job.title,
+      job.category,
+      job.locations,
+      job.applicationUrl,
+      job.active,
+      job.isVisible,
+      job.postedAt,
+      job.sourceUpdatedAt,
+      JSON.stringify(job.rawData)
+    ];
 
-        await pool.query(sql, values);
-    }
+    await pool.query(sql, values);
+  }
 
-    console.log(`Processed ${jobs.length} jobs`);
+  console.log(`Processed ${jobs.length} jobs`);
 }
 
-
-export async function deleteJob(
-    sourceFeed: string,
-    externalId: string
-): Promise<void> {
-    await pool.query(
-        `DELETE FROM jobs
+export async function deleteJob(sourceFeed: string, externalId: string): Promise<void> {
+  await pool.query(
+    `DELETE FROM jobs
          WHERE source_feed = $1 AND external_id = $2`,
-        [sourceFeed, externalId]
-    );
+    [sourceFeed, externalId]
+  );
 }
 
 export async function markDescriptionFailed(id: string): Promise<void> {
-    await pool.query(
-        `UPDATE jobs
+  await pool.query(
+    `UPDATE jobs
          SET description_failed_at = NOW()
          WHERE id = $1`,
-        [id]
-    );
+    [id]
+  );
 }
-
-
-
 
 // Jobs added by a sync that started at `since` (daily run summary)
 export async function countJobsSeenSince(since: Date): Promise<number> {

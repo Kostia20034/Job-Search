@@ -9,7 +9,7 @@ type Result = { ok: boolean; message: string };
 
 // True when start-bot.cmd (its restart loop) started this process
 let byLoop: Promise<boolean> | null = null;
-export const startedByLoop = () => byLoop ??= checkLoop();
+export const startedByLoop = () => (byLoop ??= checkLoop());
 
 async function checkLoop(): Promise<boolean> {
   // Mac and Linux: start-bot.sh says so
@@ -30,8 +30,12 @@ async function checkLoop(): Promise<boolean> {
 const RESTART_NOW = 75;
 
 export async function restartBot(): Promise<Result> {
-  if (!await startedByLoop()) {
-    return { ok: false, message: "The bot was not started by the app icon (start-bot), so it can't come back by itself. Restart it by hand." };
+  if (!(await startedByLoop())) {
+    return {
+      ok: false,
+      message:
+        "The bot was not started by the app icon (start-bot), so it can't come back by itself. Restart it by hand."
+    };
   }
   console.log("Restart requested from the web UI.");
   setTimeout(() => process.exit(RESTART_NOW), 150);

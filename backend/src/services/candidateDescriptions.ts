@@ -12,7 +12,9 @@ const TIMEOUT = 15000;
 
 async function withTimeout<T>(work: Promise<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), TIMEOUT); });
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timeout")), TIMEOUT);
+  });
   try {
     return await Promise.race([work, late]);
   } finally {
@@ -24,7 +26,9 @@ async function withTimeout<T>(work: Promise<T>): Promise<T> {
 // ones (acme.wd1., acme.wd501.myworkdayjobs.com), each with its own limit
 export function serverOf(url: string): string {
   const host = new URL(url).hostname.toLowerCase();
-  return /(?:^|\.)(wd\d+\.myworkday(?:jobs|site)\.com)$/.exec(host)?.[1] ?? host.split(".").slice(-2).join(".");
+  return (
+    /(?:^|\.)(wd\d+\.myworkday(?:jobs|site)\.com)$/.exec(host)?.[1] ?? host.split(".").slice(-2).join(".")
+  );
 }
 
 export async function fetchCandidateDescriptions(limit = 80): Promise<{ saved: number; failed: number }> {
@@ -73,7 +77,9 @@ export async function fetchCandidateDescriptions(limit = 80): Promise<{ saved: n
     }
   }
 
-  console.log(`Job descriptions: ${saved} saved, ${failed} unavailable` +
-    (blocked.size ? `; skipped (rate-limited): ${[...blocked].join(", ")}.` : "."));
+  console.log(
+    `Job descriptions: ${saved} saved, ${failed} unavailable` +
+      (blocked.size ? `; skipped (rate-limited): ${[...blocked].join(", ")}.` : ".")
+  );
   return { saved, failed };
 }

@@ -7,10 +7,7 @@ import type { AIAnswer } from "./groq.js";
 import { normalize } from "./answerMemory.js";
 import { parseSelections } from "./question.js";
 
-import {
-  resolveProfileAnswer,
-  isWorkAuthorizationQuestion
-} from "./profileAnswers.js";
+import { resolveProfileAnswer, isWorkAuthorizationQuestion } from "./profileAnswers.js";
 
 type SavedAnswer = {
   question: string;
@@ -20,17 +17,12 @@ type SavedAnswer = {
 };
 
 export function reuseAnswers(questions: Question[]) {
-
   const filePath = path.resolve("answers.json");
   const profilePath = path.resolve("profile.json");
 
-  const profile = JSON.parse(
-    fs.readFileSync(profilePath, "utf8")
-  );
+  const profile = JSON.parse(fs.readFileSync(profilePath, "utf8"));
 
-  const saved: SavedAnswer[] = fs.existsSync(filePath)
-    ? JSON.parse(fs.readFileSync(filePath, "utf8"))
-    : [];
+  const saved: SavedAnswer[] = fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, "utf8")) : [];
 
   const reused: AIAnswer[] = [];
   const remaining: Question[] = [];
@@ -42,13 +34,9 @@ export function reuseAnswers(questions: Question[]) {
 
   // Build saved answer map
   for (const item of saved) {
-
     if (item.reusable === false) continue;
 
-    if (
-      isWorkAuthorizationQuestion(item.question) ||
-      contextual.test(item.question)
-    ) {
+    if (isWorkAuthorizationQuestion(item.question) || contextual.test(item.question)) {
       continue;
     }
 
@@ -65,20 +53,13 @@ export function reuseAnswers(questions: Question[]) {
 
   // Process questions
   for (const question of questions) {
-
-    if (
-      question.type === "file" ||
-      !question.label.trim()
-    ) {
+    if (question.type === "file" || !question.label.trim()) {
       remaining.push(question);
       continue;
     }
 
     // 1. Try verified profile
-    const profileAnswer = resolveProfileAnswer(
-      question,
-      profile
-    );
+    const profileAnswer = resolveProfileAnswer(question, profile);
 
     if (profileAnswer) {
       reused.push(profileAnswer);
@@ -92,9 +73,7 @@ export function reuseAnswers(questions: Question[]) {
     }
 
     // 3. Try saved answer memory
-    const matches = answerMap.get(
-      normalize(question.label)
-    );
+    const matches = answerMap.get(normalize(question.label));
 
     if (!matches || matches.size === 0) {
       remaining.push(question);
@@ -105,13 +84,8 @@ export function reuseAnswers(questions: Question[]) {
 
     // Multiple-choice checkboxes
     if (question.type === "checkbox") {
-
       const normalizedMatches = new Set(
-        [...matches].map(value =>
-          JSON.stringify(
-            parseSelections(value).sort()
-          )
-        )
+        [...matches].map(value => JSON.stringify(parseSelections(value).sort()))
       );
 
       if (normalizedMatches.size !== 1) {
@@ -123,19 +97,13 @@ export function reuseAnswers(questions: Question[]) {
 
       const selected = parseSelections(answer);
 
-      const valid =
-        selected.length > 0 &&
-        selected.every(option =>
-          question.options.includes(option)
-        );
+      const valid = selected.length > 0 && selected.every(option => question.options.includes(option));
 
       if (!valid) {
         remaining.push(question);
         continue;
       }
-
     } else {
-
       // Single-choice and text answers
       if (matches.size !== 1) {
         remaining.push(question);
@@ -149,10 +117,7 @@ export function reuseAnswers(questions: Question[]) {
         continue;
       }
 
-      if (
-        question.options?.length &&
-        !question.options.includes(answer)
-      ) {
+      if (question.options?.length && !question.options.includes(answer)) {
         remaining.push(question);
         continue;
       }
@@ -164,9 +129,7 @@ export function reuseAnswers(questions: Question[]) {
       status: "answered"
     });
 
-    console.log(
-      `Reusing: ${question.label} -> ${answer}`
-    );
+    console.log(`Reusing: ${question.label} -> ${answer}`);
   }
 
   console.log(`Reused answers: ${reused.length}`);

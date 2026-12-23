@@ -4,14 +4,16 @@
 // are stopped when the opened page asks for either. "U.S. person"
 // (export control) is not citizenship and is not matched.
 
-const CLEARANCE = /security clearance|clearance (?:is )?required|secret clearance|ts\/sci|top secret|dod clearance|public trust|u\.?s\.? citizenship (?:is )?required|requires? u\.?s\.? citizenship|must be (?:a )?u\.?s\.? citizens?|u\.?s\.? citizens? only|only u\.?s\.? citizens/i;
+const CLEARANCE =
+  /security clearance|clearance (?:is )?required|secret clearance|ts\/sci|top secret|dod clearance|public trust|u\.?s\.? citizenship (?:is )?required|requires? u\.?s\.? citizenship|must be (?:a )?u\.?s\.? citizens?|u\.?s\.? citizens? only|only u\.?s\.? citizens/i;
 
 export function requiresClearance(text: string): boolean {
   return CLEARANCE.test(text);
 }
 
 // Same check in PostgreSQL (POSIX regex, case-insensitive with ~*)
-export const CLEARANCE_SQL = "security clearance|clearance (is )?required|secret clearance|ts/sci|top secret|dod clearance|public trust|" +
+export const CLEARANCE_SQL =
+  "security clearance|clearance (is )?required|secret clearance|ts/sci|top secret|dod clearance|public trust|" +
   "u\\.?s\\.? citizenship (is )?required|requires? u\\.?s\\.? citizenship|must be (a )?u\\.?s\\.? citizens?|u\\.?s\\.? citizens? only|only u\\.?s\\.? citizens";
 export const CLEARANCE_TITLE_SQL = `${CLEARANCE_SQL}|\\ycleared\\y`;
 

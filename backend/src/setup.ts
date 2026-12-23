@@ -66,7 +66,9 @@ async function prepareEnv(): Promise<void> {
 async function prepareDatabase(): Promise<pg.Client> {
   const url = process.env.DATABASE_URL ?? "";
   if (!url || url.includes("your-postgres-password")) {
-    throw new Error("Put your PostgreSQL password in DATABASE_URL in backend/.env, then run npm run setup again.");
+    throw new Error(
+      "Put your PostgreSQL password in DATABASE_URL in backend/.env, then run npm run setup again."
+    );
   }
 
   const target = new URL(url);
@@ -124,7 +126,13 @@ function installParts() {
 // 7. Windows shortcuts: bot at login, app on the desktop. The folder
 // is found inside PowerShell: its name may not be plain ASCII.
 // Returns "made" or "exists".
-function shortcut(folder: "Startup" | "Desktop", name: string, script: string, icon: string, keep: boolean): string {
+function shortcut(
+  folder: "Startup" | "Desktop",
+  name: string,
+  script: string,
+  icon: string,
+  keep: boolean
+): string {
   const ps = [
     "$ErrorActionPreference = 'Stop'",
     "$f = Join-Path ([Environment]::GetFolderPath($env:FOLDER)) $env:NAME",
@@ -164,7 +172,9 @@ async function createMacApp() {
   const app = path.join(home, "Applications", "CS Basher.app");
   await mkdir(path.join(app, "Contents", "MacOS"), { recursive: true });
   await mkdir(path.join(app, "Contents", "Resources"), { recursive: true });
-  await writeFile(path.join(app, "Contents", "Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>
+  await writeFile(
+    path.join(app, "Contents", "Info.plist"),
+    `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleName</key><string>CS Basher</string>
@@ -174,25 +184,35 @@ async function createMacApp() {
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSUIElement</key><true/>
 </dict></plist>
-`);
+`
+  );
   const launcher = path.join(app, "Contents", "MacOS", "CS Basher");
   await writeFile(launcher, `#!/bin/bash\nexec /bin/bash ${JSON.stringify(path.resolve("open-app.sh"))}\n`);
   await chmod(launcher, 0o755);
   try {
-    execSync(`sips -s format icns ${JSON.stringify(path.resolve("..", "ui", "public", "icon-512.png"))} --out ${JSON.stringify(path.join(app, "Contents", "Resources", "icon.icns"))}`, { stdio: "ignore" });
-  } catch { /* the app works without its icon */ }
+    execSync(
+      `sips -s format icns ${JSON.stringify(path.resolve("..", "ui", "public", "icon-512.png"))} --out ${JSON.stringify(path.join(app, "Contents", "Resources", "icon.icns"))}`,
+      { stdio: "ignore" }
+    );
+  } catch {
+    /* the app works without its icon */
+  }
   // The app's old name ("AI Job Hunter"): removed so there is one icon
-  await rm(path.join(home, "Applications", "AI Job Hunter.app"), { recursive: true, force: true }).catch(() => {});
+  await rm(path.join(home, "Applications", "AI Job Hunter.app"), { recursive: true, force: true }).catch(
+    () => {}
+  );
   await rm(path.join(home, "Desktop", "AI Job Hunter.app"), { force: true }).catch(() => {});
   const desktop = path.join(home, "Desktop", "CS Basher.app");
   if (!existsSync(desktop)) await symlink(app, desktop).catch(() => {});
-  ok("App \"CS Basher\" made (Launchpad, Spotlight and the Desktop)");
+  ok('App "CS Basher" made (Launchpad, Spotlight and the Desktop)');
 
   const agents = path.join(home, "Library", "LaunchAgents");
   const plist = path.join(agents, "local.ai-job-hunter.bot.plist");
   await mkdir(agents, { recursive: true });
   await mkdir("logs", { recursive: true });
-  await writeFile(plist, `<?xml version="1.0" encoding="UTF-8"?>
+  await writeFile(
+    plist,
+    `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>local.ai-job-hunter.bot</string>
@@ -202,7 +222,8 @@ async function createMacApp() {
   <key>StandardOutPath</key><string>${path.resolve("logs", "login-start.log")}</string>
   <key>StandardErrorPath</key><string>${path.resolve("logs", "login-start.log")}</string>
 </dict></plist>
-`);
+`
+  );
   ok("Bot now starts when you log in to this Mac");
 }
 
@@ -217,12 +238,25 @@ async function createShortcuts() {
   }
 
   const startup = shortcut("Startup", STARTUP_LINK, "start-bot-hidden.vbs", "", true);
-  ok(startup === "exists" ? "Bot starts at login (shortcut exists)" : "Bot now starts when you log in to Windows");
+  ok(
+    startup === "exists"
+      ? "Bot starts at login (shortcut exists)"
+      : "Bot now starts when you log in to Windows"
+  );
 
   // The desktop icon's old name ("AI Job Hunter"): removed so there is one icon
-  execSync(`powershell -NoProfile -Command "Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AI Job Hunter.lnk') -ErrorAction SilentlyContinue"`, { stdio: "ignore" });
-  shortcut("Desktop", "CS Basher.lnk", "open-app.vbs", path.resolve("..", "ui", "public", "favicon.ico"), false);
-  ok("Desktop icon \"CS Basher\" opens the app");
+  execSync(
+    `powershell -NoProfile -Command "Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AI Job Hunter.lnk') -ErrorAction SilentlyContinue"`,
+    { stdio: "ignore" }
+  );
+  shortcut(
+    "Desktop",
+    "CS Basher.lnk",
+    "open-app.vbs",
+    path.resolve("..", "ui", "public", "favicon.ico"),
+    false
+  );
+  ok('Desktop icon "CS Basher" opens the app');
 }
 
 async function main() {
@@ -239,7 +273,7 @@ async function main() {
   if (!process.argv.includes("--no-shortcuts")) await createShortcuts();
 
   console.log("");
-  todo("Double-click \"CS Basher\" on the desktop. The app asks for a free AI key and your details.");
+  todo('Double-click "CS Basher" on the desktop. The app asks for a free AI key and your details.');
 }
 
 main().catch(error => {

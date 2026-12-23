@@ -48,7 +48,11 @@ export async function backupDatabase(): Promise<string | null> {
     }
   });
 
-  const old = (await readdir(FOLDER)).filter(f => /^jobhunter-.*\.dump$/.test(f)).sort().reverse().slice(KEEP);
+  const old = (await readdir(FOLDER))
+    .filter(f => /^jobhunter-.*\.dump$/.test(f))
+    .sort()
+    .reverse()
+    .slice(KEEP);
   for (const f of old) await unlink(path.join(FOLDER, f));
 
   return file;
@@ -56,13 +60,16 @@ export async function backupDatabase(): Promise<string | null> {
 
 // At start and every 6 hours: today's backup if it is missing
 export function scheduleBackups(onError: (message: string) => void) {
-  const check = () => backupDatabase()
-    .then(file => { if (file) console.log(`Database backup: ${file}`); })
-    .catch(error => {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error("Database backup failed:", message);
-      onError(message);
-    });
+  const check = () =>
+    backupDatabase()
+      .then(file => {
+        if (file) console.log(`Database backup: ${file}`);
+      })
+      .catch(error => {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error("Database backup failed:", message);
+        onError(message);
+      });
   setTimeout(check, 60_000);
   setInterval(check, 6 * 60 * 60 * 1000);
 }

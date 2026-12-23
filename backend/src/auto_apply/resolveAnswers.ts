@@ -21,13 +21,7 @@ import {
 // and AI answers, in that order. Shared by the application pipeline
 // (Greenhouse, Lever) and the Chrome extension (Workday).
 
-export type Source =
-  | "Profile"
-  | "Restored"
-  | "Reused"
-  | "Agreement"
-  | "AI"
-  | "User";
+export type Source = "Profile" | "Restored" | "Reused" | "Agreement" | "AI" | "User";
 
 export type SavedAnswer = AIAnswer & {
   label: string;
@@ -37,56 +31,36 @@ export type SavedAnswer = AIAnswer & {
 };
 
 export type UnresolvedReason =
-  | "sensitive"
-  | "no_options"
-  | "ai_needs_input"
-  | "fill_failed"
-  | "missing_after_verify";
+  "sensitive" | "no_options" | "ai_needs_input" | "fill_failed" | "missing_after_verify";
 
 export const JOB_DESCRIPTION_LIMIT = 6000;
 
 // Questions with more options than this are not sent to AI
 const MAX_AI_OPTIONS = 40;
 
-export const choices = [
-  "checkbox", "radio", "combobox", "select"
-];
+export const choices = ["checkbox", "radio", "combobox", "select"];
 
 const sensitive =
   /pronoun|disability|accommodation|privacy|consent|data protection|non.competition|non.solicitation|citizen|ethnicity|race|veteran|gender|social security|passport|date of birth|birth date|legal name|address|phone|email|certif|attest|agree|acknowledg|criminal|background check|export.control|clearance|code of conduct|terms|polic(?:y|ies)|declaration/i;
 
 // Options that would record consent or a legal commitment
-const consentOption =
-  /\b(?:agree|accept|acknowledge|consent|certify|attest)\b/i;
+const consentOption = /\b(?:agree|accept|acknowledge|consent|certify|attest)\b/i;
 
 // Never answered automatically, whatever the label says
 export function isSensitive(q: Question): boolean {
-  return (
-    sensitive.test(q.label) ||
-    q.options.some(option => consentOption.test(option))
-  );
+  return sensitive.test(q.label) || q.options.some(option => consentOption.test(option));
 }
 
-export function valid(
-  q: Question,
-  value: unknown
-): value is string {
-
-  if (
-    typeof value !== "string" ||
-    !value.trim() ||
-    q.type === "file"
-  ) return false;
+export function valid(q: Question, value: unknown): value is string {
+  if (typeof value !== "string" || !value.trim() || q.type === "file") return false;
 
   if (q.type === "checkbox") {
     const selected = parseSelections(value);
 
-    return selected.length > 0 &&
-      selected.every(v => q.options.includes(v));
+    return selected.length > 0 && selected.every(v => q.options.includes(v));
   }
 
-  return !choices.includes(q.type) ||
-    q.options.includes(value);
+  return !choices.includes(q.type) || q.options.includes(value);
 }
 
 export type ResolveInput = {
@@ -118,18 +92,17 @@ export async function resolveAnswers({
   answers: Map<string, SavedAnswer>;
   reasons: Map<string, UnresolvedReason>;
 }> {
-
   const batch = mode === "batch";
   const submit = mode === "submit";
 
   const questions = new Map(fields.map(q => [q.id, q]));
 
-// AI may map authorization questions only from confirmed facts
-const auth = profile.workAuthorization;
-const authorizationKnown =
-  typeof auth?.authorizedToWorkInUS === "boolean" &&
-  typeof auth.requiresSponsorshipNow === "boolean" &&
-  typeof auth.requiresSponsorshipInFuture === "boolean";
+  // AI may map authorization questions only from confirmed facts
+  const auth = profile.workAuthorization;
+  const authorizationKnown =
+    typeof auth?.authorizedToWorkInUS === "boolean" &&
+    typeof auth.requiresSponsorshipNow === "boolean" &&
+    typeof auth.requiresSponsorshipInFuture === "boolean";
 
   const answers = new Map<string, SavedAnswer>();
 
@@ -138,11 +111,7 @@ const authorizationKnown =
   // Why a question could not be answered automatically
   const reasons = new Map<string, UnresolvedReason>();
 
-  function remember(
-    q: Question,
-    value: string,
-    source: Source
-  ) {
+  function remember(q: Question, value: string, source: Source) {
     answers.set(q.id, {
       id: q.id,
       value,
@@ -157,25 +126,21 @@ const authorizationKnown =
   onProgress("Loading saved answers");
 
   for (const q of fields) {
-
     if (q.type === "file") continue;
 
     // Previously saved answer for this exact question
-    const saved = previous.find(a =>
-      a.id === q.id &&
-      a.label === q.label &&
-      a.type === q.type &&
-      a.status === "answered" &&
-      valid(q, a.value)
+    const saved = previous.find(
+      a =>
+        a.id === q.id &&
+        a.label === q.label &&
+        a.type === q.type &&
+        a.status === "answered" &&
+        valid(q, a.value)
     );
 
     // User-confirmed answers always win. Submission uses only
     // the saved (approved) answers, never new ones.
-    if (
-      saved &&
-      valid(q, saved.value) &&
-      (submit || saved.source === "User")
-    ) {
+    if (saved && valid(q, saved.value) && (submit || saved.source === "User")) {
       remember(q, saved.value, saved.source);
       continue;
     }
@@ -183,10 +148,7 @@ const authorizationKnown =
     if (submit) continue;
 
     // Unknown options: leave for manual review
-    if (
-      choices.includes(q.type) &&
-      !q.options.length
-    ) {
+    if (choices.includes(q.type) && !q.options.length) {
       reasons.set(q.id, "no_options");
       continue;
     }
@@ -245,17 +207,12 @@ const authorizationKnown =
 
   // 5. Reuse learned answers and generate AI drafts
   if (batch) {
-
     const { reused } = reuseAnswers(unresolved);
 
     for (const a of reused) {
       const q = questions.get(a.id);
 
-      if (
-        q &&
-        a.status === "answered" &&
-        valid(q, a.value)
-      ) {
+      if (q && a.status === "answered" && valid(q, a.value)) {
         remember(q, a.value, "Reused");
       }
     }
@@ -263,14 +220,15 @@ const authorizationKnown =
     // AI drafts every remaining non-sensitive question.
     // Sensitive and legal-status questions never reach this
     // list; they were filtered out above.
-    const aiQuestions = unresolved.filter(q =>
-      !answers.has(q.id) &&
-      // Huge option lists (e.g. every university) cost too many
-      // tokens; those come from the profile or manual review
-      q.options.length <= MAX_AI_OPTIONS &&
-      !isSensitive(q) &&
-      !isImmigrationStatusQuestion(q.label) &&
-      (authorizationKnown || !isWorkAuthorizationQuestion(q.label))
+    const aiQuestions = unresolved.filter(
+      q =>
+        !answers.has(q.id) &&
+        // Huge option lists (e.g. every university) cost too many
+        // tokens; those come from the profile or manual review
+        q.options.length <= MAX_AI_OPTIONS &&
+        !isSensitive(q) &&
+        !isImmigrationStatusQuestion(q.label) &&
+        (authorizationKnown || !isWorkAuthorizationQuestion(q.label))
     );
 
     for (const q of aiQuestions) {
@@ -281,10 +239,7 @@ const authorizationKnown =
       onProgress("Generating AI answers");
 
       try {
-        const resume = await readFile(
-          "resume.txt",
-          "utf8"
-        );
+        const resume = await readFile("resume.txt", "utf8");
 
         const aiProfile = {
           education: profile.education,
@@ -292,41 +247,24 @@ const authorizationKnown =
           // An unset switch is "not stated", never "No"
           preferences: {
             ...profile.preferences,
-            fullTimeAfterGraduation:
-              profile.preferences?.fullTimeAfterGraduation === true ? true : undefined
+            fullTimeAfterGraduation: profile.preferences?.fullTimeAfterGraduation === true ? true : undefined
           },
           links: profile.links,
-          ...(authorizationKnown
-            ? { workAuthorization: profile.workAuthorization }
-            : {})
+          ...(authorizationKnown ? { workAuthorization: profile.workAuthorization } : {})
         };
 
-        const generated = await generateAnswers(
-          aiQuestions,
-          aiProfile,
-          resume,
-          jobDescription,
-          draftMore
-        );
+        const generated = await generateAnswers(aiQuestions, aiProfile, resume, jobDescription, draftMore);
 
         for (const a of generated) {
           const q = aiQuestions.find(q => q.id === a.id);
 
-          if (
-            q &&
-            a.status === "answered" &&
-            valid(q, a.value)
-          ) {
+          if (q && a.status === "answered" && valid(q, a.value)) {
             remember(q, a.value, "AI");
             reasons.delete(q.id);
           }
         }
-
       } catch (error) {
-        console.log(
-          "AI unavailable; continuing to review:",
-          error instanceof Error ? error.message : error
-        );
+        console.log("AI unavailable; continuing to review:", error instanceof Error ? error.message : error);
       }
     }
   }

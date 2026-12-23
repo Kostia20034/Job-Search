@@ -20,7 +20,14 @@ import {
   workdayVerificationLinkFor,
   type ExtensionQuestion
 } from "./workday.js";
-import { pageAnswers, pageCoverLetter, markPageSubmitted, isFillable, pageUrl, type PageRef } from "./pageApplications.js";
+import {
+  pageAnswers,
+  pageCoverLetter,
+  markPageSubmitted,
+  isFillable,
+  pageUrl,
+  type PageRef
+} from "./pageApplications.js";
 import { todayJobs } from "./todayJobs.js";
 import { greenhouseFillData, greenhouseApplicationId } from "./greenhouseExtension.js";
 import { handleUiApi, serveUi } from "./uiApi.js";
@@ -51,13 +58,16 @@ function json(res: http.ServerResponse, status: number, body: unknown) {
 // Workday ones are opened as plain tabs; the Workday script fills
 // each step as it appears.
 async function listOpen() {
-  const result = await pool.query(`
+  const result = await pool.query(
+    `
     SELECT id, company_name, title, application_url, status,
            form_data->'validation' AS validation
     FROM applications
     WHERE status = ANY($1::text[])
     ORDER BY (status = 'manual_review'), updated_at DESC
-  `, [OPEN_STATUSES]);
+  `,
+    [OPEN_STATUSES]
+  );
 
   return result.rows
     .filter(row => {
@@ -94,8 +104,7 @@ async function applicationData(id: number) {
   const p = profile.personal;
   const v = profile.voluntaryIdentification;
 
-  const link = (value: string) =>
-    value && !/^https?:\/\//i.test(value) ? `https://${value}` : value;
+  const link = (value: string) => (value && !/^https?:\/\//i.test(value) ? `https://${value}` : value);
 
   const answers: Answer[] = Array.isArray(row.form_data?.answers) ? row.form_data.answers : [];
 
@@ -126,7 +135,8 @@ async function applicationData(id: number) {
 
 // The user submitted in their own browser and the thanks page showed
 async function markSubmitted(id: number, confirmationUrl: string): Promise<boolean> {
-  const result = await pool.query(`
+  const result = await pool.query(
+    `
     UPDATE applications
     SET status = 'submitted',
         submitted_at = NOW(),
@@ -137,7 +147,9 @@ async function markSubmitted(id: number, confirmationUrl: string): Promise<boole
           'submission', jsonb_build_object('confirmedAt', NOW(), 'confirmationUrl', $2::text, 'via', 'extension')
         )
     WHERE id = $1 AND status <> 'submitted' AND status <> 'job_closed'
-  `, [id, confirmationUrl.slice(0, 500)]);
+  `,
+    [id, confirmationUrl.slice(0, 500)]
+  );
 
   return result.rowCount === 1;
 }
@@ -151,8 +163,12 @@ function emptyRequired(
   return fields
     .filter(f => f.required && f.empty && typeof f.label === "string")
     .map(f => ({
-      platform, host: hostOf(url), label: f.label, type: String(f.type),
-      options: Array.isArray(f.options) ? f.options.map(String) : [], reason: "empty_after_fill"
+      platform,
+      host: hostOf(url),
+      label: f.label,
+      type: String(f.type),
+      options: Array.isArray(f.options) ? f.options.map(String) : [],
+      reason: "empty_after_fill"
     }));
 }
 
@@ -187,7 +203,9 @@ export function startExtensionApi(): void {
   // What the phone view may use (ui/src/Phone.tsx)
   const PHONE_ROUTES = new Set([
     "GET /api/ui/notifications",
-    "GET /api/ui/push/key", "POST /api/ui/push/subscribe", "POST /api/ui/push/unsubscribe"
+    "GET /api/ui/push/key",
+    "POST /api/ui/push/subscribe",
+    "POST /api/ui/push/unsubscribe"
   ]);
 
   const server = http.createServer(async (req, res) => {
@@ -195,7 +213,8 @@ export function startExtensionApi(): void {
       // Only this PC's own addresses (blocks DNS-rebinding pages), and
       // the PC's private Tailscale name once phone access is on
       const host = String(req.headers.host ?? "");
-      if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}` && !isPhoneHost(host)) return json(res, 403, { error: "Forbidden" });
+      if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}` && !isPhoneHost(host))
+        return json(res, 403, { error: "Forbidden" });
 
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
 
@@ -224,26 +243,31 @@ export function startExtensionApi(): void {
       }
 
       if (req.method === "POST" && match?.[2]) {
-        const body = await readBody(req) as { confirmationUrl?: string };
+        const body = (await readBody(req)) as { confirmationUrl?: string };
         const ok = await markSubmitted(Number(match[1]), String(body.confirmationUrl ?? ""));
         return json(res, ok ? 200 : 409, { ok });
       }
 
       // Thanks page of a tab the extension did not open: found by its link
       if (req.method === "POST" && url.pathname === "/api/applications/submitted") {
-        const body = await readBody(req) as { confirmationUrl?: string };
+        const body = (await readBody(req)) as { confirmationUrl?: string };
         const confirmationUrl = String(body.confirmationUrl ?? "");
         const platform = platformFor(confirmationUrl);
-        const id = (platform && platform.name !== "greenhouse") || isWorkdayUrl(confirmationUrl)
-          ? await openApplicationFor(confirmationUrl)
-          : null;
-        const ok = id !== null && await markSubmitted(id, confirmationUrl);
+        const id =
+          (platform && platform.name !== "greenhouse") || isWorkdayUrl(confirmationUrl)
+            ? await openApplicationFor(confirmationUrl)
+            : null;
+        const ok = id !== null && (await markSubmitted(id, confirmationUrl));
         return json(res, ok ? 200 : 404, { ok, id });
       }
 
       // Workday: answers for the questions of the current step
       if (req.method === "POST" && url.pathname === "/api/workday/answers") {
-        const body = await readBody(req) as { url?: string; title?: string; questions?: ExtensionQuestion[] };
+        const body = (await readBody(req)) as {
+          url?: string;
+          title?: string;
+          questions?: ExtensionQuestion[];
+        };
         const pageUrl = String(body.url ?? "");
         if (!isWorkdayUrl(pageUrl) || !Array.isArray(body.questions)) {
           return json(res, 400, { error: "Workday page URL and questions required" });
@@ -263,20 +287,37 @@ export function startExtensionApi(): void {
 
       // Any company site ("Fill this page"): answers for its questions
       if (req.method === "POST" && url.pathname === "/api/page/answers") {
-        const body = await readBody(req) as { url?: string; title?: string; questions?: ExtensionQuestion[]; ref?: PageRef };
+        const body = (await readBody(req)) as {
+          url?: string;
+          title?: string;
+          questions?: ExtensionQuestion[];
+          ref?: PageRef;
+        };
         if (!Array.isArray(body.questions)) return json(res, 400, { error: "Questions required" });
-        return json(res, 200, await pageAnswers(pageUrl(String(body.url ?? ""), refOf(body.ref)), String(body.title ?? ""), body.questions));
+        return json(
+          res,
+          200,
+          await pageAnswers(
+            pageUrl(String(body.url ?? ""), refOf(body.ref)),
+            String(body.title ?? ""),
+            body.questions
+          )
+        );
       }
 
       // Any company site: a cover letter for a form that asks for one
       if (req.method === "POST" && url.pathname === "/api/page/cover-letter") {
-        const body = await readBody(req) as { url?: string; title?: string; ref?: PageRef };
-        return json(res, 200, await pageCoverLetter(pageUrl(String(body.url ?? ""), refOf(body.ref)), String(body.title ?? "")));
+        const body = (await readBody(req)) as { url?: string; title?: string; ref?: PageRef };
+        return json(
+          res,
+          200,
+          await pageCoverLetter(pageUrl(String(body.url ?? ""), refOf(body.ref)), String(body.title ?? ""))
+        );
       }
 
       // Answers the user typed into fields the extension left empty
       if (req.method === "POST" && url.pathname === "/api/learn") {
-        const body = await readBody(req) as { url?: string; answers?: unknown };
+        const body = (await readBody(req)) as { url?: string; answers?: unknown };
         const pageUrl = String(body.url ?? "");
         if (!/^https:\/\//.test(pageUrl)) return json(res, 400, { error: "Page URL required" });
         const platform = isWorkdayUrl(pageUrl) ? "workday" : /lever\.co/i.test(pageUrl) ? "lever" : "site";
@@ -285,83 +326,136 @@ export function startExtensionApi(): void {
 
       // Any company site: field structure after filling (no values)
       if (req.method === "POST" && url.pathname === "/api/page/log") {
-        const body = await readBody(req) as {
-          url?: string; fields?: { label: string; type: string; required: boolean; empty: boolean }[]; ref?: PageRef;
+        const body = (await readBody(req)) as {
+          url?: string;
+          fields?: { label: string; type: string; required: boolean; empty: boolean }[];
+          ref?: PageRef;
         };
         const pageAddress = pageUrl(String(body.url ?? ""), refOf(body.ref));
-        if (!isFillable(pageAddress) || !Array.isArray(body.fields)) return json(res, 400, { error: "Bad log" });
+        if (!isFillable(pageAddress) || !Array.isArray(body.fields))
+          return json(res, 400, { error: "Bad log" });
         await recordFieldIssues(emptyRequired(body.fields, "site", pageAddress));
         console.log(
           `Page fields ${new URL(String(body.url)).hostname}: ` +
-          body.fields.slice(0, 80).map(f =>
-            `${f.empty ? (f.required ? "❌" : "◻") : "✅"} ${String(f.label).slice(0, 60)} (${String(f.type)})`
-          ).join("; ")
+            body.fields
+              .slice(0, 80)
+              .map(
+                f =>
+                  `${f.empty ? (f.required ? "❌" : "◻") : "✅"} ${String(f.label).slice(0, 60)} (${String(f.type)})`
+              )
+              .join("; ")
         );
         return json(res, 200, { ok: true });
       }
 
       // What was filled, missed or not seen on a form (no answers)
       if (req.method === "POST" && url.pathname === "/api/page/report") {
-        const body = await readBody(req) as Record<string, unknown>;
+        const body = (await readBody(req)) as Record<string, unknown>;
         const ok = await saveFillReport(String(body.url ?? ""), body);
         return json(res, ok ? 200 : 400, ok ? { ok } : { error: "Bad report" });
       }
 
       // Popup "I submitted this": the job in the current tab, any site
       if (req.method === "POST" && url.pathname === "/api/tab/submitted") {
-        const body = await readBody(req) as { url?: string; applicationId?: unknown; jobUrl?: unknown; tabKey?: unknown; info?: unknown };
+        const body = (await readBody(req)) as {
+          url?: string;
+          applicationId?: unknown;
+          jobUrl?: unknown;
+          tabKey?: unknown;
+          info?: unknown;
+        };
         // Company and title read from the page: plain short text only
         const info = (body.info ?? {}) as Record<string, unknown>;
-        const short = (v: unknown) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 120) || null : null;
-        const jobUrl = typeof body.jobUrl === "string" && /^https:\/\//.test(body.jobUrl) ? body.jobUrl : null;
+        const short = (v: unknown) =>
+          typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 120) || null : null;
+        const jobUrl =
+          typeof body.jobUrl === "string" && /^https:\/\//.test(body.jobUrl) ? body.jobUrl : null;
         const tabUrl = String(body.url ?? "");
-        return json(res, 200, await markTabSubmitted(tabUrl, {
-          applicationId: Number.isInteger(body.applicationId) ? Number(body.applicationId) : null,
-          // The address the tab was filled under: the job remembered for
-          // it, or the tab's own id when no address names the job (pageUrl)
-          jobUrl: pageUrl(jobUrl ?? tabUrl, refOf({ tabKey: body.tabKey }))
-        }, { company: short(info.company), title: short(info.title) }));
+        return json(
+          res,
+          200,
+          await markTabSubmitted(
+            tabUrl,
+            {
+              applicationId: Number.isInteger(body.applicationId) ? Number(body.applicationId) : null,
+              // The address the tab was filled under: the job remembered for
+              // it, or the tab's own id when no address names the job (pageUrl)
+              jobUrl: pageUrl(jobUrl ?? tabUrl, refOf({ tabKey: body.tabKey }))
+            },
+            { company: short(info.company), title: short(info.title) }
+          )
+        );
       }
 
       // Any company site: the user submitted it ("I submitted this")
       if (req.method === "POST" && url.pathname === "/api/page/submitted") {
-        const body = await readBody(req) as { url?: string; ref?: PageRef };
+        const body = (await readBody(req)) as { url?: string; ref?: PageRef };
         return json(res, 200, await markPageSubmitted(pageUrl(String(body.url ?? ""), refOf(body.ref))));
       }
 
       // Workday: field structure of a step, for fixing the script
       // (labels and types only; the extension never sends values)
       if (req.method === "POST" && url.pathname === "/api/workday/log") {
-        const body = await readBody(req) as {
-          url?: string; step?: string;
+        const body = (await readBody(req)) as {
+          url?: string;
+          step?: string;
           fields?: { label: string; type: string; required: boolean; empty: boolean; options: string[] }[];
         };
-        if (!isWorkdayUrl(String(body.url ?? "")) || !Array.isArray(body.fields)) return json(res, 400, { error: "Bad log" });
+        if (!isWorkdayUrl(String(body.url ?? "")) || !Array.isArray(body.fields))
+          return json(res, 400, { error: "Bad log" });
         await recordFieldIssues(emptyRequired(body.fields, "workday", String(body.url)));
         // The first report of each step per job, for "Form filling"
         const step = String(body.step ?? "");
         if (!step.startsWith("options of")) {
-          const id = createHash("sha256").update(`${String(body.url).split(/[?#]/)[0]}|${step}`).digest("hex").slice(0, 32);
-          await saveFillReport(String(body.url), {
-            id, fields: body.fields.map(f => ({ label: f.label, type: f.type, required: f.required, outcome: f.empty ? "empty" : "filled" }))
-          }, true).catch(error => console.log("Fill report not saved:", error.message));
+          const id = createHash("sha256")
+            .update(`${String(body.url).split(/[?#]/)[0]}|${step}`)
+            .digest("hex")
+            .slice(0, 32);
+          await saveFillReport(
+            String(body.url),
+            {
+              id,
+              fields: body.fields.map(f => ({
+                label: f.label,
+                type: f.type,
+                required: f.required,
+                outcome: f.empty ? "empty" : "filled"
+              }))
+            },
+            true
+          ).catch(error => console.log("Fill report not saved:", error.message));
         }
         console.log(
           `Workday page ${new URL(String(body.url)).hostname} [${String(body.step ?? "").slice(0, 40)}]: ` +
-          body.fields.slice(0, 60).map(f =>
-            `${f.empty ? (f.required ? "❌" : "◻") : "✅"} ${String(f.label).slice(0, 60)} (${String(f.type)}` +
-            `${Array.isArray(f.options) && f.options.length ? `: ${f.options.slice(0, 6).map(o => String(o).slice(0, 40)).join(" / ")}` : ""})`
-          ).join("; ")
+            body.fields
+              .slice(0, 60)
+              .map(
+                f =>
+                  `${f.empty ? (f.required ? "❌" : "◻") : "✅"} ${String(f.label).slice(0, 60)} (${String(f.type)}` +
+                  `${
+                    Array.isArray(f.options) && f.options.length
+                      ? `: ${f.options
+                          .slice(0, 6)
+                          .map(o => String(o).slice(0, 40))
+                          .join(" / ")}`
+                      : ""
+                  })`
+              )
+              .join("; ")
         );
         return json(res, 200, { ok: true });
       }
 
       // Workday: verification link from the admin's Gmail
       if (req.method === "GET" && url.pathname === "/api/workday/verify-link") {
-        return json(res, 200, await workdayVerificationLinkFor(
-          String(url.searchParams.get("host") ?? "").toLowerCase(),
-          Number(url.searchParams.get("since"))
-        ));
+        return json(
+          res,
+          200,
+          await workdayVerificationLinkFor(
+            String(url.searchParams.get("host") ?? "").toLowerCase(),
+            Number(url.searchParams.get("since"))
+          )
+        );
       }
 
       // Workday: contact details for "My Information"
@@ -382,10 +476,10 @@ export function startExtensionApi(): void {
 
       // Greenhouse thanked the user after their Submit
       if (req.method === "POST" && url.pathname === "/api/greenhouse/submitted") {
-        const body = await readBody(req) as { url?: string };
+        const body = (await readBody(req)) as { url?: string };
         const formUrl = String(body.url ?? "");
         const id = await greenhouseApplicationId(formUrl);
-        const ok = id !== null && await markSubmitted(id, formUrl);
+        const ok = id !== null && (await markSubmitted(id, formUrl));
         return json(res, ok ? 200 : 404, { ok, id });
       }
 
@@ -400,7 +494,6 @@ export function startExtensionApi(): void {
       }
 
       json(res, 404, { error: "Not found" });
-
     } catch (error) {
       console.error("Extension API error:", error instanceof Error ? error.message : error);
       json(res, 500, { error: "Server error" });

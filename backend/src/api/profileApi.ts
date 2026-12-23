@@ -19,17 +19,52 @@ const EDITABLE: Record<string, string[]> = {
   personal: ["firstName", "lastName", "email", "phone"],
   address: ["street", "apartment", "city", "state", "stateCode", "zipCode", "country", "county"],
   links: ["linkedin", "github"],
-  education: ["university", "degree", "major", "startMonth", "startYear", "graduationMonth", "graduationYear"],
+  education: [
+    "university",
+    "degree",
+    "major",
+    "startMonth",
+    "startYear",
+    "graduationMonth",
+    "graduationYear"
+  ],
   employment: ["company", "title", "startMonth", "startYear", "endMonth", "endYear", "current"],
-  preferences: ["relocation", "preferredLocation", "candidateLocation", "internSeason", "idealStartDate", "onsiteWorkAccepted", "hoursPerWeekDuringSchool", "fullTimeAfterGraduation"],
+  preferences: [
+    "relocation",
+    "preferredLocation",
+    "candidateLocation",
+    "internSeason",
+    "idealStartDate",
+    "onsiteWorkAccepted",
+    "hoursPerWeekDuringSchool",
+    "fullTimeAfterGraduation"
+  ],
   workAuthorization: ["authorizedToWorkInUS", "requiresSponsorshipNow", "requiresSponsorshipInFuture"],
-  voluntaryIdentification: ["gender", "hispanicEthnicity", "veteranStatus", "race", "disabilityStatus", "transgender"],
-  applicationInfo: ["preferredName", "pronouns", "hourlyRate", "annualSalary", "heardAbout", "acceptAgreements", "atLeast18"]
+  voluntaryIdentification: [
+    "gender",
+    "hispanicEthnicity",
+    "veteranStatus",
+    "race",
+    "disabilityStatus",
+    "transgender"
+  ],
+  applicationInfo: [
+    "preferredName",
+    "pronouns",
+    "hourlyRate",
+    "annualSalary",
+    "heardAbout",
+    "acceptAgreements",
+    "atLeast18"
+  ]
 };
 
 // Numbers even when the profile has no value yet (a new copy)
 const NUMBERS = new Set([
-  "applicationInfo.hourlyRate", "applicationInfo.annualSalary", "education.startYear", "education.graduationYear",
+  "applicationInfo.hourlyRate",
+  "applicationInfo.annualSalary",
+  "education.startYear",
+  "education.graduationYear",
   "preferences.hoursPerWeekDuringSchool"
 ]);
 
@@ -54,15 +89,22 @@ const readJson = async (file: string, fallback: any) =>
 
 export async function getProfile() {
   const profile = await readJson(PROFILE, {});
-  const sections = Object.fromEntries(Object.entries(EDITABLE).map(([section, keys]) => [
-    section, Object.fromEntries(keys.map(k => [k, profile[section]?.[k] ?? (BOOLEANS.has(`${section}.${k}`) ? false : null)]))
-  ]));
+  const sections = Object.fromEntries(
+    Object.entries(EDITABLE).map(([section, keys]) => [
+      section,
+      Object.fromEntries(
+        keys.map(k => [k, profile[section]?.[k] ?? (BOOLEANS.has(`${section}.${k}`) ? false : null)])
+      )
+    ])
+  );
   return {
     sections,
     resume: profile.documents?.resume ? path.basename(profile.documents.resume) : null,
     // A new copy: the Set up screen asks for these first
     keys: keyStatus(),
-    setupNeeded: !profile.personal?.firstName || !profile.documents?.resume ||
+    setupNeeded:
+      !profile.personal?.firstName ||
+      !profile.documents?.resume ||
       (!keyStatus().groq && !keyStatus().gemini) ||
       Object.values(profile.workAuthorization ?? {}).some(v => typeof v !== "boolean") ||
       !Object.keys(profile.workAuthorization ?? {}).length
@@ -80,12 +122,18 @@ export async function updateProfile(input: any) {
       if (!(key in given)) continue;
       const value = given[key];
       const before = profile[section][key];
-      const type = NUMBERS.has(`${section}.${key}`) ? "number"
-        : BOOLEANS.has(`${section}.${key}`) ? "boolean"
-        : before === null || before === undefined ? typeof value : typeof before;
+      const type = NUMBERS.has(`${section}.${key}`)
+        ? "number"
+        : BOOLEANS.has(`${section}.${key}`)
+          ? "boolean"
+          : before === null || before === undefined
+            ? typeof value
+            : typeof before;
       if (type === "boolean" && typeof value === "boolean") profile[section][key] = value;
-      else if (type === "number" && value !== "" && Number.isFinite(Number(value))) profile[section][key] = Number(value);
-      else if (type === "string" && (typeof value === "string" || typeof value === "number")) profile[section][key] = String(value).trim().slice(0, 300);
+      else if (type === "number" && value !== "" && Number.isFinite(Number(value)))
+        profile[section][key] = Number(value);
+      else if (type === "string" && (typeof value === "string" || typeof value === "number"))
+        profile[section][key] = String(value).trim().slice(0, 300);
     }
   }
   await writeJson(PROFILE, profile);
@@ -100,11 +148,16 @@ export async function replaceResume(input: any) {
     throw new Error("Please choose a PDF file under 8 MB.");
   }
   // resume.txt (what the AI reads) is made from the same PDF
-  if (!await saveResumeText(new Uint8Array(data))) {
-    throw new Error("This PDF has no readable text (a scanned image?). Save your resume as a text PDF and try again.");
+  if (!(await saveResumeText(new Uint8Array(data)))) {
+    throw new Error(
+      "This PDF has no readable text (a scanned image?). Save your resume as a text PDF and try again."
+    );
   }
   await fs.mkdir(DOCUMENTS, { recursive: true });
-  const name = `${String(input?.name ?? "resume").replace(/\.pdf$/i, "").replace(/[^\w.-]+/g, "_").slice(0, 60)}.pdf`;
+  const name = `${String(input?.name ?? "resume")
+    .replace(/\.pdf$/i, "")
+    .replace(/[^\w.-]+/g, "_")
+    .slice(0, 60)}.pdf`;
   const file = path.join(DOCUMENTS, name);
   await fs.writeFile(file, data);
   const profile = await readJson(PROFILE, {});
@@ -118,7 +171,8 @@ export async function getAnswers() {
   const saved: { question: string; answer: string; reusable?: boolean }[] = await readJson(ANSWERS, []);
   const byQuestion = new Map<string, { question: string; answer: string }>();
   for (const item of saved) {
-    if (item.reusable) byQuestion.set(normalize(item.question), { question: item.question, answer: item.answer });
+    if (item.reusable)
+      byQuestion.set(normalize(item.question), { question: item.question, answer: item.answer });
   }
   return { total: saved.length, reusable: [...byQuestion.values()].reverse() };
 }

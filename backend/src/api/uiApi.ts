@@ -20,7 +20,12 @@ import { setManualReply, MANUAL_OUTCOMES, type ManualOutcome } from "../database
 import { getProfile, updateProfile, replaceResume, getAnswers, forgetAnswer } from "./profileApi.js";
 import { loadJobFilters, saveJobFilters } from "../filters/jobFilters.js";
 import { progress } from "../services/runProgress.js";
-import { listNotifications, pushPublicKey, addPushSubscription, removePushSubscription } from "../services/notify.js";
+import {
+  listNotifications,
+  pushPublicKey,
+  addPushSubscription,
+  removePushSubscription
+} from "../services/notify.js";
 
 // API for the web UI (ui/, served from this same local server). Every
 // route needs the same token as the extension. Actions that live in
@@ -43,44 +48,71 @@ export function registerUiActions(next: typeof actions) {
 }
 
 const platformOf = (url: string) =>
-  /greenhouse\.io/i.test(url) ? "greenhouse" : /lever\.co/i.test(url) ? "lever"
-    : /myworkdayjobs\.com/i.test(url) ? "workday" : /ashbyhq\.com/i.test(url) ? "ashby" : "site";
+  /greenhouse\.io/i.test(url)
+    ? "greenhouse"
+    : /lever\.co/i.test(url)
+      ? "lever"
+      : /myworkdayjobs\.com/i.test(url)
+        ? "workday"
+        : /ashbyhq\.com/i.test(url)
+          ? "ashby"
+          : "site";
 
 async function today() {
   const [summary, counts, replies, jobs] = await Promise.all([
     lastJobCheck(),
-    pool.query(`
+    pool
+      .query(
+        `
       SELECT count(*) FILTER (WHERE status IN ('queued', 'processing'))::int AS preparing,
              count(*) FILTER (WHERE status IN ('ready_for_review', 'approved'))::int AS ready,
              count(*) FILTER (WHERE status = 'manual_review')::int AS need_you,
              count(*) FILTER (WHERE status = 'submitted' AND submitted_at >= current_date)::int AS submitted_today,
              count(*) FILTER (WHERE status = 'submitted')::int AS submitted
-      FROM applications`).then(r => r.rows[0]),
+      FROM applications`
+      )
+      .then(r => r.rows[0]),
     // One line per application (or per company for jobs applied to
     // elsewhere) and answer: companies often send the same email twice
-    pool.query(`
+    pool
+      .query(
+        `
       SELECT * FROM (
         SELECT DISTINCT ON (COALESCE(s.id::text, lower(COALESCE(r.company_hint, r.sender_domain))), r.outcome)
                COALESCE(s.company_name, r.company_hint, r.sender_domain) AS company, s.title, r.outcome, r.received_at, r.deadline
         FROM email_replies r LEFT JOIN submissions s ON s.id = r.submission_id
         WHERE r.outcome IN ('rejected', 'next_step', 'interview', 'assessment', 'offer')
         ORDER BY COALESCE(s.id::text, lower(COALESCE(r.company_hint, r.sender_domain))), r.outcome, r.received_at DESC
-      ) t ORDER BY received_at DESC LIMIT 10`).then(r => r.rows).catch(() => []),
+      ) t ORDER BY received_at DESC LIMIT 10`
+      )
+      .then(r => r.rows)
+      .catch(() => []),
     todayCards()
   ]);
   const [later, applied] = await Promise.all([savedJobs("later"), savedJobs("applied")]);
-  return { summary, counts, replies, jobs, later, applied, emailCheck: gmailConnected() ? await lastEmailCheck() : null };
+  return {
+    summary,
+    counts,
+    replies,
+    jobs,
+    later,
+    applied,
+    emailCheck: gmailConnected() ? await lastEmailCheck() : null
+  };
 }
 
 // A job the user does not want: never queued or shown again
 async function skipJob(jobId: number) {
   await recordChoice(jobId, "skip");
-  const result = await pool.query(`
+  const result = await pool.query(
+    `
     INSERT INTO applications (job_id, company_name, title, application_url, status, last_error, form_data)
     SELECT id::text, company_name, title, application_url, 'job_closed', 'Skipped by the user', '{"skipped": true}'::jsonb
     FROM jobs WHERE id = $1
     ON CONFLICT DO NOTHING
-  `, [jobId]);
+  `,
+    [jobId]
+  );
   return { ok: result.rowCount === 1 };
 }
 
@@ -119,7 +151,9 @@ async function applications() {
     // Buttons this application offers right now
     actions: [
       // Open it in the user's own browser for the extension to fill
-      ...(["ready_for_review", "manual_review", "approved", "failed", "queued"].includes(r.status) ? ["fill"] : []),
+      ...(["ready_for_review", "manual_review", "approved", "failed", "queued"].includes(r.status)
+        ? ["fill"]
+        : []),
       ...(r.status === "failed" && r.clicked ? ["not-sent"] : []),
       // Sent with the extension, but the thanks page was not seen
       ...(["manual_review", "ready_for_review", "approved"].includes(r.status) ? ["sent"] : [])
@@ -129,7 +163,10 @@ async function applications() {
 
 // The cover letter written for an application (shown before sending)
 async function coverLetterText(id: number) {
-  const result = await pool.query(`SELECT form_data->'coverLetter'->'paragraphs' AS paragraphs FROM applications WHERE id = $1`, [id]);
+  const result = await pool.query(
+    `SELECT form_data->'coverLetter'->'paragraphs' AS paragraphs FROM applications WHERE id = $1`,
+    [id]
+  );
   const paragraphs = result.rows[0]?.paragraphs;
   return { paragraphs: Array.isArray(paragraphs) ? paragraphs.map(String) : [] };
 }
@@ -144,7 +181,12 @@ async function body(req: http.IncomingMessage, limit = 20000): Promise<any> {
 }
 
 // Handles /api/ui/* (after the token check); false when not a UI route
-export async function handleUiApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL, json: Json): Promise<boolean> {
+export async function handleUiApi(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: URL,
+  json: Json
+): Promise<boolean> {
   if (!url.pathname.startsWith("/api/ui/")) return false;
   const route = `${req.method} ${url.pathname.slice("/api/ui".length)}`;
   const letter = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/cover-letter$/);
@@ -159,10 +201,11 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   const replied = url.pathname.match(/^\/api\/ui\/applications\/(\d+)\/reply$/);
 
   if (route === "GET /needs-you") {
-    const result = await pool.query("SELECT count(*)::int AS count FROM applications WHERE status = 'manual_review'");
+    const result = await pool.query(
+      "SELECT count(*)::int AS count FROM applications WHERE status = 'manual_review'"
+    );
     json(res, 200, result.rows[0]);
-  }
-  else if (route === "GET /today") json(res, 200, await today());
+  } else if (route === "GET /today") json(res, 200, await today());
   // What the job check is doing now (Today asks every few
   // seconds while it runs)
   else if (route === "GET /progress") json(res, 200, progress());
@@ -172,7 +215,13 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   else if (route === "POST /gmail/disconnect") json(res, 200, await disconnectGmail());
   else if (req.method === "POST" && replied) {
     const outcome = String((await body(req)).outcome) as ManualOutcome;
-    json(res, 200, MANUAL_OUTCOMES.includes(outcome) ? await setManualReply(Number(replied[1]), outcome) : { ok: false, message: "Unknown reply" });
+    json(
+      res,
+      200,
+      MANUAL_OUTCOMES.includes(outcome)
+        ? await setManualReply(Number(replied[1]), outcome)
+        : { ok: false, message: "Unknown reply" }
+    );
   }
   // Jobs the user applied to without the app (links): saved as sent so
   // they are never picked; "remove" takes back only ones added this way
@@ -182,61 +231,82 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
     const action = input.remove === true ? deleteManual : recordApplied;
     const results = [];
     for (const link of links.slice(0, 50)) {
-      results.push(await action(link).catch(error => ({ url: link, result: `❌ ${String(error).slice(0, 80)}` })));
+      results.push(
+        await action(link).catch(error => ({ url: link, result: `❌ ${String(error).slice(0, 80)}` }))
+      );
     }
     json(res, 200, { results, more: links.length > 50 });
-  }
-  else if (route === "GET /update") json(res, 200, await updateStatus());
-  else if (route === "POST /update") json(res, 200, actions.restart ? await startUpdate(actions.restart) : { ok: false, message: "Not available." });
+  } else if (route === "GET /update") json(res, 200, await updateStatus());
+  else if (route === "POST /update")
+    json(
+      res,
+      200,
+      actions.restart ? await startUpdate(actions.restart) : { ok: false, message: "Not available." }
+    );
   else if (route === "GET /job-filters") json(res, 200, { filters: await loadJobFilters() });
   else if (route === "PUT /job-filters") json(res, 200, { filters: await saveJobFilters(await body(req)) });
   // Phone view: notifications, and phones that get them
   else if (route === "GET /notifications") json(res, 200, { notifications: await listNotifications() });
   else if (route === "GET /push/key") json(res, 200, { key: await pushPublicKey() });
   else if (route === "POST /push/subscribe") json(res, 200, await addPushSubscription(await body(req)));
-  else if (route === "POST /push/unsubscribe") json(res, 200, await removePushSubscription(String((await body(req)).endpoint ?? "")));
+  else if (route === "POST /push/unsubscribe")
+    json(res, 200, await removePushSubscription(String((await body(req)).endpoint ?? "")));
   else if (req.method === "GET" && shown) {
     const details = await sentDetails(Number(shown[1]));
     json(res, details ? 200 : 404, details ?? { error: "Not found" });
-  }
-  else if (req.method === "POST" && skip) json(res, 200, await skipJob(Number(skip[1])));
+  } else if (req.method === "POST" && skip) json(res, 200, await skipJob(Number(skip[1])));
   else if (req.method === "POST" && choose) json(res, 200, await chooseJob(Number(choose[1])));
   // "I sent it" on a job under "Applied, not sent yet": its open
   // application, else recorded like a link in "Applied without the app"
   else if (req.method === "POST" && sentJob) {
-    const job = (await pool.query(`SELECT application_url FROM jobs WHERE id = $1`, [Number(sentJob[1])])).rows[0];
-    json(res, job ? 200 : 404, job ? await markTabSubmitted(job.application_url) : { result: "Job not found" });
-  }
-  else if (req.method === "POST" && later) json(res, 200, { ok: await recordChoice(Number(later[1]), "later") });
+    const job = (await pool.query(`SELECT application_url FROM jobs WHERE id = $1`, [Number(sentJob[1])]))
+      .rows[0];
+    json(
+      res,
+      job ? 200 : 404,
+      job ? await markTabSubmitted(job.application_url) : { result: "Job not found" }
+    );
+  } else if (req.method === "POST" && later)
+    json(res, 200, { ok: await recordChoice(Number(later[1]), "later") });
   else if (req.method === "POST" && restore) json(res, 200, await restoreJob(Number(restore[1])));
   else if (route === "GET /jobs/hidden") json(res, 200, { jobs: await savedJobs("hidden") });
   else if (req.method === "GET" && details) {
     const job = await jobDetails(Number(details[1]));
     json(res, job ? 200 : 404, job ?? { error: "Not found" });
-  }
-  else if (route === "GET /applications") json(res, 200, await applications());
+  } else if (route === "GET /applications") json(res, 200, await applications());
   else if (req.method === "GET" && letter) json(res, 200, await coverLetterText(Number(letter[1])));
   else if (req.method === "POST" && act && actions.application) {
     json(res, 200, await actions.application(act[2] as "sent", Number(act[1])));
-  }
-  else if (route === "GET /profile") json(res, 200, await getProfile());
+  } else if (route === "GET /profile") json(res, 200, await getProfile());
   else if (route === "PUT /profile") json(res, 200, await updateProfile(await body(req)));
   else if (route === "POST /profile/resume") {
-    try { json(res, 200, await replaceResume(await body(req, 12_000_000))); }
-    catch (error) { json(res, 400, { error: error instanceof Error ? error.message : "Could not save the resume" }); }
-  }
-  else if (route === "GET /answers") json(res, 200, await getAnswers());
+    try {
+      json(res, 200, await replaceResume(await body(req, 12_000_000)));
+    } catch (error) {
+      json(res, 400, { error: error instanceof Error ? error.message : "Could not save the resume" });
+    }
+  } else if (route === "GET /answers") json(res, 200, await getAnswers());
   else if (route === "POST /answers/forget") json(res, 200, await forgetAnswer((await body(req)).question));
   else if (route === "POST /run/jobs" && actions.jobs) {
-    const started = jobCheckRunning() ? false : (void actions.jobs().catch(error => console.error("Job check failed:", error)), true);
-    json(res, 200, started
-      ? { started: true, message: "Checking for new jobs. They show on Today in a minute or two." }
-      : { started: false, message: "Already checking for new jobs." });
+    const started = jobCheckRunning()
+      ? false
+      : (void actions.jobs().catch(error => console.error("Job check failed:", error)), true);
+    json(
+      res,
+      200,
+      started
+        ? { started: true, message: "Checking for new jobs. They show on Today in a minute or two." }
+        : { started: false, message: "Already checking for new jobs." }
+    );
   } else if (route === "POST /run/restart" && actions.restart) {
     json(res, 200, await actions.restart());
   } else if (route === "POST /assistant") {
     const input = await body(req);
-    json(res, 200, await chat(Array.isArray(input.messages) ? input.messages : [], String(input.screen ?? "")));
+    json(
+      res,
+      200,
+      await chat(Array.isArray(input.messages) ? input.messages : [], String(input.screen ?? ""))
+    );
   } else if (route === "GET /keys") {
     json(res, 200, keyStatus());
   } else if (route === "POST /keys") {
@@ -246,10 +316,22 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
   } else if (route === "POST /phone") {
     json(res, 200, await enablePhone());
   } else if (route === "POST /run/replies" && actions.replies) {
-    if (!gmailConnected()) return json(res, 200, { ok: false, message: "Gmail isn't connected: Settings → Email." }), true;
-    json(res, 200, await actions.replies().then(
-      r => ({ ok: true, message: `Checked: ${r.checked} new email${r.checked === 1 ? "" : "s"} read, ${r.changed.length} update${r.changed.length === 1 ? "" : "s"}.` }),
-      error => ({ ok: false, message: `I couldn't check your email: ${error instanceof Error ? error.message : "unknown error"}.` })));
+    if (!gmailConnected())
+      return (json(res, 200, { ok: false, message: "Gmail isn't connected: Settings → Email." }), true);
+    json(
+      res,
+      200,
+      await actions.replies().then(
+        r => ({
+          ok: true,
+          message: `Checked: ${r.checked} new email${r.checked === 1 ? "" : "s"} read, ${r.changed.length} update${r.changed.length === 1 ? "" : "s"}.`
+        }),
+        error => ({
+          ok: false,
+          message: `I couldn't check your email: ${error instanceof Error ? error.message : "unknown error"}.`
+        })
+      )
+    );
   } else json(res, 404, { error: "Not found" });
 
   return true;
@@ -259,7 +341,13 @@ export async function handleUiApi(req: http.IncomingMessage, res: http.ServerRes
 // From this file, not the working folder
 const UI_DIR = fileURLToPath(new URL("../../../ui/dist", import.meta.url)).replace(/[\\/]$/, "");
 const TYPES: Record<string, string> = {
-  ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json"
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".webmanifest": "application/manifest+json"
 };
 
 export async function serveUi(res: http.ServerResponse, pathname: string): Promise<void> {

@@ -23,43 +23,80 @@ const SUMMARY = path.resolve("logs", "improve.md");
 const ROUNDS = 2;
 const CLAUDE_MINUTES = 45;
 
-const git = (args: string[], cwd = REPO) => execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1e7, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }).trim();
+const git = (args: string[], cwd = REPO) =>
+  execFileSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 1e7,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"]
+  }).trim();
 
 // The fillers and their tests; never the app, its settings or the approval rules
 export function mayChange(file: string): boolean {
-  return /^extension\/(?:common|page-fill)\.js$/.test(file) || /^backend\/test\/[\w.-]+\.test\.(?:ts|mjs)$/.test(file);
+  return (
+    /^extension\/(?:common|page-fill)\.js$/.test(file) ||
+    /^backend\/test\/[\w.-]+\.test\.(?:ts|mjs)$/.test(file)
+  );
 }
 
 // The database connection loads .env into this process. None of it goes to
 // Claude or to the code it changed; the tests only need some address.
 export function cleanEnv(envFile: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const names = new Set([...envFile.matchAll(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm)].map(m => m[1]!.toUpperCase()));
-  const kept = Object.entries(env).filter(([name]) => !names.has(name.toUpperCase()) && !/^(?:TEST_)?DATABASE_URL$/i.test(name));
+  const names = new Set(
+    [...envFile.matchAll(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm)].map(m => m[1]!.toUpperCase())
+  );
+  const kept = Object.entries(env).filter(
+    ([name]) => !names.has(name.toUpperCase()) && !/^(?:TEST_)?DATABASE_URL$/i.test(name)
+  );
   return { ...Object.fromEntries(kept), DATABASE_URL: "postgres://nobody@127.0.0.1:1/none" };
 }
 const ENV = cleanEnv(existsSync(".env") ? readFileSync(".env", "utf8") : "", process.env);
 
-function run(command: string, args: string[], cwd: string, options: { input?: string; minutes?: number; show?: boolean; shell?: boolean } = {}) {
+function run(
+  command: string,
+  args: string[],
+  cwd: string,
+  options: { input?: string; minutes?: number; show?: boolean; shell?: boolean } = {}
+) {
   return new Promise<{ ok: boolean; output: string }>(resolve => {
-    const child = spawn(command, args, { cwd, env: ENV, shell: options.shell ?? false, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
-    let output = "";
-    const timer = setTimeout(() => {
-      output += "\nStopped: it took too long.";
-      if (process.platform === "win32" && child.pid) spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true });
-      else child.kill();
-    }, (options.minutes ?? 15) * 60000);
-    for (const stream of [child.stdout, child.stderr]) stream.on("data", data => {
-      output += data;
-      if (options.show) process.stdout.write(data);
+    const child = spawn(command, args, {
+      cwd,
+      env: ENV,
+      shell: options.shell ?? false,
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true
     });
-    child.on("error", error => { clearTimeout(timer); resolve({ ok: false, output: error.message }); });
-    child.on("close", code => { clearTimeout(timer); resolve({ ok: code === 0, output }); });
+    let output = "";
+    const timer = setTimeout(
+      () => {
+        output += "\nStopped: it took too long.";
+        if (process.platform === "win32" && child.pid)
+          spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true });
+        else child.kill();
+      },
+      (options.minutes ?? 15) * 60000
+    );
+    for (const stream of [child.stdout, child.stderr])
+      stream.on("data", data => {
+        output += data;
+        if (options.show) process.stdout.write(data);
+      });
+    child.on("error", error => {
+      clearTimeout(timer);
+      resolve({ ok: false, output: error.message });
+    });
+    child.on("close", code => {
+      clearTimeout(timer);
+      resolve({ ok: code === 0, output });
+    });
     child.stdin.on("error", () => {});
     child.stdin.end(options.input ?? "");
   });
 }
 // npm is a .cmd on Windows and needs the shell; only fixed words go there
-const npm = (args: string[], minutes = 15) => run("npm", args, path.join(COPY, "backend"), { shell: true, minutes });
+const npm = (args: string[], minutes = 15) =>
+  run("npm", args, path.join(COPY, "backend"), { shell: true, minutes });
 
 const PROMPT = `Improve the Chrome extension's form filler ("Fill this page").
 
@@ -86,12 +123,25 @@ Don't commit. End with a short plain-language summary: what you fixed, which sit
 
 async function askClaude(prompt: string) {
   const [command, ...before] = (process.env.CLAUDE_COMMAND || "claude").split(" ") as [string, ...string[]];
-  return run(command, [...before, "-p",
-    "--setting-sources", "project", "--strict-mcp-config",
-    "--permission-mode", "acceptEdits",
-    "--tools", "Read,Edit,Write,Glob,Grep,Bash",
-    "--allowedTools", "Bash(npm --prefix backend run replay)", "Bash(npm --prefix backend test)"
-  ], COPY, { input: prompt, minutes: CLAUDE_MINUTES, show: true });
+  return run(
+    command,
+    [
+      ...before,
+      "-p",
+      "--setting-sources",
+      "project",
+      "--strict-mcp-config",
+      "--permission-mode",
+      "acceptEdits",
+      "--tools",
+      "Read,Edit,Write,Glob,Grep,Bash",
+      "--allowedTools",
+      "Bash(npm --prefix backend run replay)",
+      "Bash(npm --prefix backend test)"
+    ],
+    COPY,
+    { input: prompt, minutes: CLAUDE_MINUTES, show: true }
+  );
 }
 
 // What is wrong with the change ("" when nothing), and the replay's result
@@ -109,11 +159,15 @@ async function check(): Promise<{ problem: string; replay: string }> {
   const replay = await npm(["run", "replay"]);
   if (!replay.ok) return { problem: `the replay got worse:\n${replay.output.slice(-6000)}`, replay: "" };
   const count = (name: string) => tests.output.match(new RegExp(`^ℹ ${name} (\\d+)`, "m"))?.[1] ?? "?";
-  return { problem: "", replay: `Tests: ${count("pass")} passed, ${count("fail")} failed, ${count("skipped")} skipped (no database here)\n${replay.output.slice(replay.output.indexOf("saved form") - 3).trim()}` };
+  return {
+    problem: "",
+    replay: `Tests: ${count("pass")} passed, ${count("fail")} failed, ${count("skipped")} skipped (no database here)\n${replay.output.slice(replay.output.indexOf("saved form") - 3).trim()}`
+  };
 }
 
 async function makeCopy() {
-  if (!await keepWork()) throw new Error(`Could not save the changes in ${COPY}. Move that folder away, then try again.`);
+  if (!(await keepWork()))
+    throw new Error(`Could not save the changes in ${COPY}. Move that folder away, then try again.`);
   await dropCopy();
   await mkdir(path.dirname(COPY), { recursive: true });
   git(["worktree", "add", "-B", BRANCH, COPY, "HEAD"]);
@@ -131,10 +185,14 @@ async function makeCopy() {
 // A round that ended early: its changes are kept as a patch before the
 // copy goes. False when that failed: the copy must stay then.
 async function keepWork(): Promise<boolean> {
-  if (!await stat(COPY).catch(() => null)) return true;
+  if (!(await stat(COPY).catch(() => null))) return true;
   try {
     git(["add", "-A"], COPY);
-    const patch = execFileSync("git", ["diff", "--cached", "--binary", "HEAD"], { cwd: COPY, maxBuffer: 5e7, windowsHide: true });
+    const patch = execFileSync("git", ["diff", "--cached", "--binary", "HEAD"], {
+      cwd: COPY,
+      maxBuffer: 5e7,
+      windowsHide: true
+    });
     if (patch.length) {
       const file = path.resolve("logs", `improve-${new Date().toISOString().replace(/[:.]/g, "-")}.patch`);
       await writeFile(file, patch);
@@ -149,30 +207,47 @@ async function keepWork(): Promise<boolean> {
 
 // Only the folder this script made
 async function dropCopy() {
-  try { git(["worktree", "remove", "--force", COPY]); } catch { /* there was none */ }
+  try {
+    git(["worktree", "remove", "--force", COPY]);
+  } catch {
+    /* there was none */
+  }
   await rm(COPY, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   git(["worktree", "prune"]);
 }
 
 const waiting = () => {
-  try { return git(["rev-list", "--count", `HEAD..${BRANCH}`]) !== "0"; } catch { return false; }
+  try {
+    return git(["rev-list", "--count", `HEAD..${BRANCH}`]) !== "0";
+  } catch {
+    return false;
+  }
 };
 
 async function newestForm(): Promise<number> {
   const dir = path.resolve("logs", "forms");
   const names = await readdir(dir).catch(() => [] as string[]);
-  return Math.max(0, ...await Promise.all(names.map(async n => (await stat(path.join(dir, n))).mtimeMs)));
+  return Math.max(0, ...(await Promise.all(names.map(async n => (await stat(path.join(dir, n))).mtimeMs))));
 }
 
 async function decide() {
   console.log(`\n${"=".repeat(60)}\n${await readFile(SUMMARY, "utf8")}\n${"=".repeat(60)}`);
-  if (!process.stdin.isTTY) { console.log("Waiting for your decision: run this again yourself."); return; }
+  if (!process.stdin.isTTY) {
+    console.log("Waiting for your decision: run this again yourself.");
+    return;
+  }
   const ask = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = (await ask.question("\nUse this version? yes / no (throw it away) / later: ")).trim().toLowerCase();
+  const answer = (await ask.question("\nUse this version? yes / no (throw it away) / later: "))
+    .trim()
+    .toLowerCase();
   ask.close();
   if (answer === "yes" || answer === "y") {
-    try { git(["merge", "--ff-only", BRANCH]); } catch {
-      console.log(`Not used: the app's code changed since, or has unsaved changes in the same files. The fix is kept on the branch ${BRANCH}.`);
+    try {
+      git(["merge", "--ff-only", BRANCH]);
+    } catch {
+      console.log(
+        `Not used: the app's code changed since, or has unsaved changes in the same files. The fix is kept on the branch ${BRANCH}.`
+      );
       return;
     }
     git(["branch", "-d", BRANCH]);
@@ -187,10 +262,18 @@ async function main() {
   if (waiting()) return decide();
 
   const newest = await newestForm();
-  if (!newest) { console.log("No saved forms yet. Fill some forms with the extension first."); return; }
-  const last = await stat(SUMMARY).then(s => s.mtimeMs, () => 0);
+  if (!newest) {
+    console.log("No saved forms yet. Fill some forms with the extension first.");
+    return;
+  }
+  const last = await stat(SUMMARY).then(
+    s => s.mtimeMs,
+    () => 0
+  );
   if (newest <= last && process.argv[2] !== "again") {
-    console.log("No new forms since the last round, so nothing to learn from. To run it anyway: npm run improve -- again");
+    console.log(
+      "No new forms since the last round, so nothing to learn from. To run it anyway: npm run improve -- again"
+    );
     return;
   }
 
@@ -201,8 +284,14 @@ async function main() {
     let result = { problem: "", replay: "" };
     let said = "";
     for (let round = 1; round <= ROUNDS; round++) {
-      console.log(`\nClaude is working (round ${round} of at most ${ROUNDS}, up to ${CLAUDE_MINUTES} minutes)…\n`);
-      const claude = await askClaude(round === 1 ? PROMPT : `${PROMPT}\n\nYour earlier change is in the folder, but it was refused: ${result.problem}\nCorrect it.`);
+      console.log(
+        `\nClaude is working (round ${round} of at most ${ROUNDS}, up to ${CLAUDE_MINUTES} minutes)…\n`
+      );
+      const claude = await askClaude(
+        round === 1
+          ? PROMPT
+          : `${PROMPT}\n\nYour earlier change is in the folder, but it was refused: ${result.problem}\nCorrect it.`
+      );
       if (!claude.ok) throw new Error(`Claude stopped: ${claude.output.slice(-500)}`);
       said = claude.output.trim();
       result = await check();
@@ -217,20 +306,35 @@ async function main() {
     // Chrome shows the new number after a reload
     const manifest = path.join(COPY, "extension", "manifest.json");
     const text = await readFile(manifest, "utf8");
-    await writeFile(manifest, text.replace(/("version": "\d+\.\d+\.)(\d+)"/, (_, start, n) => `${start}${Number(n) + 1}"`));
+    await writeFile(
+      manifest,
+      text.replace(/("version": "\d+\.\d+\.)(\d+)"/, (_, start, n) => `${start}${Number(n) + 1}"`)
+    );
     git(["add", "-A"], COPY);
     const score = result.replay.match(/Fields seen and filled: (.+)/)?.[1] ?? "";
-    git(["commit", "-q", "-m", `Fill this page: fix fields missed on saved forms\n\nFields seen and filled on the saved forms: ${score}.`], COPY);
+    git(
+      [
+        "commit",
+        "-q",
+        "-m",
+        `Fill this page: fix fields missed on saved forms\n\nFields seen and filled on the saved forms: ${score}.`
+      ],
+      COPY
+    );
     await writeFile(SUMMARY, `${said}\n\n---- Checked by the app ----\n${result.replay}\n`);
   } finally {
     // A cleanup problem must not hide what went wrong before it
-    if (await keepWork()) await dropCopy().catch(error => console.log(`Could not clean up ${COPY}: ${error.message}`));
+    if (await keepWork())
+      await dropCopy().catch(error => console.log(`Could not clean up ${COPY}: ${error.message}`));
   }
   await decide();
 }
 
 if (process.argv[1] && /improveForms\.ts$/.test(process.argv[1])) {
   main()
-    .catch(error => { console.error(`\n${error instanceof Error ? error.message : error}\nNothing was changed.`); process.exitCode = 1; })
+    .catch(error => {
+      console.error(`\n${error instanceof Error ? error.message : error}\nNothing was changed.`);
+      process.exitCode = 1;
+    })
     .finally(() => pool.end());
 }

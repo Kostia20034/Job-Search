@@ -1,4 +1,3 @@
-
 import type { Question } from "./question.js";
 import type { AIAnswer } from "./groq.js";
 import type { Profile as ApplicantProfile } from "./profile.js";
@@ -44,11 +43,7 @@ function normalizePersonalLabel(label: string): string {
 }
 
 // Return an answer only if it matches the actual field type
-function createAnswer(
-  question: Question,
-  values: (string | number | null | undefined)[]
-): AIAnswer | null {
-
+function createAnswer(question: Question, values: (string | number | null | undefined)[]): AIAnswer | null {
   const candidates = values
     .filter(value => value != null)
     .map(value => String(value).trim())
@@ -59,29 +54,19 @@ function createAnswer(
   let value = candidates[0]!;
 
   if (["combobox", "radio", "select"].includes(question.type)) {
-
     const matching = question.options.filter(option =>
-      candidates.some(candidate =>
-        candidate.toLowerCase() === option.trim().toLowerCase()
-      )
+      candidates.some(candidate => candidate.toLowerCase() === option.trim().toLowerCase())
     );
 
     // Do not guess between multiple matching options
     if (matching.length !== 1) return null;
 
     value = matching[0]!;
-
-  } else if (![
-    "text", "textarea", "email", "tel", "url", "number"
-  ].includes(question.type)) {
-
+  } else if (!["text", "textarea", "email", "tel", "url", "number"].includes(question.type)) {
     return null;
   }
 
-  if (
-    question.type === "number" &&
-    !/^\d+(\.\d+)?$/.test(value)
-  ) {
+  if (question.type === "number" && !/^\d+(\.\d+)?$/.test(value)) {
     return null;
   }
 
@@ -99,11 +84,7 @@ function createAnswer(
 }
 
 // Resolve personal and academic information
-export function resolvePersonalAnswer(
-  question: Question,
-  profile: ExtendedProfile
-): AIAnswer | null {
-
+export function resolvePersonalAnswer(question: Question, profile: ExtendedProfile): AIAnswer | null {
   const label = normalizePersonalLabel(question.label);
 
   const p = profile.personal;
@@ -113,12 +94,9 @@ export function resolvePersonalAnswer(
   const fullName = `${p.firstName} ${p.lastName}`;
   const legalName = p.fullLegalName || fullName;
 
-  const fullAddress = [
-    a.street,
-    a.apartment,
-    `${a.city}, ${a.stateCode} ${a.zipCode}`,
-    a.country
-  ].filter(Boolean).join(", ");
+  const fullAddress = [a.street, a.apartment, `${a.city}, ${a.stateCode} ${a.zipCode}`, a.country]
+    .filter(Boolean)
+    .join(", ");
 
   const linkedin = profile.links.linkedin
     ? /^https?:\/\//i.test(profile.links.linkedin)
@@ -132,11 +110,7 @@ export function resolvePersonalAnswer(
       : `https://${profile.links.github}`
     : "";
 
-  const fields: Record<
-    string,
-    (string | number | null | undefined)[]
-  > = {
-
+  const fields: Record<string, (string | number | null | undefined)[]> = {
     // Personal information
     "first name": [p.firstName],
     "legal first name": [p.firstName],
@@ -153,15 +127,15 @@ export function resolvePersonalAnswer(
     "preferred first name": [profile.applicationInfo.preferredName],
 
     // Contact information
-    "email": [p.email],
+    email: [p.email],
     "email address": [p.email],
-    "phone": [p.phone],
+    phone: [p.phone],
     "phone number": [p.phone],
     "mobile phone": [p.phone],
     "mobile phone number": [p.phone],
 
     // Address
-    "address": [fullAddress],
+    address: [fullAddress],
     "legal address": [fullAddress],
     "home address": [fullAddress],
     "residential address": [fullAddress],
@@ -171,11 +145,11 @@ export function resolvePersonalAnswer(
     "address line 1": [a.street],
     "address line 2": [a.apartment],
 
-    "city": [a.city],
+    city: [a.city],
     "city of residence": [a.city],
     "current city": [a.city],
 
-    "state": [a.state, a.stateCode],
+    state: [a.state, a.stateCode],
     "state of residence": [a.state, a.stateCode],
     "current state": [a.state, a.stateCode],
     "which us state do you reside": [a.state, a.stateCode],
@@ -189,18 +163,18 @@ export function resolvePersonalAnswer(
     "postal code": [a.zipCode],
     "country of residence": [a.country, a.countryCode],
 
-    "location": [`${a.city}, ${a.state}, ${a.country}`],
+    location: [`${a.city}, ${a.state}, ${a.country}`],
     "current location": [`${a.city}, ${a.state}, ${a.country}`],
 
     // Professional links
-    "linkedin": [linkedin],
+    linkedin: [linkedin],
     "linkedin profile": [linkedin],
     "linkedin profile url": [linkedin],
     "linkedin url": [linkedin],
     "linkedin link": [linkedin],
     "link to your linkedin profile": [linkedin],
 
-    "github": [github],
+    github: [github],
     "github profile": [github],
     "github url": [github],
     "github profile url": [github],
@@ -209,27 +183,27 @@ export function resolvePersonalAnswer(
 
     // A general link field: the GitHub profile is the user's own
     // public work (Twitter and the like stay empty)
-    "website": [github],
+    website: [github],
     "website url": [github],
     "personal website": [github],
     "personal website url": [github],
     "other website": [github],
-    "portfolio": [github],
+    portfolio: [github],
     "portfolio url": [github],
     "portfolio link": [github],
 
     // Education
-    "school": [e.university, ...e.universityAliases],
-    "university": [e.university, ...e.universityAliases],
-    "college": [e.university, ...e.universityAliases],
+    school: [e.university, ...e.universityAliases],
+    university: [e.university, ...e.universityAliases],
+    college: [e.university, ...e.universityAliases],
     "school name": [e.university, ...e.universityAliases],
     "university name": [e.university, ...e.universityAliases],
 
-    "degree": [e.degree],
+    degree: [e.degree],
     "degree type": [e.degree],
 
-    "major": [e.major],
-    "discipline": [e.major],
+    major: [e.major],
+    discipline: [e.major],
     "field of study": [e.major],
 
     "graduation year": [e.graduationYear],
@@ -239,7 +213,7 @@ export function resolvePersonalAnswer(
     "graduation month": [e.graduationMonth],
     "expected graduation month": [e.graduationMonth],
 
-    "gpa": [e.gpa],
+    gpa: [e.gpa],
     "current gpa": [e.gpa],
     "most recent gpa": [e.gpa],
     "gpa (undergraduate)": [e.gpa],
@@ -260,35 +234,36 @@ export function resolvePersonalAnswer(
   if (
     /^(expected |anticipated )?graduation date$/.test(label) ||
     /^(when do you expect to graduate|when will you graduate)$/.test(label) ||
-    /^please select and confirm your anticipated graduation date(?: \(please note you must be currently enrolled in a program\))?$/.test(label)
+    /^please select and confirm your anticipated graduation date(?: \(please note you must be currently enrolled in a program\))?$/.test(
+      label
+    )
   ) {
-
     const month = e.graduationMonth;
     const year = e.graduationYear;
 
     if (!month || !year) return null;
 
     const months = [
-      "January", "February", "March", "April",
-      "May", "June", "July", "August",
-      "September", "October", "November", "December"
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December"
     ];
 
-    const monthIndex = months.findIndex(m =>
-      m.toLowerCase() === month.toLowerCase()
-    );
+    const monthIndex = months.findIndex(m => m.toLowerCase() === month.toLowerCase());
 
-    const candidates = [
-      `${month} ${year}`,
-      `${month}, ${year}`,
-      `${month.slice(0, 3)} ${year}`
-    ];
+    const candidates = [`${month} ${year}`, `${month}, ${year}`, `${month.slice(0, 3)} ${year}`];
 
     if (monthIndex !== -1) {
-      candidates.push(
-        `${String(monthIndex + 1).padStart(2, "0")}/${year}`,
-        `${monthIndex + 1}/${year}`
-      );
+      candidates.push(`${String(monthIndex + 1).padStart(2, "0")}/${year}`, `${monthIndex + 1}/${year}`);
     }
 
     return createAnswer(question, candidates);
@@ -296,29 +271,24 @@ export function resolvePersonalAnswer(
 
   // Current enrollment
   if (
-    /^(are you currently enrolled|are you currently a student|are you a current college student)( in (a|an|the) (college|university|degree program))?$/
-      .test(label)
+    /^(are you currently enrolled|are you currently a student|are you a current college student)( in (a|an|the) (college|university|degree program))?$/.test(
+      label
+    )
   ) {
-
     if (typeof e.currentlyEnrolled !== "boolean") {
       return null;
     }
 
-    return createAnswer(question, [
-      e.currentlyEnrolled ? "Yes" : "No"
-    ]);
+    return createAnswer(question, [e.currentlyEnrolled ? "Yes" : "No"]);
   }
 
   // Current computer science student
   if (
-    /^(are you a current college student majoring in computer science or related field|are you currently studying computer science)$/
-      .test(label)
+    /^(are you a current college student majoring in computer science or related field|are you currently studying computer science)$/.test(
+      label
+    )
   ) {
-
-    if (
-      e.currentlyEnrolled === true &&
-      e.major.toLowerCase().trim() === "computer science"
-    ) {
+    if (e.currentlyEnrolled === true && e.major.toLowerCase().trim() === "computer science") {
       return createAnswer(question, ["Yes"]);
     }
 
@@ -333,12 +303,10 @@ export function resolvePersonalAnswer(
 // Detect legal and immigration-related questions
 // Legal status questions the profile does not answer.
 // These always stay manual, even when work authorization is known.
-export function isImmigrationStatusQuestion(
-  label: string
-): boolean {
-
-  return /citizen|refugee|asylee|green card|permanent resident|u\.?s\.? person|export.control|clearance|\bitar\b/i
-    .test(label);
+export function isImmigrationStatusQuestion(label: string): boolean {
+  return /citizen|refugee|asylee|green card|permanent resident|u\.?s\.? person|export.control|clearance|\bitar\b/i.test(
+    label
+  );
 }
 
 // "I certify that ..." attests to the application; "certifications"
@@ -353,24 +321,19 @@ const NOT_AGREEMENT =
   /bound by|subject to|party to|restrict|non.?compet|non.?solicit|confidentiality agreement|signed|any agreements?|have you (?:ever )?(?:entered|signed)/i;
 
 function asksQuestion(label: string): boolean {
-  return label.includes("?") ||
-    /^\s*(?:are|have|do|does|did|is|was|were|will|would|can|could)\b/i.test(label);
+  return (
+    label.includes("?") || /^\s*(?:are|have|do|does|did|is|was|were|will|would|can|could)\b/i.test(label)
+  );
 }
 
-const AGREE_OPTION =
-  /\b(?:agree|accept|acknowledge|consent|confirm|certify|attest|understand)\b/i;
+const AGREE_OPTION = /\b(?:agree|accept|acknowledge|consent|confirm|certify|attest|understand)\b/i;
 
-const DECLINE_OPTION =
-  /\b(?:not|don'?t|disagree|decline|refuse|withdraw|no)\b/i;
+const DECLINE_OPTION = /\b(?:not|don'?t|disagree|decline|refuse|withdraw|no)\b/i;
 
 // Accept agreements and acknowledgements when the user has
 // opted in. Picks the single affirmative option; anything
 // ambiguous is left for manual review.
-export function resolveAgreementAnswer(
-  question: Question,
-  profile: ApplicantProfile
-): AIAnswer | null {
-
+export function resolveAgreementAnswer(question: Question, profile: ApplicantProfile): AIAnswer | null {
   if (profile.applicationInfo.acceptAgreements !== true) {
     return null;
   }
@@ -385,12 +348,10 @@ export function resolveAgreementAnswer(
 
   const agreementLabel = AGREEMENT_LABEL.test(question.label);
 
-  const affirmative = question.options.filter(option =>
-    !DECLINE_OPTION.test(option) &&
-    (
-      AGREE_OPTION.test(option) ||
-      (agreementLabel && /^\s*yes\b/i.test(option))
-    )
+  const affirmative = question.options.filter(
+    option =>
+      !DECLINE_OPTION.test(option) &&
+      (AGREE_OPTION.test(option) || (agreementLabel && /^\s*yes\b/i.test(option)))
   );
 
   if (affirmative.length !== 1) {
@@ -403,9 +364,7 @@ export function resolveAgreementAnswer(
     return null;
   }
 
-  console.log(
-    `Agreement accepted: ${question.label} -> ${affirmative[0]}`
-  );
+  console.log(`Agreement accepted: ${question.label} -> ${affirmative[0]}`);
 
   return {
     id: question.id,
@@ -414,12 +373,10 @@ export function resolveAgreementAnswer(
   };
 }
 
-export function isWorkAuthorizationQuestion(
-  label: string
-): boolean {
-
-  return /sponsor|visa|citizen|refugee|export.control|clearance|work.authorization|authori[sz]ed to work|legally work|eligible to work|right to work|work permit|employment eligibility/i
-    .test(label);
+export function isWorkAuthorizationQuestion(label: string): boolean {
+  return /sponsor|visa|citizen|refugee|export.control|clearance|work.authorization|authori[sz]ed to work|legally work|eligible to work|right to work|work permit|employment eligibility/i.test(
+    label
+  );
 }
 
 // Resolve confirmed work authorization information
@@ -427,7 +384,6 @@ export function resolveProfileAnswer(
   question: Question,
   profile: { workAuthorization?: WorkAuthorization }
 ): AIAnswer | null {
-
   const auth = profile.workAuthorization;
 
   if (!auth || !question.label.trim()) {
@@ -444,65 +400,43 @@ export function resolveProfileAnswer(
 
   // Protect legally distinct or ambiguous questions
   if (
-    /citizen|refugee|export control|clearance|renew|all employers|any employer|proof|restriction|permanent|unrestricted|h\s?1b|\bopt\b|\bcpt\b|without|not require|do not|don't|unless|\bif\b/
-      .test(label)
+    /citizen|refugee|export control|clearance|renew|all employers|any employer|proof|restriction|permanent|unrestricted|h\s?1b|\bopt\b|\bcpt\b|without|not require|do not|don't|unless|\bif\b/.test(
+      label
+    )
   ) {
     return null;
   }
 
   // Sponsorship
   if (/\bsponsorship\b/.test(label)) {
-
-    const asksForSponsorship =
-      /^(will|do|would) you\b/.test(label) &&
-      /\b(require|need)\b/.test(label);
+    const asksForSponsorship = /^(will|do|would) you\b/.test(label) && /\b(require|need)\b/.test(label);
 
     if (!asksForSponsorship) return null;
 
-    const asksAboutFuture =
-      /\bfuture\b|at any point|\bever\b|\bnext\b|\bwithin\b/
-        .test(label);
+    const asksAboutFuture = /\bfuture\b|at any point|\bever\b|\bnext\b|\bwithin\b/.test(label);
 
-    const asksAboutNow =
-      /\b(now|currently|current)\b/.test(label);
+    const asksAboutNow = /\b(now|currently|current)\b/.test(label);
 
     if (asksAboutNow && asksAboutFuture) {
-
-      if (
-        auth.requiresSponsorshipNow === true ||
-        auth.requiresSponsorshipInFuture === true
-      ) {
+      if (auth.requiresSponsorshipNow === true || auth.requiresSponsorshipInFuture === true) {
         value = true;
-
-      } else if (
-        auth.requiresSponsorshipNow === false &&
-        auth.requiresSponsorshipInFuture === false
-      ) {
+      } else if (auth.requiresSponsorshipNow === false && auth.requiresSponsorshipInFuture === false) {
         value = false;
       }
-
     } else if (asksAboutFuture) {
-
       value = auth.requiresSponsorshipInFuture;
-
     } else if (asksAboutNow) {
-
       value = auth.requiresSponsorshipNow;
-
-    } else if (
-      auth.requiresSponsorshipNow ===
-      auth.requiresSponsorshipInFuture
-    ) {
-
+    } else if (auth.requiresSponsorshipNow === auth.requiresSponsorshipInFuture) {
       value = auth.requiresSponsorshipNow;
     }
 
-  // US work authorization
+    // US work authorization
   } else if (
-    /^(are you (currently )?(legally |lawfully )?(authori[sz]ed|eligible) to work( legally| lawfully)?|can you legally work|do you have (the )?legal right to work) in (the )?(us|usa|united states)$/
-      .test(label)
+    /^(are you (currently )?(legally |lawfully )?(authori[sz]ed|eligible) to work( legally| lawfully)?|can you legally work|do you have (the )?legal right to work) in (the )?(us|usa|united states)$/.test(
+      label
+    )
   ) {
-
     value = auth.authorizedToWorkInUS;
   }
 
@@ -512,17 +446,13 @@ export function resolveProfileAnswer(
 
   const expected = value ? "yes" : "no";
 
-  const options = question.options.filter(option =>
-    option.trim().toLowerCase() === expected
-  );
+  const options = question.options.filter(option => option.trim().toLowerCase() === expected);
 
   if (options.length !== 1) {
     return null;
   }
 
-  console.log(
-    `Profile answer: ${question.label} -> ${options[0]}`
-  );
+  console.log(`Profile answer: ${question.label} -> ${options[0]}`);
 
   return {
     id: question.id,
@@ -581,7 +511,7 @@ function fittingRange(options: string[], amount: number): string | null {
   const yearly = amount >= 1000;
   const fitting = options.filter(option => {
     const numbers = amounts(option);
-    if (!numbers.length || numbers.some(n => (n >= 1000) !== yearly)) return false;
+    if (!numbers.length || numbers.some(n => n >= 1000 !== yearly)) return false;
     if (numbers.length === 1) {
       return /\+|or more|and above|above/i.test(option) ? amount >= numbers[0]! : amount === numbers[0];
     }
@@ -630,13 +560,16 @@ function heardAboutAnswer(question: Question, source: string): AIAnswer | null {
   // No option names the site: a job board (LinkedIn, Indeed, ...) is
   // the one "Job board or job site" option
   if (!matches.length && JOB_BOARDS.test(source)) {
-    matches = question.options.filter(o => /job (?:board|site|posting|search)|online job|job listing/i.test(o));
+    matches = question.options.filter(o =>
+      /job (?:board|site|posting|search)|online job|job listing/i.test(o)
+    );
   }
 
   return matches.length === 1 ? answer(question, matches[0]!, "source") : null;
 }
 
-const JOB_BOARDS = /linkedin|indeed|handshake|glassdoor|ziprecruiter|simplify|monster|dice|wellfound|built ?in/i;
+const JOB_BOARDS =
+  /linkedin|indeed|handshake|glassdoor|ziprecruiter|simplify|monster|dice|wellfound|built ?in/i;
 
 function noAnswer(question: Question, reason: string): AIAnswer | null {
   if (CHOICE_TYPES.includes(question.type)) {
@@ -664,7 +597,6 @@ export function resolveDefaultAnswer(
   profile: ApplicantProfile,
   context: ApplicationContext
 ): AIAnswer | null {
-
   const info = profile.applicationInfo;
   const defaults = info.defaultNo ?? {};
   const label = question.label;
@@ -676,35 +608,40 @@ export function resolveDefaultAnswer(
 
   if (
     (info.hourlyRate || info.annualSalary) &&
-    /salary|compensation|pay (?:expectation|rate|range)|hourly rate|desired (?:pay|rate|wage)|expected (?:pay|rate|wage|compensation)|wage expectation/i.test(label)
+    /salary|compensation|pay (?:expectation|rate|range)|hourly rate|desired (?:pay|rate|wage)|expected (?:pay|rate|wage|compensation)|wage expectation/i.test(
+      label
+    )
   ) {
     return salaryAnswer(question, info.hourlyRate, info.annualSalary);
   }
 
   if (
     info.atLeast18 &&
-    /\b(?:over|at least|older than)\s+(?:the age of\s+)?(?:18|eighteen)\b|\b18 years (?:of age|old|or older)|\bage of 18\b|\b18 or older\b/i.test(label)
+    /\b(?:over|at least|older than)\s+(?:the age of\s+)?(?:18|eighteen)\b|\b18 years (?:of age|old|or older)|\bage of 18\b|\b18 or older\b/i.test(
+      label
+    )
   ) {
     return yesAnswer(question, "age");
   }
 
-  if (
-    defaults.restrictiveAgreement &&
-    /restrictive covenant|non-?compet|non-?solicit/i.test(label)
-  ) {
+  if (defaults.restrictiveAgreement && /restrictive covenant|non-?compet|non-?solicit/i.test(label)) {
     return noAnswer(question, "restrictive agreement");
   }
 
   if (
     info.heardAbout &&
-    /how did you (?:first |originally )?(?:hear|learn|find out|come across)|how you (?:first |originally )?(?:heard|learned|found out|came across)|where did you (?:first |originally )?(?:hear|see|find|learn)|how did you find (?:this|the|our|us)|source of (?:this )?(?:application|job|posting)/i.test(label)
+    /how did you (?:first |originally )?(?:hear|learn|find out|come across)|how you (?:first |originally )?(?:heard|learned|found out|came across)|where did you (?:first |originally )?(?:hear|see|find|learn)|how did you find (?:this|the|our|us)|source of (?:this )?(?:application|job|posting)/i.test(
+      label
+    )
   ) {
     return heardAboutAnswer(question, info.heardAbout);
   }
 
   if (
     defaults.referred &&
-    /were you referred|did (?:someone|anyone|an employee) refer|referred by (?:an? |any )?(?:current )?(?:employee|someone)|do you have (?:a|an employee) referral|employee referral\?/i.test(label)
+    /were you referred|did (?:someone|anyone|an employee) refer|referred by (?:an? |any )?(?:current )?(?:employee|someone)|do you have (?:a|an employee) referral|employee referral\?/i.test(
+      label
+    )
   ) {
     return noAnswer(question, "referral");
   }
@@ -721,7 +658,9 @@ export function resolveDefaultAnswer(
 
   if (
     defaults.workedAtCompany &&
-    /(?:have you (?:ever )?(?:been )?(?:employed|worked)|previously (?:been )?(?:employed|worked)|former employee|current or former employee|are you (?:a )?current(?:ly)? (?:an )?employee|currently employed (?:by|with|at))/i.test(label)
+    /(?:have you (?:ever )?(?:been )?(?:employed|worked)|previously (?:been )?(?:employed|worked)|former employee|current or former employee|are you (?:a )?current(?:ly)? (?:an )?employee|currently employed (?:by|with|at))/i.test(
+      label
+    )
   ) {
     // The user's own past employer is answered by a person
     const past = profile.employment.company.trim().toLowerCase();
@@ -731,7 +670,9 @@ export function resolveDefaultAnswer(
 
   if (
     defaults.appliedBefore &&
-    /have you (?:previously |ever |already )?applied|applied (?:to|for|with) .{0,60}(?:before|previously|in the (?:last|past))/i.test(label)
+    /have you (?:previously |ever |already )?applied|applied (?:to|for|with) .{0,60}(?:before|previously|in the (?:last|past))/i.test(
+      label
+    )
   ) {
     return context.appliedBefore ? null : noAnswer(question, "previous application");
   }
@@ -756,20 +697,14 @@ function normalizeSchool(name: string): string {
 const NOT_SCHOOL_NAME =
   /high school|school year|returning to school|enrolled|degree|major|gpa|graduat|organization|club|student|attending [a-z]+ university\?/i;
 
-const ADDRESS_QUESTION =
-  /\baddress\b/i;
+const ADDRESS_QUESTION = /\baddress\b/i;
 
-const NOT_ADDRESS =
-  /e-?mail|ip address|web|url|address you\b|properly address/i;
+const NOT_ADDRESS = /e-?mail|ip address|web|url|address you\b|properly address/i;
 
 // University name questions (dropdowns with thousands of schools,
 // and "If you selected Other, write your school") and postal
 // address questions, answered from the profile.
-export function resolveSchoolOrAddress(
-  question: Question,
-  profile: ApplicantProfile
-): AIAnswer | null {
-
+export function resolveSchoolOrAddress(question: Question, profile: ApplicantProfile): AIAnswer | null {
   const label = question.label;
   const e = profile.education;
   const a = profile.address;
@@ -784,7 +719,6 @@ export function resolveSchoolOrAddress(
   }
 
   if (/\b(?:school|college|university)\b/i.test(label) && !NOT_SCHOOL_NAME.test(label)) {
-
     if (TEXT_TYPES.includes(question.type)) {
       return /\bname\b|which|what|attend|current/i.test(label)
         ? answer(question, e.university, "school")
@@ -802,26 +736,23 @@ export function resolveSchoolOrAddress(
     // Not listed: "Other" is the truthful choice, unless an option
     // contains all distinctive words of the school ("illinois",
     // "chicago") and may be a variant that normalizing missed
-    const words = normalizeSchool(e.university).split(" ")
+    const words = normalizeSchool(e.university)
+      .split(" ")
       .filter(w => !["university", "of", "college", "institute"].includes(w));
 
-    const looksLikeSchool = words.length > 0 && question.options.some(o => {
-      const n = ` ${normalizeSchool(o)} `;
-      return words.every(w => n.includes(` ${w} `));
-    });
+    const looksLikeSchool =
+      words.length > 0 &&
+      question.options.some(o => {
+        const n = ` ${normalizeSchool(o)} `;
+        return words.every(w => n.includes(` ${w} `));
+      });
 
     const other = question.options.filter(o => /^\s*other\b/i.test(o));
 
-    return !looksLikeSchool && other.length === 1
-      ? answer(question, other[0]!, "school not listed")
-      : null;
+    return !looksLikeSchool && other.length === 1 ? answer(question, other[0]!, "school not listed") : null;
   }
 
-  if (
-    TEXT_TYPES.includes(question.type) &&
-    ADDRESS_QUESTION.test(label) &&
-    !NOT_ADDRESS.test(label)
-  ) {
+  if (TEXT_TYPES.includes(question.type) && ADDRESS_QUESTION.test(label) && !NOT_ADDRESS.test(label)) {
     const cityStateZip = `${a.city}, ${a.stateCode} ${a.zipCode}`;
 
     // "Address Line 2" is the apartment, never the whole address again
@@ -864,19 +795,19 @@ function uniqueOption(options: string[], test: (option: string) => boolean): str
 function sameMeaning(options: string[], value: string): string | null {
   const wanted = value.toLowerCase().trim();
   const lower = (o: string) => o.toLowerCase().trim();
-  return uniqueOption(options, o => lower(o) === wanted) ??
-    uniqueOption(options, o => new RegExp(`^${wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(lower(o))) ??
-    uniqueOption(options, o => lower(o).length >= 2 && wanted.startsWith(lower(o).replace(/[.\s]+$/, "")));
+  return (
+    uniqueOption(options, o => lower(o) === wanted) ??
+    uniqueOption(options, o =>
+      new RegExp(`^${wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(lower(o))
+    ) ??
+    uniqueOption(options, o => lower(o).length >= 2 && wanted.startsWith(lower(o).replace(/[.\s]+$/, "")))
+  );
 }
 
 // "No" answers worded differently: "No", "No, I am not a veteran"
 const isNo = (o: string) => /^\s*no\b/i.test(o) || /\bi am not\b|\bnot a\b/i.test(o);
 
-export function resolveVoluntaryAnswer(
-  question: Question,
-  profile: ApplicantProfile
-): AIAnswer | null {
-
+export function resolveVoluntaryAnswer(question: Question, profile: ApplicantProfile): AIAnswer | null {
   if (!CHOICE_TYPES.includes(question.type) || !question.options.length) return null;
 
   const v = profile.voluntaryIdentification;
@@ -887,12 +818,14 @@ export function resolveVoluntaryAnswer(
 
   if (/transgender/i.test(label)) {
     if (v.transgender) {
-      value = sameMeaning(question.options, v.transgender) ??
+      value =
+        sameMeaning(question.options, v.transgender) ??
         (/^no\b/i.test(v.transgender) ? uniqueOption(question.options, isNo) : null);
     }
   } else if (/veteran|military|armed forces/i.test(label)) {
     if (v.veteranStatus) {
-      value = sameMeaning(question.options, v.veteranStatus) ??
+      value =
+        sameMeaning(question.options, v.veteranStatus) ??
         (/\bnot\b|^no\b/i.test(v.veteranStatus) ? uniqueOption(question.options, isNo) : null);
     }
   } else if (/disabilit/i.test(label)) {
@@ -906,9 +839,14 @@ export function resolveVoluntaryAnswer(
     if (v.race) value = sameMeaning(question.options, v.race);
   } else if (/\bgender\b|\bsex\b/i.test(label) && !/pronoun|orientation/i.test(label)) {
     if (v.gender) {
-      value = sameMeaning(question.options, v.gender) ??
-        (/^male$/i.test(v.gender) ? uniqueOption(question.options, o => /^\s*(?:male|man)\b/i.test(o)) : null) ??
-        (/^female$/i.test(v.gender) ? uniqueOption(question.options, o => /^\s*(?:female|woman)\b/i.test(o)) : null);
+      value =
+        sameMeaning(question.options, v.gender) ??
+        (/^male$/i.test(v.gender)
+          ? uniqueOption(question.options, o => /^\s*(?:male|man)\b/i.test(o))
+          : null) ??
+        (/^female$/i.test(v.gender)
+          ? uniqueOption(question.options, o => /^\s*(?:female|woman)\b/i.test(o))
+          : null);
     }
   }
 

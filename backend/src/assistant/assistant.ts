@@ -18,7 +18,7 @@ export type Action =
   | { type: "link"; url: string };
 
 const SCREENS = ["today", "applications", "profile", "settings"] as const;
-type Screen = typeof SCREENS[number];
+type Screen = (typeof SCREENS)[number];
 
 // Links the assistant may show (setup pages only)
 const LINK_HOSTS = ["console.groq.com", "aistudio.google.com", "t.me", "tailscale.com", "nodejs.org"];
@@ -62,14 +62,19 @@ const loadGuide = async () => guide || (guide = await readFile("src/assistant/he
 // What the assistant may know about the app right now
 async function appState() {
   const [counts, profile] = await Promise.all([
-    pool.query(`
+    pool
+      .query(
+        `
       SELECT count(*) FILTER (WHERE status IN ('queued', 'processing'))::int AS preparing,
              count(*) FILTER (WHERE status IN ('ready_for_review', 'approved'))::int AS ready_to_send,
              count(*) FILTER (WHERE status = 'manual_review')::int AS needs_you,
              count(*) FILTER (WHERE status = 'failed')::int AS problems,
              count(*) FILTER (WHERE status = 'submitted' AND submitted_at >= current_date)::int AS sent_today,
              count(*) FILTER (WHERE status = 'submitted')::int AS sent_total
-      FROM applications`).then(r => r.rows[0]).catch(() => null),
+      FROM applications`
+      )
+      .then(r => r.rows[0])
+      .catch(() => null),
     getProfile().catch(() => null)
   ]);
   const keys = keyStatus();
@@ -89,13 +94,18 @@ async function appState() {
 export function validAction(raw: unknown): Action | null {
   if (!raw || typeof raw !== "object") return null;
   const a = raw as Record<string, unknown>;
-  if (a.type === "open" && SCREENS.includes(a.screen as Screen)) return { type: "open", screen: a.screen as Screen };
-  if (a.type === "run" && ["jobs", "email", "restart"].includes(String(a.what))) return { type: "run", what: a.what as "jobs" };
+  if (a.type === "open" && SCREENS.includes(a.screen as Screen))
+    return { type: "open", screen: a.screen as Screen };
+  if (a.type === "run" && ["jobs", "email", "restart"].includes(String(a.what)))
+    return { type: "run", what: a.what as "jobs" };
   if (a.type === "link" && typeof a.url === "string") {
     try {
       const url = new URL(a.url);
-      if (url.protocol === "https:" && LINK_HOSTS.includes(url.hostname)) return { type: "link", url: url.toString() };
-    } catch { /* not a link */ }
+      if (url.protocol === "https:" && LINK_HOSTS.includes(url.hostname))
+        return { type: "link", url: url.toString() };
+    } catch {
+      /* not a link */
+    }
     return null;
   }
   return null;
@@ -105,17 +115,22 @@ export function validAction(raw: unknown): Action | null {
 function offlineReply(state: Awaited<ReturnType<typeof appState>>): { reply: string; action: Action | null } {
   if (!state.setup.aiKey) {
     return {
-      reply: "Hi! I need a free AI key before I can chat. It takes a minute: open the Groq page, sign in with Google, press \"Create API key\", copy it, and paste it in Settings → AI key (or at the top of the Set up screen), then press \"Test and save\".",
+      reply:
+        'Hi! I need a free AI key before I can chat. It takes a minute: open the Groq page, sign in with Google, press "Create API key", copy it, and paste it in Settings → AI key (or at the top of the Set up screen), then press "Test and save".',
       action: { type: "link", url: "https://console.groq.com/keys" }
     };
   }
   return {
-    reply: "The AI isn't answering right now (the free daily limit may be used up; it resets tomorrow). Meanwhile: Today shows what to do next, and Applications lists everything that needs you.",
+    reply:
+      "The AI isn't answering right now (the free daily limit may be used up; it resets tomorrow). Meanwhile: Today shows what to do next, and Applications lists everything that needs you.",
     action: { type: "open", screen: "today" }
   };
 }
 
-export async function chat(messages: ChatMessage[], screen: string): Promise<{ reply: string; action: Action | null }> {
+export async function chat(
+  messages: ChatMessage[],
+  screen: string
+): Promise<{ reply: string; action: Action | null }> {
   const state = await appState();
   if (!state.setup.aiWorking) return offlineReply(state);
 
@@ -131,7 +146,14 @@ export async function chat(messages: ChatMessage[], screen: string): Promise<{ r
     if (typeof reply !== "string" || !reply.trim()) return null;
     const action = validAction((json as { action?: unknown }).action);
     // A button the user has not pressed yet is not done
-    if (action && action.type === "run" && /\b(I've|I have|I'll|I will)\s+(set|changed|started|run|turned|restarted|updated)\b|\bdone\b/i.test(reply)) return null;
+    if (
+      action &&
+      action.type === "run" &&
+      /\b(I've|I have|I'll|I will)\s+(set|changed|started|run|turned|restarted|updated)\b|\bdone\b/i.test(
+        reply
+      )
+    )
+      return null;
     return { reply: reply.trim().slice(0, 1200), action: validAction((json as { action?: unknown }).action) };
   });
 

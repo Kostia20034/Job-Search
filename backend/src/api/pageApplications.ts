@@ -57,7 +57,11 @@ export function isOtherSite(url: string): boolean {
 // Pages "Fill this page" may fill: company sites, and Greenhouse and
 // Lever jobs the user opened by themselves (from Handshake, a link)
 export function isFillable(url: string): boolean {
-  return isOtherSite(url) || greenhouseJob(url) !== null || (platformFor(url)?.name === "lever" && pageKey(url) !== null);
+  return (
+    isOtherSite(url) ||
+    greenhouseJob(url) !== null ||
+    (platformFor(url)?.name === "lever" && pageKey(url) !== null)
+  );
 }
 
 async function findByKey(table: "jobs" | "applications", url: string) {
@@ -65,9 +69,10 @@ async function findByKey(table: "jobs" | "applications", url: string) {
   if (!page) return [];
 
   const greenhouse = greenhouseJob(url);
-  const columns = table === "jobs"
-    ? "id, company_name, title, application_url, description"
-    : "id, company_name, title, application_url, status, form_data";
+  const columns =
+    table === "jobs"
+      ? "id, company_name, title, application_url, description"
+      : "id, company_name, title, application_url, status, form_data";
 
   // One job has several Greenhouse addresses (boards., job-boards.)
   if (greenhouse) {
@@ -93,7 +98,9 @@ async function findByKey(table: "jobs" | "applications", url: string) {
 // SmartRecruiters' address names the company: ".../company/Intuitive/..."
 // or "jobs.smartrecruiters.com/NorthwesternMedicine/744..."
 export function smartRecruitersCompany(url: string): string | null {
-  const name = url.match(/^https:\/\/jobs\.smartrecruiters\.com\/(?:oneclick-ui\/company\/)?([A-Za-z0-9_-]+)\//)?.[1];
+  const name = url.match(
+    /^https:\/\/jobs\.smartrecruiters\.com\/(?:oneclick-ui\/company\/)?([A-Za-z0-9_-]+)\//
+  )?.[1];
   return name ? name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[-_]+/g, " ") : null;
 }
 
@@ -122,7 +129,10 @@ async function companyFor(host: string, pageTitle: string, url: string): Promise
 export function cleanTitle(pageTitle: string, company: string): string {
   return pageTitle
     .replace(/\s*[-|–]\s*[^-|–]*careers?\s*$/i, "")
-    .replace(/^(?:personal info(?:rmation)?|my information|contact info(?:rmation)?|application|apply)\s*[-|–:]\s*/i, "")
+    .replace(
+      /^(?:personal info(?:rmation)?|my information|contact info(?:rmation)?|application|apply)\s*[-|–:]\s*/i,
+      ""
+    )
     .replace(new RegExp(`\\s*[-|–]\\s*${company.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i"), "")
     .trim();
 }
@@ -144,8 +154,11 @@ async function applicationFor(url: string, pageTitle: string) {
     // The user fills this Greenhouse or Lever job now: the app must not prepare
     // and send it too
     if (platformFor(url) && ["queued", "failed", "job_closed"].includes(existing.status)) {
-      await pool.query(`UPDATE applications SET status = 'manual_review', last_error = NULL, updated_at = NOW()
-        WHERE id = $1 AND status IN ('queued', 'failed', 'job_closed')`, [existing.id]);
+      await pool.query(
+        `UPDATE applications SET status = 'manual_review', last_error = NULL, updated_at = NOW()
+        WHERE id = $1 AND status IN ('queued', 'failed', 'job_closed')`,
+        [existing.id]
+      );
     }
     return existing;
   }
@@ -153,18 +166,21 @@ async function applicationFor(url: string, pageTitle: string) {
   const page = pageKey(url)!;
   const [job] = await findByKey("jobs", url);
   const named = boardTitle(url, pageTitle);
-  const company = job?.company_name ?? named?.company ?? await companyFor(page.host, pageTitle, url);
+  const company = job?.company_name ?? named?.company ?? (await companyFor(page.host, pageTitle, url));
 
-  await pool.query(`
+  await pool.query(
+    `
     INSERT INTO applications (job_id, company_name, title, application_url, status, form_data)
     VALUES ($1, $2, $3, $4, 'manual_review', '{"platform": "page"}'::jsonb)
     ON CONFLICT DO NOTHING
-  `, [
-    job ? String(job.id) : `page:${page.host}${page.key}`,
-    company,
-    job?.title ?? named?.title ?? (cleanTitle(pageTitle, company).slice(0, 200) || "(company site)"),
-    job?.application_url ?? url.split(/[?#]/)[0]
-  ]);
+  `,
+    [
+      job ? String(job.id) : `page:${page.host}${page.key}`,
+      company,
+      job?.title ?? named?.title ?? (cleanTitle(pageTitle, company).slice(0, 200) || "(company site)"),
+      job?.application_url ?? url.split(/[?#]/)[0]
+    ]
+  );
 
   const [created] = await findByKey("applications", url);
   return created;
@@ -179,8 +195,12 @@ export async function pageAnswers(url: string, pageTitle: string, input: Extensi
   const [job] = await findByKey("jobs", url);
   // What the app prepared for a Greenhouse or Lever job stays as it is: it may
   // still be sent from there
-  const prepared = platformFor(url) !== null && app.form_data?.platform !== "page" && Array.isArray(app.form_data?.answers);
-  return { ...await answerForApplication(app, input, "page", job?.description, !prepared), company: app.company_name };
+  const prepared =
+    platformFor(url) !== null && app.form_data?.platform !== "page" && Array.isArray(app.form_data?.answers);
+  return {
+    ...(await answerForApplication(app, input, "page", job?.description, !prepared)),
+    company: app.company_name
+  };
 }
 
 // A cover letter for the job on this page, for a form that asks for
@@ -188,8 +208,10 @@ export async function pageAnswers(url: string, pageTitle: string, input: Extensi
 // (checked by code, coverLetter.ts), kept on the application and as a
 // PDF outside the repository, and given again on the next fill. The
 // extension uploads the PDF or types the text, outlined yellow.
-export async function pageCoverLetter(url: string, pageTitle: string):
-  Promise<{ name: string; base64: string; text: string } | { error: string }> {
+export async function pageCoverLetter(
+  url: string,
+  pageTitle: string
+): Promise<{ name: string; base64: string; text: string } | { error: string }> {
   if (!isFillable(url)) return { error: "Not a job application page" };
   const app = await applicationFor(url, pageTitle);
   if (!app) return { error: "No application for this page" };
@@ -210,17 +232,24 @@ export async function pageCoverLetter(url: string, pageTitle: string):
         title: app.title,
         jobDescription: typeof job?.description === "string" ? job.description : ""
       });
-      if (!letter) return { error: "The AI couldn't write a cover letter that passed the checks. Write it yourself." };
+      if (!letter)
+        return { error: "The AI couldn't write a cover letter that passed the checks. Write it yourself." };
       paragraphs = letter.paragraphs;
     }
     file = await saveCoverLetterPdf({ paragraphs, provider: "" }, profile, app.company_name, Number(app.id));
-    await pool.query(`UPDATE applications SET form_data = form_data || $2::jsonb, updated_at = NOW() WHERE id = $1`,
-      [app.id, JSON.stringify({ coverLetter: { paragraphs, file, writtenAt: new Date().toISOString() } })]);
+    await pool.query(
+      `UPDATE applications SET form_data = form_data || $2::jsonb, updated_at = NOW() WHERE id = $1`,
+      [app.id, JSON.stringify({ coverLetter: { paragraphs, file, writtenAt: new Date().toISOString() } })]
+    );
   }
 
-  const bytes = pdf ?? await readFile(file!);
+  const bytes = pdf ?? (await readFile(file!));
   const p = profile.personal;
-  const text = [`Dear ${app.company_name} Hiring Team,`, ...paragraphs, `Sincerely,\n${p.firstName} ${p.lastName}`].join("\n\n");
+  const text = [
+    `Dear ${app.company_name} Hiring Team,`,
+    ...paragraphs,
+    `Sincerely,\n${p.firstName} ${p.lastName}`
+  ].join("\n\n");
   return { name: path.basename(file!), base64: bytes.toString("base64"), text };
 }
 
@@ -231,7 +260,8 @@ export async function markPageSubmitted(url: string): Promise<{ ok: boolean; com
   const [app] = await findByKey("applications", url);
   if (!app) return { ok: false };
 
-  const result = await pool.query(`
+  const result = await pool.query(
+    `
     UPDATE applications
     SET status = 'submitted', submitted_at = NOW(), last_error = NULL, updated_at = NOW(),
         form_data = form_data || jsonb_build_object(
@@ -239,7 +269,9 @@ export async function markPageSubmitted(url: string): Promise<{ ok: boolean; com
           'submission', jsonb_build_object('confirmedAt', NOW(), 'confirmationUrl', $2::text, 'via', 'extension')
         )
     WHERE id = $1 AND status NOT IN ('submitted', 'job_closed')
-  `, [app.id, url.slice(0, 500)]);
+  `,
+    [app.id, url.slice(0, 500)]
+  );
 
   return { ok: result.rowCount === 1 || app.status === "submitted", company: app.company_name };
 }

@@ -18,7 +18,9 @@ export const jobCheckDue = (last: string | null, now = Date.now()) =>
   !last || now - new Date(last).getTime() >= JOB_CHECK_EVERY_MS;
 
 export async function lastJobCheck(): Promise<JobCheck | null> {
-  const row = (await pool.query(`SELECT value FROM settings WHERE name = 'job_check'`).catch(() => ({ rows: [] }))).rows[0];
+  const row = (
+    await pool.query(`SELECT value FROM settings WHERE name = 'job_check'`).catch(() => ({ rows: [] }))
+  ).rows[0];
   return row?.value ?? null;
 }
 
@@ -47,10 +49,14 @@ export async function checkJobs(): Promise<boolean> {
     routineStep("descriptions");
     await fetchCandidateDescriptions().catch(error => console.error("Job descriptions failed:", error));
 
-    await pool.query(`
+    await pool
+      .query(
+        `
       INSERT INTO settings (name, value) VALUES ('job_check', $1::jsonb)
       ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
-    `, [JSON.stringify({ at: started.toISOString(), jobsFound, problem })])
+    `,
+        [JSON.stringify({ at: started.toISOString(), jobsFound, problem })]
+      )
       .catch(error => console.error("Could not save the job check:", error.message));
     console.log(`Job check: ${jobsFound ?? "?"} new postings.`);
   } finally {

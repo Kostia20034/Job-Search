@@ -36,9 +36,13 @@ export async function testKey(name: KeyName, value: string): Promise<boolean> {
   const key = value.trim();
   if (!key || key.length > 200 || /\s/.test(key)) return false;
   if (name === "groq") {
-    return reachable("https://api.groq.com/openai/v1/models", { headers: { authorization: `Bearer ${key}` } });
+    return reachable("https://api.groq.com/openai/v1/models", {
+      headers: { authorization: `Bearer ${key}` }
+    });
   }
-  return reachable("https://generativelanguage.googleapis.com/v1beta/models", { headers: { "x-goog-api-key": key } });
+  return reachable("https://generativelanguage.googleapis.com/v1beta/models", {
+    headers: { "x-goog-api-key": key }
+  });
 }
 
 // Sets variables in .env (other lines kept) and in this process

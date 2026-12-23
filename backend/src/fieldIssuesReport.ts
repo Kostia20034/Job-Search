@@ -20,7 +20,8 @@ const REASON: Record<string, string> = {
 async function main() {
   const since = process.argv[2] ?? new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
 
-  const { rows } = await pool.query(`
+  const { rows } = await pool.query(
+    `
     SELECT platform, label, type, reason,
            sum(count)::int AS count,
            count(DISTINCT host)::int AS sites,
@@ -32,7 +33,9 @@ async function main() {
     WHERE last_seen >= $1::date
     GROUP BY platform, label, type, reason
     ORDER BY platform, sum(count) DESC, max(last_seen) DESC
-  `, [since]);
+  `,
+    [since]
+  );
 
   const lines = [`# Missed fields since ${since}`, ""];
   let platform = "";
@@ -46,7 +49,7 @@ async function main() {
     const apps = r.apps?.length ? ` — apps #${r.apps.join(", #")}` : "";
     lines.push(
       `- ${r.count}× **${r.label}** (${r.type ?? "?"}) — ${REASON[r.reason] ?? r.reason}` +
-      ` — ${r.sites} site(s): ${r.hosts.join(", ")}${apps}${options}`
+        ` — ${r.sites} site(s): ${r.hosts.join(", ")}${apps}${options}`
     );
   }
 

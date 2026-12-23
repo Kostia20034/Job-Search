@@ -13,7 +13,10 @@ export function jobKey(url: string): string | null {
     const parsed = new URL(url.trim());
     if (!/^https?:$/.test(parsed.protocol)) return null;
     // Form steps are the same job: ".../job/123/apply/section/1" (Oracle)
-    const path = parsed.pathname.toLowerCase().replace(/(\/apply(\/[a-z-]+(\/\d+)?)?)*\/*$/, "").replace(/\/+$/, "")
+    const path = parsed.pathname
+      .toLowerCase()
+      .replace(/(\/apply(\/[a-z-]+(\/\d+)?)?)*\/*$/, "")
+      .replace(/\/+$/, "")
       // SmartRecruiters' second step
       .replace(/^(\/oneclick-ui\/.*)\/screening$/, "$1");
 
@@ -103,12 +106,15 @@ export async function recordApplied(url: string, info: PageJob = {}): Promise<Ma
       return { url, result: `⏳ ${app.company_name}: being prepared right now, try again in a few minutes` };
     }
 
-    await pool.query(`
+    await pool.query(
+      `
       UPDATE applications
       SET status = 'submitted', submitted_at = NOW(), last_error = NULL, updated_at = NOW(),
           form_data = form_data || $2::jsonb
       WHERE id = $1 AND status NOT IN ('submitted', 'processing', 'queued')
-    `, [app.id, manual]);
+    `,
+      [app.id, manual]
+    );
 
     return { url, result: `✅ ${app.company_name}: marked as applied` };
   }
@@ -121,11 +127,14 @@ export async function recordApplied(url: string, info: PageJob = {}): Promise<Ma
 
   if (job.rows[0]) {
     const j = job.rows[0];
-    await pool.query(`
+    await pool.query(
+      `
       INSERT INTO applications (job_id, company_name, title, application_url, status, submitted_at, form_data)
       VALUES ($1, $2, $3, $4, 'submitted', NOW(), $5::jsonb)
       ON CONFLICT DO NOTHING
-    `, [String(j.id), j.company_name, j.title, j.application_url, manual]);
+    `,
+      [String(j.id), j.company_name, j.title, j.application_url, manual]
+    );
 
     return { url, result: `✅ ${j.company_name} — ${j.title}: recorded, will be skipped` };
   }
@@ -134,13 +143,19 @@ export async function recordApplied(url: string, info: PageJob = {}): Promise<Ma
   // the extension read from the page, else guessed from the link
   const company = info.company?.trim() || companyFromKey(key);
   const title = info.title?.trim() || "(added manually)";
-  await pool.query(`
+  await pool.query(
+    `
     INSERT INTO applications (job_id, company_name, title, application_url, status, submitted_at, form_data)
     VALUES ($1, $2, $3, $4, 'submitted', NOW(), $5::jsonb)
     ON CONFLICT DO NOTHING
-  `, [`manual:${key}`, company, title, url.trim().split(/[?#]/)[0], manual]);
+  `,
+    [`manual:${key}`, company, title, url.trim().split(/[?#]/)[0], manual]
+  );
 
-  return { url, result: `✅ ${company}${info.title ? ` — ${title}` : ""}: recorded (job not in the database)` };
+  return {
+    url,
+    result: `✅ ${company}${info.title ? ` — ${title}` : ""}: recorded (job not in the database)`
+  };
 }
 
 // Undo a mistaken /applied. Only entries added by hand are removed;
@@ -172,7 +187,6 @@ export async function deleteManual(url: string): Promise<ManualResult> {
     return removed.rows[0]
       ? { url, result: `🗑 ${removed.rows[0].company_name}: removed` }
       : { url, result: "❔ no manually added entry for this link" };
-
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -193,7 +207,9 @@ export function linkedInJobUrl(url: string): string {
   try {
     const parsed = new URL(url);
     if (!/(^|\.)linkedin\.com$/.test(parsed.hostname)) return url;
-    const id = parsed.pathname.match(/^\/jobs\/view\/(?:[^/]*-)?(\d+)/)?.[1] || parsed.searchParams.get("currentJobId");
+    const id =
+      parsed.pathname.match(/^\/jobs\/view\/(?:[^/]*-)?(\d+)/)?.[1] ||
+      parsed.searchParams.get("currentJobId");
     return id && /^\d+$/.test(id) ? `https://www.linkedin.com/jobs/view/${id}` : url;
   } catch {
     return url;
@@ -206,15 +222,21 @@ export async function markTabSubmitted(
   info: PageJob = {}
 ): Promise<ManualResult> {
   if (remembered.applicationId) {
-    const row = (await pool.query(`SELECT status, company_name FROM applications WHERE id = $1`, [remembered.applicationId])).rows[0];
+    const row = (
+      await pool.query(`SELECT status, company_name FROM applications WHERE id = $1`, [
+        remembered.applicationId
+      ])
+    ).rows[0];
     if (row?.status === "submitted") return { url, result: `✔ ${row.company_name}: already marked as sent` };
   }
-  const id = remembered.applicationId ||
+  const id =
+    remembered.applicationId ||
     (remembered.jobUrl ? await openApplicationFor(remembered.jobUrl) : null) ||
-    await openApplicationFor(url);
+    (await openApplicationFor(url));
 
   if (id !== null) {
-    const result = await pool.query(`
+    const result = await pool.query(
+      `
       UPDATE applications
       SET status = 'submitted', submitted_at = NOW(), last_error = NULL, updated_at = NOW(),
           form_data = COALESCE(form_data, '{}'::jsonb) || jsonb_build_object(
@@ -223,7 +245,9 @@ export async function markTabSubmitted(
           )
       WHERE id = $1 AND status IN ('ready_for_review', 'approved', 'manual_review')
       RETURNING company_name
-    `, [id]);
+    `,
+      [id]
+    );
     const company = result.rows[0]?.company_name;
     if (company) return { url, result: `✅ ${company}: marked as sent` };
   }

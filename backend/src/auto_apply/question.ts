@@ -12,10 +12,7 @@ export function parseSelections(value: string): string[] {
   try {
     const parsed = JSON.parse(value);
 
-    if (
-      Array.isArray(parsed) &&
-      parsed.every(item => typeof item === "string")
-    ) {
+    if (Array.isArray(parsed) && parsed.every(item => typeof item === "string")) {
       return [...new Set<string>(parsed)];
     }
   } catch {

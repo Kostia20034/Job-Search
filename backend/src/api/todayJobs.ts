@@ -20,15 +20,25 @@ export type TodayJob = {
 };
 
 const platformOf = (url: string): TodayJob["platform"] =>
-  /myworkdayjobs\.com/i.test(url) ? "workday" : /ashbyhq\.com/i.test(url) ? "ashby"
-    : /greenhouse\.io/i.test(url) ? "greenhouse" : /lever\.co/i.test(url) ? "lever" : "site";
+  /myworkdayjobs\.com/i.test(url)
+    ? "workday"
+    : /ashbyhq\.com/i.test(url)
+      ? "ashby"
+      : /greenhouse\.io/i.test(url)
+        ? "greenhouse"
+        : /lever\.co/i.test(url)
+          ? "lever"
+          : "site";
 
 export async function todayJobs(limit = 60): Promise<TodayJob[]> {
   // Date posted, from the filter bar (0 = any time)
   const { days } = await loadJobFilters();
   // Try the newest candidates before running the costly eligibility
   // checks on the whole board; all of them if that window wasn't enough
-  const query = (window: number | null) => pool.query(`
+  const query = (window: number | null) =>
+    pool
+      .query(
+        `
     SELECT ${JOB_COLUMNS}
     FROM (
       SELECT j.* FROM jobs j
@@ -42,7 +52,10 @@ export async function todayJobs(limit = 60): Promise<TodayJob[]> {
     WHERE ${ELIGIBLE_JOB_SQL}
     ORDER BY j.posted_at DESC NULLS LAST, j.id DESC
     LIMIT $3
-  `, [window, days, limit]).then(r => r.rows);
+  `,
+        [window, days, limit]
+      )
+      .then(r => r.rows);
   const first = await query(300);
   const rows = first.length === limit ? first : await query(null);
   return dropTwins(rows).map(toTodayJob);
@@ -53,9 +66,11 @@ export async function todayJobs(limit = 60): Promise<TodayJob[]> {
 // "Saved for later" list always has them all.)
 export async function todayCards(): Promise<TodayJob[]> {
   const { days } = await loadJobFilters();
-  const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
   const [back, jobs] = await Promise.all([
-    pool.query(`
+    pool.query(
+      `
       SELECT ${JOB_COLUMNS}, j.saved_at
       FROM (
         -- The LIMIT keeps this step first: only saved jobs are checked,
@@ -67,7 +82,9 @@ export async function todayCards(): Promise<TodayJob[]> {
       ) j
       WHERE ($1::int = 0 OR j.posted_at >= current_date - $1::int)
         AND ${ELIGIBLE_JOB_SQL}
-      ORDER BY j.saved_at DESC`, [days, startOfDay]),
+      ORDER BY j.saved_at DESC`,
+      [days, startOfDay]
+    ),
     todayJobs()
   ]);
   return [...back.rows.map(r => ({ ...toTodayJob(r), savedAt: r.saved_at })), ...jobs];
@@ -75,7 +92,9 @@ export async function todayCards(): Promise<TodayJob[]> {
 
 // The same job listed twice (other link or Workday site) counts once;
 // the same title in other cities is a different job
-function dropTwins<T extends { company_name: string; title: string; locations: string[] | null }>(rows: T[]): T[] {
+function dropTwins<T extends { company_name: string; title: string; locations: string[] | null }>(
+  rows: T[]
+): T[] {
   const seen = new Set<string>();
   return rows.filter(r => {
     const key = `${r.company_name}|${r.title}|${[...(r.locations ?? [])].sort().join(",")}`.toLowerCase();
@@ -104,18 +123,21 @@ const JOB_COLUMNS = `j.id, j.company_name, j.title, j.application_url, j.locatio
 // "Later" jobs (still open, newest choice first) and hidden jobs
 // ("Not for me", and skips from before job_choices), for the lists
 // on Today; each with the day it was put there
-export async function savedJobs(kind: "later" | "hidden" | "applied"): Promise<(TodayJob & { savedAt: string })[]> {
-  const result = kind === "later"
-    ? await pool.query(`
+export async function savedJobs(
+  kind: "later" | "hidden" | "applied"
+): Promise<(TodayJob & { savedAt: string })[]> {
+  const result =
+    kind === "later"
+      ? await pool.query(`
         SELECT ${JOB_COLUMNS}, c.created_at AS saved_at
         FROM job_choices c JOIN jobs j ON j.id::text = c.job_id
         WHERE c.choice = 'later' AND j.active
         ORDER BY c.created_at DESC LIMIT 100`)
-    // Apply pressed in the last 3 weeks and not confirmed sent yet (thanks
-    // page, confirmation email or the user's "I sent it"); a job the app
-    // closed or the user skipped drops out
-    : kind === "applied"
-    ? await pool.query(`
+      : // Apply pressed in the last 3 weeks and not confirmed sent yet (thanks
+        // page, confirmation email or the user's "I sent it"); a job the app
+        // closed or the user skipped drops out
+        kind === "applied"
+        ? await pool.query(`
         SELECT ${JOB_COLUMNS}, c.created_at AS saved_at
         FROM job_choices c JOIN jobs j ON j.id::text = c.job_id
         WHERE c.choice = 'apply' AND c.created_at > NOW() - INTERVAL '21 days'
@@ -124,7 +146,7 @@ export async function savedJobs(kind: "later" | "hidden" | "applied"): Promise<(
             WHERE (a.job_id = j.id::text OR lower(a.application_url) = lower(j.application_url))
               AND a.status IN ('submitted', 'job_closed'))
         ORDER BY c.created_at DESC LIMIT 50`)
-    : await pool.query(`
+        : await pool.query(`
         SELECT ${JOB_COLUMNS}, COALESCE(c.created_at, a.created_at) AS saved_at
         FROM jobs j
         LEFT JOIN job_choices c ON c.job_id = j.id::text AND c.choice = 'skip'
@@ -137,16 +159,22 @@ export async function savedJobs(kind: "later" | "hidden" | "applied"): Promise<(
 // "Not for me" undone: the job can be shown and picked again
 export async function restoreJob(jobId: number): Promise<{ ok: boolean }> {
   await pool.query(`DELETE FROM job_choices WHERE job_id = $1::text`, [jobId]);
-  await pool.query(`
+  await pool.query(
+    `
     DELETE FROM applications
     WHERE job_id = $1::text AND status = 'job_closed' AND COALESCE((form_data->>'skipped')::boolean, false)
-  `, [jobId]);
+  `,
+    [jobId]
+  );
   return { ok: true };
 }
 
 // Pay as the posting states it ("$45/hour", "$120,000 - $150,000")
 export function payIn(text: string): string | null {
-  const match = /\$\s?\d[\d,.]*\s?[kK]?(?:\s?(?:-|–|to)\s?\$?\s?\d[\d,.]*\s?[kK]?)?(?:\s?(?:\/|per|an|a)\s?(?:hour|hr|year|yr|annum|month))?/.exec(text);
+  const match =
+    /\$\s?\d[\d,.]*\s?[kK]?(?:\s?(?:-|–|to)\s?\$?\s?\d[\d,.]*\s?[kK]?)?(?:\s?(?:\/|per|an|a)\s?(?:hour|hr|year|yr|annum|month))?/.exec(
+      text
+    );
   return match ? match[0].replace(/\s+/g, " ").trim() : null;
 }
 
@@ -154,8 +182,13 @@ export function payIn(text: string): string | null {
 // sent as plain text only. Fetched from the public job-board API when
 // the app does not have it yet.
 export async function jobDetails(jobId: number) {
-  const row = (await pool.query(`
-    SELECT ${JOB_COLUMNS}, j.description_failed_at FROM jobs j WHERE j.id = $1`, [jobId])).rows[0];
+  const row = (
+    await pool.query(
+      `
+    SELECT ${JOB_COLUMNS}, j.description_failed_at FROM jobs j WHERE j.id = $1`,
+      [jobId]
+    )
+  ).rows[0];
   if (!row) return null;
 
   let description: string | null = row.description;
@@ -172,9 +205,18 @@ export async function jobDetails(jobId: number) {
   }
 
   const text = (description ?? "")
-    .replace(/<(?:br|\/p|\/li|\/h\d)[^>]*>/gi, "\n").replace(/<li[^>]*>/gi, "\n• ").replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"')
-    .replace(/[ \t]+/g, " ").replace(/\n\s*\n\s*/g, "\n\n").trim();
+    .replace(/<(?:br|\/p|\/li|\/h\d)[^>]*>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "\n• ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#39;|&rsquo;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s*\n\s*/g, "\n\n")
+    .trim();
 
   return {
     ...toTodayJob(row),

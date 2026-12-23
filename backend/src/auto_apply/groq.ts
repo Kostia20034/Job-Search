@@ -1,4 +1,3 @@
-
 import "dotenv/config";
 import Groq from "groq-sdk";
 import { GoogleGenAI } from "@google/genai";
@@ -17,7 +16,6 @@ const MAX_COMPLETION_TOKENS = 2048;
 
 const DENIAL =
   /^\s*(?:i\s+)?(?:don'?t|do not|haven'?t|have not|did not|didn'?t|never)\s+(?:have|had|take|taken|took|receive|received)\b|^\s*(?:n\/?a|none|not applicable)\s*\.?\s*$/i;
-
 
 // Longest rate-limit wait worth sitting through. With several free
 // models in the chain, a longer wait means switching models.
@@ -43,8 +41,7 @@ async function withLock<T>(key: number, operation: () => Promise<T>): Promise<T>
     try {
       return await operation();
     } finally {
-      await client.query("SELECT pg_advisory_unlock($1)", [key])
-        .catch(() => {});
+      await client.query("SELECT pg_advisory_unlock($1)", [key]).catch(() => {});
     }
   } finally {
     client.release();
@@ -185,11 +182,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 function getStatus(error: unknown): number | undefined {
-  if (
-    error &&
-    typeof error === "object" &&
-    "status" in error
-  ) {
+  if (error && typeof error === "object" && "status" in error) {
     return Number(error.status);
   }
 
@@ -197,12 +190,7 @@ function getStatus(error: unknown): number | undefined {
 }
 
 function getRetryDelay(error: unknown): number {
-  if (
-    error &&
-    typeof error === "object" &&
-    "headers" in error &&
-    error.headers instanceof Headers
-  ) {
+  if (error && typeof error === "object" && "headers" in error && error.headers instanceof Headers) {
     const retryAfter = error.headers.get("retry-after");
 
     if (retryAfter) {
@@ -227,15 +215,10 @@ function needsUserInput(question: Question): AIAnswer {
 
 // Retry short rate-limit waits; anything longer, or a server
 // error, moves the batch on to the next model
-async function withRetry<T>(
-  operation: () => Promise<T>,
-  maxAttempts = 4
-): Promise<T> {
-
+async function withRetry<T>(operation: () => Promise<T>, maxAttempts = 4): Promise<T> {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       return await operation();
-
     } catch (error) {
       const status = getStatus(error);
 
@@ -252,27 +235,18 @@ async function withRetry<T>(
       const delay =
         status === 429
           ? getRetryDelay(error) + 1000
-          : Math.min(
-              1000 * 2 ** (attempt - 1),
-              10000
-            ) + Math.floor(Math.random() * 500);
+          : Math.min(1000 * 2 ** (attempt - 1), 10000) + Math.floor(Math.random() * 500);
 
       // A long retry-after means the quota is used up. Waiting
       // would stall this application and, through the shared lock,
       // every parallel one. The caller moves to the next provider.
       if (delay > MAX_RETRY_WAIT_MS) {
-        throw new QuotaError(
-          `quota exhausted (retry after ${Math.round(delay / 1000)}s)`
-        );
+        throw new QuotaError(`quota exhausted (retry after ${Math.round(delay / 1000)}s)`);
       }
 
-      console.log(
-        `AI error ${status}. Attempt ${attempt}/${maxAttempts}`
-      );
+      console.log(`AI error ${status}. Attempt ${attempt}/${maxAttempts}`);
 
-      console.log(
-        `Retrying in ${(delay / 1000).toFixed(1)} seconds...`
-      );
+      console.log(`Retrying in ${(delay / 1000).toFixed(1)} seconds...`);
 
       await sleep(delay);
     }
@@ -282,33 +256,17 @@ async function withRetry<T>(
 }
 
 // Validate AI answers
-function validateAnswers(
-  parsed: unknown,
-  questions: Question[]
-): AIAnswer[] {
-
-  if (
-    !parsed ||
-    typeof parsed !== "object" ||
-    !("answers" in parsed) ||
-    !Array.isArray(parsed.answers)
-  ) {
+function validateAnswers(parsed: unknown, questions: Question[]): AIAnswer[] {
+  if (!parsed || typeof parsed !== "object" || !("answers" in parsed) || !Array.isArray(parsed.answers)) {
     throw new Error("Invalid Groq response structure");
   }
 
-  const questionMap = new Map(
-    questions.map(question => [question.id, question])
-  );
+  const questionMap = new Map(questions.map(question => [question.id, question]));
 
   const validated = new Map<string, AIAnswer>();
 
   for (const rawAnswer of parsed.answers) {
-
-    if (
-      !rawAnswer ||
-      typeof rawAnswer !== "object" ||
-      typeof rawAnswer.id !== "string"
-    ) {
+    if (!rawAnswer || typeof rawAnswer !== "object" || typeof rawAnswer.id !== "string") {
       continue;
     }
 
@@ -319,52 +277,28 @@ function validateAnswers(
       continue;
     }
 
-    if (
-      answer.status !== "answered" ||
-      typeof answer.value !== "string" ||
-      answer.value.trim() === ""
-    ) {
-      validated.set(
-        question.id,
-        needsUserInput(question)
-      );
+    if (answer.status !== "answered" || typeof answer.value !== "string" || answer.value.trim() === "") {
+      validated.set(question.id, needsUserInput(question));
 
       continue;
     }
 
     // Free-text claims that the candidate lacks something are
     // usually guesses from missing data, not facts.
-    if (
-      question.options.length === 0 &&
-      DENIAL.test(answer.value)
-    ) {
+    if (question.options.length === 0 && DENIAL.test(answer.value)) {
       console.log(`Unsupported denial for ${question.id}`);
 
-      validated.set(
-        question.id,
-        needsUserInput(question)
-      );
+      validated.set(question.id, needsUserInput(question));
 
       continue;
     }
 
-    const selected =
-      question.type === "checkbox"
-        ? parseSelections(answer.value)
-        : [answer.value];
+    const selected = question.type === "checkbox" ? parseSelections(answer.value) : [answer.value];
 
-    if (
-      question.options.length > 0 &&
-      !selected.every(value => question.options.includes(value))
-    ) {
-      console.log(
-        `Invalid option for ${question.id}: ${answer.value}`
-      );
+    if (question.options.length > 0 && !selected.every(value => question.options.includes(value))) {
+      console.log(`Invalid option for ${question.id}: ${answer.value}`);
 
-      validated.set(
-        question.id,
-        needsUserInput(question)
-      );
+      validated.set(question.id, needsUserInput(question));
 
       continue;
     }
@@ -376,11 +310,7 @@ function validateAnswers(
     });
   }
 
-  return questions.map(
-    question =>
-      validated.get(question.id) ??
-      needsUserInput(question)
-  );
+  return questions.map(question => validated.get(question.id) ?? needsUserInput(question));
 }
 
 // One AI model that can answer a batch. call() returns the raw
@@ -476,7 +406,9 @@ function lockKeyFor(name: string): number {
 
 function buildProviders(): Provider[] {
   const list = process.env.AI_MODELS
-    ? process.env.AI_MODELS.split(",").map(m => m.trim()).filter(Boolean)
+    ? process.env.AI_MODELS.split(",")
+        .map(m => m.trim())
+        .filter(Boolean)
     : DEFAULT_MODELS;
 
   const result: Provider[] = [];
@@ -517,7 +449,6 @@ async function processBatch(
   jobDescription: string,
   draft: boolean
 ): Promise<AIAnswer[]> {
-
   const content = JSON.stringify({
     // Needed for "current academic year", "graduation in N months"
     today: new Date().toISOString().slice(0, 10),
@@ -531,16 +462,17 @@ async function processBatch(
     if (exhausted.has(provider.name)) continue;
 
     try {
-      const text = await withLock(provider.lockKey, () => withRetry(() => {
-        return draft ? provider.call(content, SYSTEM_PROMPT + DRAFT_RULES) : provider.call(content);
-      }));
+      const text = await withLock(provider.lockKey, () =>
+        withRetry(() => {
+          return draft ? provider.call(content, SYSTEM_PROMPT + DRAFT_RULES) : provider.call(content);
+        })
+      );
 
       const answers = validateAnswers(JSON.parse(text), questions);
 
       console.log(`AI answers from ${provider.name}`);
 
       return answers;
-
     } catch (error) {
       if (error instanceof QuotaError) {
         exhausted.add(provider.name);
@@ -548,28 +480,21 @@ async function processBatch(
         continue;
       }
 
-      const truncated =
-        error instanceof Error && error.message === TRUNCATED;
+      const truncated = error instanceof Error && error.message === TRUNCATED;
 
       // Split oversized batches and start over with each half
-      if (
-        (getStatus(error) === 413 || truncated) &&
-        questions.length > 1
-      ) {
+      if ((getStatus(error) === 413 || truncated) && questions.length > 1) {
         console.log("Batch too large. Splitting into smaller batches...");
 
         const middle = Math.ceil(questions.length / 2);
 
         return [
-          ...await processBatch(questions.slice(0, middle), profile, resume, jobDescription, draft),
-          ...await processBatch(questions.slice(middle), profile, resume, jobDescription, draft)
+          ...(await processBatch(questions.slice(0, middle), profile, resume, jobDescription, draft)),
+          ...(await processBatch(questions.slice(middle), profile, resume, jobDescription, draft))
         ];
       }
 
-      console.error(
-        `${provider.name} failed:`,
-        error instanceof Error ? error.message : error
-      );
+      console.error(`${provider.name} failed:`, error instanceof Error ? error.message : error);
     }
   }
 
@@ -587,15 +512,16 @@ export async function writeWithAI<T>(
   accept: (json: unknown) => T | null,
   attempts = 2
 ): Promise<{ result: T; provider: string } | null> {
-
   for (const provider of providers) {
     if (exhausted.has(provider.name) || attempts <= 0) continue;
     attempts--;
 
     try {
-      const text = await withLock(provider.lockKey, () => withRetry(() => {
-        return provider.call(content, system);
-      }));
+      const text = await withLock(provider.lockKey, () =>
+        withRetry(() => {
+          return provider.call(content, system);
+        })
+      );
       const result = accept(JSON.parse(text));
 
       if (result !== null) {
@@ -624,7 +550,6 @@ export async function generateAnswers(
   // Company sites: draft more (DRAFT_RULES); the user reviews it all
   draft = false
 ): Promise<AIAnswer[]> {
-
   if (questions.length === 0) {
     return [];
   }
@@ -634,35 +559,16 @@ export async function generateAnswers(
 
   const answers: AIAnswer[] = [];
 
-  const totalBatches = Math.ceil(
-    questions.length / BATCH_SIZE
-  );
+  const totalBatches = Math.ceil(questions.length / BATCH_SIZE);
 
-  for (
-    let index = 0;
-    index < questions.length;
-    index += BATCH_SIZE
-  ) {
+  for (let index = 0; index < questions.length; index += BATCH_SIZE) {
+    const batch = questions.slice(index, index + BATCH_SIZE);
 
-    const batch = questions.slice(
-      index,
-      index + BATCH_SIZE
-    );
+    const batchNumber = Math.floor(index / BATCH_SIZE) + 1;
 
-    const batchNumber =
-      Math.floor(index / BATCH_SIZE) + 1;
+    console.log(`\nProcessing batch ${batchNumber}/${totalBatches}`);
 
-    console.log(
-      `\nProcessing batch ${batchNumber}/${totalBatches}`
-    );
-
-    const batchAnswers = await processBatch(
-      batch,
-      profile,
-      resume,
-      jobDescription,
-      draft
-    );
+    const batchAnswers = await processBatch(batch, profile, resume, jobDescription, draft);
 
     answers.push(...batchAnswers);
   }
@@ -671,17 +577,9 @@ export async function generateAnswers(
 
   console.log("Total questions:", questions.length);
 
-  console.log(
-    "Answered:",
-    answers.filter(a => a.status === "answered").length
-  );
+  console.log("Answered:", answers.filter(a => a.status === "answered").length);
 
-  console.log(
-    "Needs user input:",
-    answers.filter(
-      a => a.status === "needs_user_input"
-    ).length
-  );
+  console.log("Needs user input:", answers.filter(a => a.status === "needs_user_input").length);
 
   console.log("==================================");
 

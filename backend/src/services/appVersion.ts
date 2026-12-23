@@ -8,8 +8,11 @@ export const INSTALLED_VERSION_FILE = ".installed-version";
 
 export function installedVersion(): string | null {
   try {
-    if (existsSync("../.git")) return execSync("git rev-parse HEAD", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-  } catch { /* not a usable clone */ }
+    if (existsSync("../.git"))
+      return execSync("git rev-parse HEAD", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    /* not a usable clone */
+  }
   try {
     return readFileSync(INSTALLED_VERSION_FILE, "utf8").trim() || null;
   } catch {

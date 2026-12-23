@@ -27,7 +27,10 @@ export async function pdfText(data: Uint8Array): Promise<string> {
   }
 
   await task.destroy();
-  return pages.join("\n\n").replace(/[ \t]+/g, " ").trim();
+  return pages
+    .join("\n\n")
+    .replace(/[ \t]+/g, " ")
+    .trim();
 }
 
 // Writes resume.txt; false when the PDF has no text (a scan)
