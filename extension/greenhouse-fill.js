@@ -12,13 +12,18 @@
   if (window.__jhGreenhouse) return;
   // Read by page-fill.js, which waits while this is "working"
   window.__jhGreenhouse = "working";
-  const { send, sleep, visible, text, fillText, pickBest, uploadFile, learnWhenSent, goTo } = window.__jobHunterCommon;
+  const { send, sleep, visible, text, fillText, pickBest, uploadFile, learnWhenSent, goTo } =
+    window.__jobHunterCommon;
 
-  const THANKS = /thank you for (?:applying|your application)|application (?:has been )?(?:submitted|received)|we(?:'ve| have) received your application/i;
+  const THANKS =
+    /thank you for (?:applying|your application)|application (?:has been )?(?:submitted|received)|we(?:'ve| have) received your application/i;
   // The confirmation page, or the thanks text once the form is gone
   // (a job description may say "thank you for applying" too)
-  const isThanks = () => /\/confirmation\/?$/i.test(location.pathname) ||
-    (!document.getElementById("first_name") && !document.querySelector('input[type="file"]') && THANKS.test(document.body?.innerText || ""));
+  const isThanks = () =>
+    /\/confirmation\/?$/i.test(location.pathname) ||
+    (!document.getElementById("first_name") &&
+      !document.querySelector('input[type="file"]') &&
+      THANKS.test(document.body?.innerText || ""));
 
   // The confirmation page itself (by its address only: before the form
   // has drawn, a description saying "thank you for applying" must not
@@ -37,12 +42,23 @@
     return null;
   };
 
-  const form = await waitFor(() => document.getElementById("first_name") || document.querySelector("#application-form, form#application_form"), 15000);
-  if (!form) { window.__jhGreenhouse = "none"; return; }
+  const form = await waitFor(
+    () =>
+      document.getElementById("first_name") ||
+      document.querySelector("#application-form, form#application_form"),
+    15000
+  );
+  if (!form) {
+    window.__jhGreenhouse = "none";
+    return;
+  }
   // The form is drawn on the server first; clicks before the page's
   // own code takes it over are lost. Wait until it does (React marks
   // its elements), at most 10 more seconds.
-  await waitFor(() => Object.keys(document.getElementById("first_name") || {}).some(k => k.startsWith("__react")), 10000);
+  await waitFor(
+    () => Object.keys(document.getElementById("first_name") || {}).some(k => k.startsWith("__react")),
+    10000
+  );
   await sleep(300);
 
   const data = await send({ type: "gh-data", url: location.href });
@@ -73,8 +89,11 @@
   // react-select: the input has role="combobox"; the chosen value
   // shows in .select__single-value / .select__multi-value__label
   const chosen = input => {
-    const control = input.closest(".select__control") || input.closest(".select") || input.parentElement?.parentElement;
-    return [...(control?.querySelectorAll(".select__single-value, .select__multi-value__label") || [])].map(text).filter(Boolean);
+    const control =
+      input.closest(".select__control") || input.closest(".select") || input.parentElement?.parentElement;
+    return [...(control?.querySelectorAll(".select__single-value, .select__multi-value__label") || [])]
+      .map(text)
+      .filter(Boolean);
   };
   const optionsOf = input => {
     const listId = input.getAttribute("aria-controls") || input.getAttribute("aria-owns");
@@ -104,15 +123,31 @@
     if (chosen(input).length) return true;
     input.focus();
     press(input.closest(".select__control") || input);
-    let options = await waitFor(() => { const o = optionsOf(input); return o.length ? o : null; }, 1500) || [];
-    let option = options.find(o => text(o) === value) || options.find(o => text(o).toLowerCase() === value.toLowerCase());
+    let options =
+      (await waitFor(() => {
+        const o = optionsOf(input);
+        return o.length ? o : null;
+      }, 1500)) || [];
+    let option =
+      options.find(o => text(o) === value) ||
+      options.find(o => text(o).toLowerCase() === value.toLowerCase());
     if (!option) {
       typeInto(input, searchFor(id, value));
       // Location suggestions come from a search service: give it time
-      options = await waitFor(() => { const o = optionsOf(input); return o.length ? o : null; }, id === "candidate-location" ? 6000 : 2500) || [];
+      options =
+        (await waitFor(
+          () => {
+            const o = optionsOf(input);
+            return o.length ? o : null;
+          },
+          id === "candidate-location" ? 6000 : 2500
+        )) || [];
       option = options.find(o => text(o) === value) || pickBest(options, value);
     }
-    if (!option) { close(input); return false; }
+    if (!option) {
+      close(input);
+      return false;
+    }
     press(option);
     await sleep(250);
     const ok = chosen(input).length > 0;
@@ -124,9 +159,15 @@
   // is one label or a JSON list of labels
   function fillChecks(id, value) {
     let wanted;
-    try { wanted = JSON.parse(value); } catch { wanted = [value]; }
+    try {
+      wanted = JSON.parse(value);
+    } catch {
+      wanted = [value];
+    }
     if (!Array.isArray(wanted)) wanted = [String(value)];
-    const boxes = [...document.querySelectorAll('input[type="checkbox"]')].filter(i => i.id === id || i.id.startsWith(`${id}[`) || i.id.match(/^question_\d+/)?.[0] === id);
+    const boxes = [...document.querySelectorAll('input[type="checkbox"]')].filter(
+      i => i.id === id || i.id.startsWith(`${id}[`) || i.id.match(/^question_\d+/)?.[0] === id
+    );
     const label = i => text(i.labels?.[0]);
     if (!boxes.length || !wanted.every(w => boxes.some(b => label(b) === w))) return false;
     if (boxes.some(b => b.checked)) return true;
@@ -136,13 +177,20 @@
 
   let filled = 0;
   const failed = [];
-  const count = (ok, what) => { if (ok) filled++; else if (ok === false) failed.push(what); };
+  const count = (ok, what) => {
+    if (ok) filled++;
+    else if (ok === false) failed.push(what);
+  };
 
   // Files first: Greenhouse may read the resume
   const resumeInput = byId("resume");
   if (resumeInput?.type === "file" && !resumeInput.files?.length) {
     const resume = await send({ type: "pg-resume" });
-    if (resume?.base64) { uploadFile(resumeInput, resume); count(true, "resume"); await sleep(800); }
+    if (resume?.base64) {
+      uploadFile(resumeInput, resume);
+      count(true, "resume");
+      await sleep(800);
+    }
   }
   const letterInput = byId("cover_letter");
   if (letterInput?.type === "file" && !letterInput.files?.length && data.coverLetter?.base64) {
@@ -153,7 +201,10 @@
   for (const field of data.fields) {
     const what = field.label || field.id;
     // Checkbox groups: the inputs are question_123[]_<option>
-    if (field.type === "checkbox") { count(fillChecks(field.id, field.value), what); continue; }
+    if (field.type === "checkbox") {
+      count(fillChecks(field.id, field.value), what);
+      continue;
+    }
     const el = byId(field.id);
     if (!el) continue;
     if (el.getAttribute("role") === "combobox") count(await chooseOption(el, field.id, field.value), what);
@@ -167,28 +218,51 @@
 
   // Required fields still empty: outlined, and what the user types
   // there is learned when they press Submit
-  const labelFor = el => text(document.querySelector(`label[for="${CSS.escape(el.id)}"]`) || el.closest(".field-wrapper, .select__container, fieldset")?.querySelector("label, legend")).replace(/\*\s*$/, "").trim();
-  const isEmpty = el => el.getAttribute("role") === "combobox" ? !chosen(el).length
-    : el.type === "file" ? !el.files?.length
-    : !el.value.trim();
+  const labelFor = el =>
+    text(
+      document.querySelector(`label[for="${CSS.escape(el.id)}"]`) ||
+        el.closest(".field-wrapper, .select__container, fieldset")?.querySelector("label, legend")
+    )
+      .replace(/\*\s*$/, "")
+      .trim();
+  const isEmpty = el =>
+    el.getAttribute("role") === "combobox"
+      ? !chosen(el).length
+      : el.type === "file"
+        ? !el.files?.length
+        : !el.value.trim();
   let missing = 0;
   const seen = new Set();
   const redBoxes = [];
-  for (const el of document.querySelectorAll('input[aria-required="true"], textarea[aria-required="true"], input[required], textarea[required]')) {
-    if (!el.id || seen.has(el.id) || el.type === "hidden" || el.type === "checkbox" || el.type === "radio") continue;
+  for (const el of document.querySelectorAll(
+    'input[aria-required="true"], textarea[aria-required="true"], input[required], textarea[required]'
+  )) {
+    if (!el.id || seen.has(el.id) || el.type === "hidden" || el.type === "checkbox" || el.type === "radio")
+      continue;
     seen.add(el.id);
     if (!isEmpty(el)) continue;
     missing++;
     const box = el.closest(".field-wrapper, .select__container, .file-upload, fieldset") || el.parentElement;
-    if (box) { box.style.outline = "3px solid #dc2626"; box.style.outlineOffset = "4px"; redBoxes.push({ box, el }); }
+    if (box) {
+      box.style.outline = "3px solid #dc2626";
+      box.style.outlineOffset = "4px";
+      redBoxes.push({ box, el });
+    }
     const label = labelFor(el);
     if (label && el.type !== "file") {
-      learnWhenSent([{
-        label,
-        type: el.getAttribute("role") === "combobox" ? "select" : el instanceof HTMLTextAreaElement ? "textarea" : "text",
-        options: [],
-        read: () => el.getAttribute("role") === "combobox" ? chosen(el).join("; ") : el.value
-      }]);
+      learnWhenSent([
+        {
+          label,
+          type:
+            el.getAttribute("role") === "combobox"
+              ? "select"
+              : el instanceof HTMLTextAreaElement
+                ? "textarea"
+                : "text",
+          options: [],
+          read: () => (el.getAttribute("role") === "combobox" ? chosen(el).join("; ") : el.value)
+        }
+      ]);
     }
   }
 
@@ -196,8 +270,11 @@
   bar.textContent = missing
     ? `CS Basher filled ${filled} fields for ${data.company}. ${missing} required field(s) outlined in red need you (click here to go to the next one), then click Submit application.`
     : `CS Basher filled ${filled} fields for ${data.company}. Check the answers and click Submit application.`;
-  bar.setAttribute("style", "position:sticky;top:0;z-index:2147483647;padding:10px 16px;font:600 14px system-ui,sans-serif;color:#fff;" +
-    `background:${missing ? "#b45309" : "#16a34a"};text-align:center`);
+  bar.setAttribute(
+    "style",
+    "position:sticky;top:0;z-index:2147483647;padding:10px 16px;font:600 14px system-ui,sans-serif;color:#fff;" +
+      `background:${missing ? "#b45309" : "#16a34a"};text-align:center`
+  );
   document.body.prepend(bar);
   // Click: the next red field that is still empty
   if (missing) {
@@ -214,6 +291,8 @@
     bar.style.background = "#16a34a";
   });
   // A red outline goes once its field is filled
-  setInterval(() => { for (const r of redBoxes) if (!isEmpty(r.el)) r.box.style.outline = ""; }, 2000);
+  setInterval(() => {
+    for (const r of redBoxes) if (!isEmpty(r.el)) r.box.style.outline = "";
+  }, 2000);
   window.__jhGreenhouse = "done";
 })();

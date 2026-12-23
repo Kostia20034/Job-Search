@@ -10,15 +10,20 @@
   const code = helpers.toString();
   if (window.__jobHunterCommon?.code === code) return;
 
-  const send = message => new Promise(resolve =>
-    chrome.runtime.sendMessage(message, response => resolve(response || { error: "No response from the extension" }))
-  );
+  const send = message =>
+    new Promise(resolve =>
+      chrome.runtime.sendMessage(message, response =>
+        resolve(response || { error: "No response from the extension" })
+      )
+    );
 
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-  const visible = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+  const visible = el =>
+    !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
   const text = el => (el?.innerText || el?.textContent || "").replace(/\s+/g, " ").trim();
   function setValue(input, value) {
-    const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const proto =
+      input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, "value").set.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new Event("change", { bubbles: true }));
@@ -54,7 +59,9 @@
     }
     // A number box takes "30", not "$30/hour"
     if (input.type === "number") {
-      value = String(value).match(/\d[\d,]*(?:\.\d+)?/)?.[0].replace(/,/g, "");
+      value = String(value)
+        .match(/\d[\d,]*(?:\.\d+)?/)?.[0]
+        .replace(/,/g, "");
       if (!value) return false;
     }
     input.focus();
@@ -81,7 +88,16 @@
   function press(el) {
     for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
       const Event = type.startsWith("pointer") ? PointerEvent : MouseEvent;
-      el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true, composed: true, view: window, button: 0, isPrimary: true }));
+      el.dispatchEvent(
+        new Event(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          view: window,
+          button: 0,
+          isPrimary: true
+        })
+      );
     }
   }
 
@@ -108,9 +124,11 @@
 
   function pick(options, value) {
     const wanted = value.toLowerCase();
-    return options.find(o => text(o) === value) ||
+    return (
+      options.find(o => text(o) === value) ||
       options.find(o => text(o).toLowerCase() === wanted) ||
-      options.find(o => text(o).toLowerCase().startsWith(wanted));
+      options.find(o => text(o).toLowerCase().startsWith(wanted))
+    );
   }
 
   // Closest option for profile values worded differently
@@ -138,7 +156,10 @@
     for (const o of options) {
       const have = words(label(o));
       const score = [...want].filter(w => have.has(w)).length / Math.max(want.size, have.size, 1);
-      if (score > bestScore) { best = o; bestScore = score; }
+      if (score > bestScore) {
+        best = o;
+        bestScore = score;
+      }
     }
     return best;
   }
@@ -163,7 +184,9 @@
   // keep a question's text, its box and its choices in separate shadow
   // roots. These walk the page in drawn order, through roots and slots.
 
-  const drawnParent = el => el?.assignedSlot || el?.parentElement ||
+  const drawnParent = el =>
+    el?.assignedSlot ||
+    el?.parentElement ||
     (el && rootOf(el) instanceof ShadowRoot ? rootOf(el).host : null);
 
   function drawnChildren(node) {
@@ -181,7 +204,8 @@
     return null;
   }
 
-  const CONTROL = 'input:not([type="hidden"]), textarea, select, [role="textbox"], [role="radio"], [role="checkbox"], [role="combobox"], button[aria-pressed], button[aria-haspopup="listbox"]';
+  const CONTROL =
+    'input:not([type="hidden"]), textarea, select, [role="textbox"], [role="radio"], [role="checkbox"], [role="combobox"], button[aria-pressed], button[aria-haspopup="listbox"]';
 
   // [{ text }] and [{ control }] in drawn order; text of one block is one entry
   function drawnParts(node, parts = [], block = node) {
@@ -192,8 +216,15 @@
         const last = parts[parts.length - 1];
         if (last?.block === block) last.text += t;
         else parts.push({ text: t, block });
-      } else if (child.nodeType === Node.ELEMENT_NODE && child.id !== "jh-host" && !/^(?:script|style|svg|template|noscript|option)$/i.test(child.tagName)) {
-        if (child.matches(CONTROL)) { parts.push({ control: child }); continue; }
+      } else if (
+        child.nodeType === Node.ELEMENT_NODE &&
+        child.id !== "jh-host" &&
+        !/^(?:script|style|svg|template|noscript|option)$/i.test(child.tagName)
+      ) {
+        if (child.matches(CONTROL)) {
+          parts.push({ control: child });
+          continue;
+        }
         const style = getComputedStyle(child);
         if (style.display === "none" || style.visibility === "hidden") continue;
         drawnParts(child, parts, /^(?:inline|contents)$/.test(style.display) ? block : child);
@@ -204,16 +235,36 @@
 
   // Text as it is drawn, also when it sits in slots or shadow roots
   // (innerText misses those: a label there reads as "" or only "*")
-  const drawnText = el => el ? drawnParts(el).filter(p => p.text).map(p => p.text.trim()).join(" ") : "";
-  const labelText = el => { const t = text(el); return /\p{L}/u.test(t) ? t : drawnText(el) || t; };
+  const drawnText = el =>
+    el
+      ? drawnParts(el)
+          .filter(p => p.text)
+          .map(p => p.text.trim())
+          .join(" ")
+      : "";
+  const labelText = el => {
+    const t = text(el);
+    return /\p{L}/u.test(t) ? t : drawnText(el) || t;
+  };
 
   // The closest text drawn before these controls, with no other field in
   // between; `skip` says which texts are not a question
   function drawnQuestion(controls, skip) {
-    for (let node = drawnParent(controls[0]), i = 0; node && node !== document.documentElement && i < 14; node = drawnParent(node), i++) {
-      if (!controls.every(c => { for (let n = c; n; n = drawnParent(n)) if (n === node) return true; return false; })) continue;
+    for (
+      let node = drawnParent(controls[0]), i = 0;
+      node && node !== document.documentElement && i < 14;
+      node = drawnParent(node), i++
+    ) {
+      if (
+        !controls.every(c => {
+          for (let n = c; n; n = drawnParent(n)) if (n === node) return true;
+          return false;
+        })
+      )
+        continue;
       // <x-radio-group label="...">: the component is told the question
-      const told = node.tagName.includes("-") && (node.getAttribute("label") || node.getAttribute("aria-label"));
+      const told =
+        node.tagName.includes("-") && (node.getAttribute("label") || node.getAttribute("aria-label"));
       const parts = drawnParts(node);
       const others = parts.some(p => p.control && !controls.includes(p.control));
       if (told && !others && !skip(told.trim())) return told.trim();
@@ -221,7 +272,10 @@
       for (let at = parts.findIndex(p => p.control === controls[0]) - 1; at >= 0; at--) {
         if (parts[at].control) return "";
         const t = parts[at].text.trim();
-        if (/^\*$/.test(t)) { star = " *"; continue; }
+        if (/^\*$/.test(t)) {
+          star = " *";
+          continue;
+        }
         if (!skip(t)) return t + star;
       }
     }
@@ -235,8 +289,15 @@
       const parts = drawnParts(node);
       if (parts.filter(p => p.control).length > 1) break;
       const told = node.tagName.includes("-") && node.getAttribute("label");
-      const t = parts.filter(p => p.text).map(p => p.text.trim()).join(" ").trim();
-      if (t || told) { found = t || told; break; }
+      const t = parts
+        .filter(p => p.text)
+        .map(p => p.text.trim())
+        .join(" ")
+        .trim();
+      if (t || told) {
+        found = t || told;
+        break;
+      }
     }
     return found.length < 200 ? found : "";
   }
@@ -244,8 +305,9 @@
   // The smallest box around a choice that holds at least one more of its kind
   function drawnGroup(input) {
     for (let node = drawnParent(input), i = 0; node && i < 12; node = drawnParent(node), i++) {
-      const same = drawnParts(node).filter(p => p.control &&
-        (p.control.type === input.type || p.control.getAttribute("role") === input.type));
+      const same = drawnParts(node).filter(
+        p => p.control && (p.control.type === input.type || p.control.getAttribute("role") === input.type)
+      );
       if (same.length > 1) return node;
     }
     return drawnParent(input);
@@ -255,13 +317,20 @@
   // page's own text. Never what is typed or chosen, and the user's own
   // details (`secrets`) are blanked.
   // Text without the user's details, emails and phone numbers
-  const hidePersonal = (t, secrets) => secrets.filter(s => s && String(s).length > 2)
-      .reduce((out, s) => out.replace(new RegExp(String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "•••"), t)
-      .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "•••").replace(/\+?\d[\d ().-]{8,}\d/g, "•••");
+  const hidePersonal = (t, secrets) =>
+    secrets
+      .filter(s => s && String(s).length > 2)
+      .reduce(
+        (out, s) => out.replace(new RegExp(String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "•••"),
+        t
+      )
+      .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "•••")
+      .replace(/\+?\d[\d ().-]{8,}\d/g, "•••");
 
   function pageStructure(secrets = []) {
     const hide = t => hidePersonal(t, secrets);
-    const keep = /^(?:id|name|type|role|for|label|slot|placeholder|autocomplete|required|disabled|readonly|multiple|tabindex|hidden|contenteditable|class|aria-(?!valuetext|valuenow).*|data-(?:test|qa|automation).*)$/;
+    const keep =
+      /^(?:id|name|type|role|for|label|slot|placeholder|autocomplete|required|disabled|readonly|multiple|tabindex|hidden|contenteditable|class|aria-(?!valuetext|valuenow).*|data-(?:test|qa|automation).*)$/;
     let out = "";
     const walk = (node, depth) => {
       if (out.length > 240000) return;
@@ -270,8 +339,16 @@
         if (t) out += `${" ".repeat(depth)}"${hide(t.slice(0, 160))}"\n`;
         return;
       }
-      if (node.nodeType !== Node.ELEMENT_NODE || node.id === "jh-host" || /^(?:script|style|svg|link|meta|noscript|header|footer|nav)$/i.test(node.tagName)) return;
-      const attributes = [...node.attributes].filter(a => keep.test(a.name)).map(a => ` ${a.name}="${hide(a.value.slice(0, 100))}"`).join("");
+      if (
+        node.nodeType !== Node.ELEMENT_NODE ||
+        node.id === "jh-host" ||
+        /^(?:script|style|svg|link|meta|noscript|header|footer|nav)$/i.test(node.tagName)
+      )
+        return;
+      const attributes = [...node.attributes]
+        .filter(a => keep.test(a.name))
+        .map(a => ` ${a.name}="${hide(a.value.slice(0, 100))}"`)
+        .join("");
       const seen = visible(node) ? "" : " (not visible)";
       out += `${" ".repeat(depth)}<${node.tagName.toLowerCase()}${attributes}>${seen}\n`;
       if (node.tagName === "TEXTAREA" || node.getAttribute("role") === "textbox") return;
@@ -286,20 +363,27 @@
   }
 
   const OPTION = '[role="option"], [role="menuitem"], [role="menuitemradio"], [role="gridcell"]';
-  const NOT_AN_OPTION = /^(?:no selection|select|choose|please select|no (?:results|options|matches|items)|loading|searching|-+$)/i;
-  const usable = o => visible(o) && o.getAttribute("aria-disabled") !== "true" && labelText(o) && !NOT_AN_OPTION.test(labelText(o)) &&
+  const NOT_AN_OPTION =
+    /^(?:no selection|select|choose|please select|no (?:results|options|matches|items)|loading|searching|-+$)/i;
+  const usable = o =>
+    visible(o) &&
+    o.getAttribute("aria-disabled") !== "true" &&
+    labelText(o) &&
+    !NOT_AN_OPTION.test(labelText(o)) &&
     // A calendar's days are not choices
     !(o.getAttribute("role") === "gridcell" && /^\d{1,2}$/.test(text(o)));
 
-  const allOptions = control => rootOf(control) === document
-    ? [...document.querySelectorAll(OPTION)] : deepAll(document, OPTION);
+  const allOptions = control =>
+    rootOf(control) === document ? [...document.querySelectorAll(OPTION)] : deepAll(document, OPTION);
   const shownNow = control => new Set(allOptions(control).filter(visible));
 
   // The options a dropdown shows now: its own list (aria-controls), else
   // the ones that were not on the page before it was opened
   function optionsOf(control, before) {
     const root = rootOf(control);
-    const ids = `${control.getAttribute("aria-controls") || ""} ${control.getAttribute("aria-owns") || ""}`.split(/\s+/).filter(Boolean);
+    const ids = `${control.getAttribute("aria-controls") || ""} ${control.getAttribute("aria-owns") || ""}`
+      .split(/\s+/)
+      .filter(Boolean);
     for (const id of ids) {
       const list = root.getElementById?.(id) ?? document.getElementById(id);
       if (!visible(list)) continue;
@@ -321,12 +405,21 @@
   }
 
   async function openDropdown(control, before) {
-    const shown = () => { const list = optionsOf(control, before); return list.length ? list : null; };
+    const shown = () => {
+      const list = optionsOf(control, before);
+      return list.length ? list : null;
+    };
     const isInput = control.tagName === "INPUT";
-    if (isInput) { control.focus(); press(control); } else control.click();
+    if (isInput) {
+      control.focus();
+      press(control);
+    } else control.click();
     let list = await until(shown, isInput ? 700 : 1500);
     if (!list) {
-      if (isInput) control.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", code: "ArrowDown", bubbles: true }));
+      if (isInput)
+        control.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowDown", code: "ArrowDown", bubbles: true })
+        );
       else press(control);
       list = await until(shown, isInput ? 500 : 800);
     }
@@ -349,25 +442,102 @@
     }
     if (control.value.trim()) return control.value.trim();
     let box = control.parentElement;
-    for (let i = 0; i < 4 && box && box.querySelectorAll('input:not([type=hidden]):not([aria-hidden="true"]), select, textarea').length <= 1; i++, box = box.parentElement) {
-      const chosen = [...box.querySelectorAll('[class*="single-value" i], [class*="singleValue" i], [class*="multi-value" i], [class*="multiValue" i], [class*="selected-item" i]')]
-        .map(text).filter(Boolean);
+    for (
+      let i = 0;
+      i < 4 &&
+      box &&
+      box.querySelectorAll('input:not([type=hidden]):not([aria-hidden="true"]), select, textarea').length <=
+        1;
+      i++, box = box.parentElement
+    ) {
+      const chosen = [
+        ...box.querySelectorAll(
+          '[class*="single-value" i], [class*="singleValue" i], [class*="multi-value" i], [class*="multiValue" i], [class*="selected-item" i]'
+        )
+      ]
+        .map(text)
+        .filter(Boolean);
       if (chosen.length) return chosen[0];
     }
     return "";
   }
 
   const STATES = {
-    AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
-    DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa",
-    KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota",
-    MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey",
-    NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon",
-    PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah",
-    VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming"
+    AL: "Alabama",
+    AK: "Alaska",
+    AZ: "Arizona",
+    AR: "Arkansas",
+    CA: "California",
+    CO: "Colorado",
+    CT: "Connecticut",
+    DE: "Delaware",
+    DC: "District of Columbia",
+    FL: "Florida",
+    GA: "Georgia",
+    HI: "Hawaii",
+    ID: "Idaho",
+    IL: "Illinois",
+    IN: "Indiana",
+    IA: "Iowa",
+    KS: "Kansas",
+    KY: "Kentucky",
+    LA: "Louisiana",
+    ME: "Maine",
+    MD: "Maryland",
+    MA: "Massachusetts",
+    MI: "Michigan",
+    MN: "Minnesota",
+    MS: "Mississippi",
+    MO: "Missouri",
+    MT: "Montana",
+    NE: "Nebraska",
+    NV: "Nevada",
+    NH: "New Hampshire",
+    NJ: "New Jersey",
+    NM: "New Mexico",
+    NY: "New York",
+    NC: "North Carolina",
+    ND: "North Dakota",
+    OH: "Ohio",
+    OK: "Oklahoma",
+    OR: "Oregon",
+    PA: "Pennsylvania",
+    RI: "Rhode Island",
+    SC: "South Carolina",
+    SD: "South Dakota",
+    TN: "Tennessee",
+    TX: "Texas",
+    UT: "Utah",
+    VT: "Vermont",
+    VA: "Virginia",
+    WA: "Washington",
+    WV: "West Virginia",
+    WI: "Wisconsin",
+    WY: "Wyoming"
   };
-  const COUNTRY = ["United States", "United States of America", "United States (US)", "USA", "US", "U.S.", "U.S.A."];
-  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const COUNTRY = [
+    "United States",
+    "United States of America",
+    "United States (US)",
+    "USA",
+    "US",
+    "U.S.",
+    "U.S.A."
+  ];
+  const MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December"
+  ];
 
   // Other ways a site may write the same thing ("IL" / "Illinois",
   // "August" / "Aug" / "08"), the value itself first
@@ -379,7 +549,8 @@
     if (COUNTRY.some(c => c.toLowerCase() === lower)) return [v, ...COUNTRY];
     const month = MONTHS.findIndex(m => m.toLowerCase() === lower) + 1;
     if (month) return [v, v.slice(0, 3), String(month).padStart(2, "0"), String(month)];
-    if (/^bachelor/i.test(v)) return [v, "Bachelor's Degree", "Bachelors Degree", "Bachelor's", "Bachelors", "Bachelor"];
+    if (/^bachelor/i.test(v))
+      return [v, "Bachelor's Degree", "Bachelors Degree", "Bachelor's", "Bachelors", "Bachelor"];
     if (/^master/i.test(v)) return [v, "Master's Degree", "Masters Degree", "Master's", "Masters", "Master"];
     return [v];
   }
@@ -388,7 +559,11 @@
   const wordsOf = s => new Set(s.toLowerCase().match(/[a-z0-9]+/g) || []);
 
   const SMALL_WORDS = new Set(["at", "of", "the", "in", "and", "a", "an"]);
-  const mainWords = s => [...wordsOf(s)].filter(w => !SMALL_WORDS.has(w)).sort().join(" ");
+  const mainWords = s =>
+    [...wordsOf(s)]
+      .filter(w => !SMALL_WORDS.has(w))
+      .sort()
+      .join(" ");
 
   // `strict`: names of schools. Only the same name counts ("University of
   // Illinois Chicago" is "... at Chicago", never "... Springfield")
@@ -403,10 +578,13 @@
     }
     if (strict) return options.find(o => mainWords(label(o)) === mainWords(value)) ?? null;
     const wanted = wordsOf(values[0]);
-    const close = options.map(o => {
-      const have = wordsOf(label(o));
-      return [o, [...wanted].filter(w => have.has(w)).length / Math.max(wanted.size, have.size, 1)];
-    }).filter(([o, score]) => score >= 0.8 && negative(label(o)) === negative(value)).sort((a, b) => b[1] - a[1]);
+    const close = options
+      .map(o => {
+        const have = wordsOf(label(o));
+        return [o, [...wanted].filter(w => have.has(w)).length / Math.max(wanted.size, have.size, 1)];
+      })
+      .filter(([o, score]) => score >= 0.8 && negative(label(o)) === negative(value))
+      .sort((a, b) => b[1] - a[1]);
     if (close.length && close[0][1] !== close[1]?.[1]) return close[0][0];
 
     // Two letters ("IL", "US") are only ever a whole option, never part of one
@@ -446,7 +624,8 @@
     async function take(option) {
       option.scrollIntoView?.({ block: "nearest" });
       // SAP's lists take a whole mouse press, not a bare click
-      if (control.tagName === "BUTTON") option.click(); else press(option);
+      if (control.tagName === "BUTTON") option.click();
+      else press(option);
       await sleep(250);
       if (optionsOf(control, before).length) closeDropdown(control, before);
       else if (isInput) control.blur();
@@ -456,29 +635,41 @@
 
     const listed = await openDropdown(control, before);
     const direct = match();
-    if (direct && await take(direct)) return "chosen";
-    if (!isInput || control.readOnly) { closeDropdown(control, before); return false; }
+    if (direct && (await take(direct))) return "chosen";
+    if (!isInput || control.readOnly) {
+      closeDropdown(control, before);
+      return false;
+    }
 
     // Search: the whole value, then its first part ("Chicago, IL" -> "Chicago")
     let listSeen = listed.length > 0;
-    const searches = [...new Set([
-      ...sameMeaning(value).slice(0, 2).filter(v => v.length > 2 || /^\d+$/.test(v)),
-      String(value).split(",")[0].trim(),
-      // A school list may write the end another way ("... - Chicago")
-      ...(strict && value.trim().split(/\s+/).length > 2 ? [value.trim().split(/\s+/).slice(0, -1).join(" ")] : [])
-    ])].filter(Boolean);
+    const searches = [
+      ...new Set([
+        ...sameMeaning(value)
+          .slice(0, 2)
+          .filter(v => v.length > 2 || /^\d+$/.test(v)),
+        String(value).split(",")[0].trim(),
+        // A school list may write the end another way ("... - Chicago")
+        ...(strict && value.trim().split(/\s+/).length > 2
+          ? [value.trim().split(/\s+/).slice(0, -1).join(" ")]
+          : [])
+      ])
+    ].filter(Boolean);
     for (const search of searches) {
       typeInto(control, search);
       // The same answer twice in a row: the list has stopped changing
       let last = null;
-      const option = await until(() => {
-        if (optionsOf(control, before).length) listSeen = true;
-        const now = match();
-        const steady = now && labelText(now) === last ? now : null;
-        last = now ? labelText(now) : null;
-        return steady;
-      }, listSeen ? 2000 : control.getAttribute("aria-autocomplete") === "list" ? 2500 : 1200);
-      if (option && await take(option)) return "chosen";
+      const option = await until(
+        () => {
+          if (optionsOf(control, before).length) listSeen = true;
+          const now = match();
+          const steady = now && labelText(now) === last ? now : null;
+          last = now ? labelText(now) : null;
+          return steady;
+        },
+        listSeen ? 2000 : control.getAttribute("aria-autocomplete") === "list" ? 2500 : 1200
+      );
+      if (option && (await take(option))) return "chosen";
     }
 
     // A fixed list without this answer: leave it empty, not half-typed
@@ -521,9 +712,11 @@
     if (!items) return false;
     const match = items.find(item => {
       const place = plain(item);
-      return place.toLowerCase().startsWith(contact.city.toLowerCase() + ",") &&
+      return (
+        place.toLowerCase().startsWith(contact.city.toLowerCase() + ",") &&
         new RegExp(`\\b${contact.stateCode}\\b`).test(place) &&
-        /\b(USA|United States)\b/.test(place);
+        /\b(USA|United States)\b/.test(place)
+      );
     });
     if (!match) return false;
 
@@ -533,7 +726,11 @@
     }
     await sleep(300);
     const stored = document.getElementById("selected-location")?.value || "";
-    try { return JSON.parse(stored).name === plain(match); } catch { return false; }
+    try {
+      return JSON.parse(stored).name === plain(match);
+    } catch {
+      return false;
+    }
   }
 
   // Styled checkboxes and radios (Workday and others) may ignore a click on
@@ -542,8 +739,10 @@
     const before = input.checked;
     input.click();
     if (input.checked === before) {
-      const label = (input.id && rootOf(input).querySelector(`label[for="${CSS.escape(input.id)}"]`)) ||
-        input.closest("label") || input.parentElement;
+      const label =
+        (input.id && rootOf(input).querySelector(`label[for="${CSS.escape(input.id)}"]`)) ||
+        input.closest("label") ||
+        input.parentElement;
       label?.click();
     }
     return input.checked !== before;
@@ -552,20 +751,26 @@
   function labelOf(input) {
     // The label may be in the same shadow root as the input
     const root = input.getRootNode?.() ?? document;
-    return labelText(input.id && root.querySelector?.(`label[for="${CSS.escape(input.id)}"]`)) ||
+    return (
+      labelText(input.id && root.querySelector?.(`label[for="${CSS.escape(input.id)}"]`)) ||
       labelText(input.closest("label")) ||
-      input.getAttribute("aria-label") || "";
+      input.getAttribute("aria-label") ||
+      ""
+    );
   }
 
-  const humanCheck = () => [...document.querySelectorAll(
-    'iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="challenges.cloudflare"]'
-  )].some(visible);
-
+  const humanCheck = () =>
+    [
+      ...document.querySelectorAll(
+        'iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="challenges.cloudflare"]'
+      )
+    ].some(visible);
 
   // The page asks for a security clearance or U.S. citizenship, which
   // the user does not have. Keep in step with
   // backend/src/filters/eligibility.ts. "U.S. person" is not matched.
-  const NOT_ELIGIBLE = /security clearance|clearance (?:is )?required|secret clearance|ts\/sci|top secret|dod clearance|public trust|u\.?s\.? citizenship (?:is )?required|requires? u\.?s\.? citizenship|must be (?:a )?u\.?s\.? citizens?|u\.?s\.? citizens? only|only u\.?s\.? citizens/i;
+  const NOT_ELIGIBLE =
+    /security clearance|clearance (?:is )?required|secret clearance|ts\/sci|top secret|dod clearance|public trust|u\.?s\.? citizenship (?:is )?required|requires? u\.?s\.? citizenship|must be (?:a )?u\.?s\.? citizens?|u\.?s\.? citizens? only|only u\.?s\.? citizens/i;
   const notEligible = () => NOT_ELIGIBLE.exec(document.body?.innerText || "")?.[0] || null;
 
   // Puts a file (base64) into a file input as if the user chose it
@@ -601,10 +806,19 @@
 
     const SIDE_KEY = "jh-panel-side";
     const place = side => {
-      Object.assign(panel.style, { top: "16px", bottom: "auto", left: side === "left" ? "16px" : "auto", right: side === "left" ? "auto" : "16px" });
+      Object.assign(panel.style, {
+        top: "16px",
+        bottom: "auto",
+        left: side === "left" ? "16px" : "auto",
+        right: side === "left" ? "auto" : "16px"
+      });
     };
     let side = "right";
-    try { side = localStorage.getItem(SIDE_KEY) === "left" ? "left" : "right"; } catch { /* storage blocked */ }
+    try {
+      side = localStorage.getItem(SIDE_KEY) === "left" ? "left" : "right";
+    } catch {
+      /* storage blocked */
+    }
     place(side);
     panel.style.paddingRight = "70px";
 
@@ -616,7 +830,11 @@
     move.addEventListener("click", () => {
       side = side === "left" ? "right" : "left";
       place(side);
-      try { localStorage.setItem(SIDE_KEY, side); } catch { /* storage blocked */ }
+      try {
+        localStorage.setItem(SIDE_KEY, side);
+      } catch {
+        /* storage blocked */
+      }
     });
     const fold = document.createElement("button");
     fold.textContent = "–";
@@ -643,14 +861,27 @@
 
   // Called when the user presses Submit / Next, before the page changes
   const sentHooks = [];
-  const onSent = hook => { sentHooks.push(hook); learnWhenSent([]); };
+  const onSent = hook => {
+    sentHooks.push(hook);
+    learnWhenSent([]);
+  };
 
   function flushLearn() {
-    for (const hook of sentHooks) { try { hook(); } catch { /* a report must not stop the learning */ } }
+    for (const hook of sentHooks) {
+      try {
+        hook();
+      } catch {
+        /* a report must not stop the learning */
+      }
+    }
     const answers = [];
     for (const entry of [...pendingLearn]) {
       let value = "";
-      try { value = String(entry.read() || "").trim(); } catch { value = ""; }
+      try {
+        value = String(entry.read() || "").trim();
+      } catch {
+        value = "";
+      }
       if (!value) continue;
       answers.push({ label: entry.label, type: entry.type, options: entry.options || [], value });
       pendingLearn.splice(pendingLearn.indexOf(entry), 1);
@@ -664,11 +895,20 @@
     }
     if (learnHooked) return;
     learnHooked = true;
-    document.addEventListener("click", event => {
-      const button = event.target.closest?.('button, input[type="submit"], [role="button"]');
-      const name = (button?.innerText || button?.value || button?.getAttribute?.("aria-label") || "").trim();
-      if (button && /^(?:submit|send|next|save and continue|continue|review)\b/i.test(name)) flushLearn();
-    }, true);
+    document.addEventListener(
+      "click",
+      event => {
+        const button = event.target.closest?.('button, input[type="submit"], [role="button"]');
+        const name = (
+          button?.innerText ||
+          button?.value ||
+          button?.getAttribute?.("aria-label") ||
+          ""
+        ).trim();
+        if (button && /^(?:submit|send|next|save and continue|continue|review)\b/i.test(name)) flushLearn();
+      },
+      true
+    );
     document.addEventListener("submit", flushLearn, true);
   }
 
@@ -676,12 +916,15 @@
   function goTo(box) {
     if (!box?.isConnected) return;
     box.scrollIntoView({ behavior: "smooth", block: "center" });
-    const input = box.matches?.("input, textarea, select, button") ? box
+    const input = box.matches?.("input, textarea, select, button")
+      ? box
       : box.querySelector?.('input:not([type="hidden"]), textarea, select, button, [role="combobox"]');
     setTimeout(() => input?.focus?.({ preventScroll: true }), 400);
     const before = box.style.boxShadow;
     box.style.boxShadow = "0 0 0 6px rgba(220, 38, 38, .35)";
-    setTimeout(() => { box.style.boxShadow = before; }, 1200);
+    setTimeout(() => {
+      box.style.boxShadow = before;
+    }, 1200);
   }
 
   // The panel's "Still empty" list: each line jumps to its field, the
@@ -707,10 +950,44 @@
   }
 
   window.__jobHunterCommon = {
-    code, send, sleep, visible, text, labelText, setValue, fillText, fillEditor, openListbox, closeListbox,
-    pick, pickBest, clickChoice, press, labelOf, humanCheck, uploadFile, notEligible, mountPanel,
-    learnWhenSent, flushLearn, onSent, hidePersonal, goTo, showMissing,
-    drawnClosest, drawnQuestion, drawnChoiceText, drawnGroup, pageStructure,
-    pickLeverLocation, rootOf, deepAll, sameMeaning, bestOption, chooseInDropdown, dropdownOptions, dropdownValue
+    code,
+    send,
+    sleep,
+    visible,
+    text,
+    labelText,
+    setValue,
+    fillText,
+    fillEditor,
+    openListbox,
+    closeListbox,
+    pick,
+    pickBest,
+    clickChoice,
+    press,
+    labelOf,
+    humanCheck,
+    uploadFile,
+    notEligible,
+    mountPanel,
+    learnWhenSent,
+    flushLearn,
+    onSent,
+    hidePersonal,
+    goTo,
+    showMissing,
+    drawnClosest,
+    drawnQuestion,
+    drawnChoiceText,
+    drawnGroup,
+    pageStructure,
+    pickLeverLocation,
+    rootOf,
+    deepAll,
+    sameMeaning,
+    bestOption,
+    chooseInDropdown,
+    dropdownOptions,
+    dropdownValue
   };
 })();

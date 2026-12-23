@@ -37,7 +37,8 @@
 
   // Sets a value the way typing would, so the page's scripts see it
   function setValue(el, value) {
-    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const proto =
+      el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, "value").set.call(el, value);
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -113,18 +114,24 @@
   function closeCookieBanner() {
     const banner = document.querySelector('[aria-label="cookieconsent"], .cc-window');
     if (!banner) return;
-    const decline = Array.from(banner.querySelectorAll("a, button"))
-      .find(b => /deny|decline|reject|necessary only/i.test(b.textContent || ""));
+    const decline = Array.from(banner.querySelectorAll("a, button")).find(b =>
+      /deny|decline|reject|necessary only/i.test(b.textContent || "")
+    );
     decline?.click();
   }
 
   function showBanner(text, warn, onClick) {
     const bar = document.createElement("div");
     bar.textContent = text;
-    if (onClick) { bar.style.cursor = "pointer"; bar.addEventListener("click", onClick); }
-    bar.setAttribute("style",
+    if (onClick) {
+      bar.style.cursor = "pointer";
+      bar.addEventListener("click", onClick);
+    }
+    bar.setAttribute(
+      "style",
       "position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:10px 16px;" +
-      `font:600 14px sans-serif;color:#fff;background:${warn ? "#b45309" : "#16a34a"};text-align:center`);
+        `font:600 14px sans-serif;color:#fff;background:${warn ? "#b45309" : "#16a34a"};text-align:center`
+    );
     document.body.appendChild(bar);
   }
 
@@ -137,7 +144,10 @@
 
     let filled = 0;
     const failed = [];
-    const count = (ok, what) => { if (ok) filled++; else failed.push(what); };
+    const count = (ok, what) => {
+      if (ok) filled++;
+      else failed.push(what);
+    };
 
     count(await uploadResume(resume), "resume");
 
@@ -147,7 +157,8 @@
     if (byName("name")) count(setValue(byName("name"), c.name), "name");
     if (byName("email")) count(setValue(byName("email"), c.email), "email");
     if (byName("phone")) count(setValue(byName("phone"), c.phone), "phone");
-    if (byName("org") && c.currentCompany) count(setValue(byName("org"), c.currentCompany), "current company");
+    if (byName("org") && c.currentCompany)
+      count(setValue(byName("org"), c.currentCompany), "current company");
 
     for (const input of document.querySelectorAll('form input[name^="urls["]')) {
       const key = input.name.toLowerCase();
@@ -185,10 +196,14 @@
 
     for (const answer of data.answers) {
       const el = document.getElementById(answer.id);
-      if (!el) { failed.push(answer.label || answer.id); continue; }
+      if (!el) {
+        failed.push(answer.label || answer.id);
+        continue;
+      }
       let ok = false;
       if (el instanceof HTMLSelectElement) ok = selectOption(el, answer.value);
-      else if (el instanceof HTMLInputElement && ["radio", "checkbox"].includes(el.type)) ok = fillChoices(el, answer.value);
+      else if (el instanceof HTMLInputElement && ["radio", "checkbox"].includes(el.type))
+        ok = fillChoices(el, answer.value);
       else ok = setValue(el, answer.value);
       count(ok, answer.label || answer.id);
     }
@@ -203,28 +218,57 @@
       const box = el.closest(".application-question");
       if (!box || !box.getClientRects().length) continue;
       seen.add(name);
-      const required = el.required || (box.querySelector(".application-label")?.textContent || "").includes("✱");
+      const required =
+        el.required || (box.querySelector(".application-label")?.textContent || "").includes("✱");
       if (!required) continue;
       const group = Array.from(document.querySelectorAll(`form [name="${CSS.escape(name)}"]`));
       const isFilled = group.some(g =>
-        g.type === "radio" || g.type === "checkbox" ? g.checked :
-        g.type === "file" ? (g.files?.length || /success/i.test(box.textContent || "")) :
-        !!g.value.trim());
+        g.type === "radio" || g.type === "checkbox"
+          ? g.checked
+          : g.type === "file"
+            ? g.files?.length || /success/i.test(box.textContent || "")
+            : !!g.value.trim()
+      );
       if (!isFilled) {
         // Learn what the user types here (sent at Submit)
-        const label = (box.querySelector(".application-label")?.textContent || "").replace(/✱/g, "").replace(/\s+/g, " ").trim();
+        const label = (box.querySelector(".application-label")?.textContent || "")
+          .replace(/✱/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
         const choice = group[0].type === "radio" || group[0].type === "checkbox";
-        window.__jobHunterCommon?.learnWhenSent([{
-          label,
-          type: choice ? group[0].type : el instanceof HTMLSelectElement ? "select" : el instanceof HTMLTextAreaElement ? "textarea" : "text",
-          options: choice ? group.map(optionLabel) : el instanceof HTMLSelectElement ? [...el.options].map(o => o.text.trim()).filter(Boolean) : [],
-          read: () => {
-            const now = Array.from(document.querySelectorAll(`form [name="${CSS.escape(name)}"]`));
-            if (choice) return now.filter(g => g.checked).map(optionLabel).join("; ");
-            const one = now[0];
-            return one instanceof HTMLSelectElement ? (one.value ? one.selectedOptions[0]?.text || "" : "") : (one?.type === "file" ? "" : one?.value || "");
+        window.__jobHunterCommon?.learnWhenSent([
+          {
+            label,
+            type: choice
+              ? group[0].type
+              : el instanceof HTMLSelectElement
+                ? "select"
+                : el instanceof HTMLTextAreaElement
+                  ? "textarea"
+                  : "text",
+            options: choice
+              ? group.map(optionLabel)
+              : el instanceof HTMLSelectElement
+                ? [...el.options].map(o => o.text.trim()).filter(Boolean)
+                : [],
+            read: () => {
+              const now = Array.from(document.querySelectorAll(`form [name="${CSS.escape(name)}"]`));
+              if (choice)
+                return now
+                  .filter(g => g.checked)
+                  .map(optionLabel)
+                  .join("; ");
+              const one = now[0];
+              return one instanceof HTMLSelectElement
+                ? one.value
+                  ? one.selectedOptions[0]?.text || ""
+                  : ""
+                : one?.type === "file"
+                  ? ""
+                  : one?.value || "";
+            }
           }
-        }]);
+        ]);
         missing++;
         redBoxes.push({ box, name });
         box.style.outline = "3px solid #dc2626";
@@ -239,12 +283,20 @@
         : `CS Basher filled ${filled} fields. Check the answers and click Submit application.`,
       missing > 0,
       // The next red field still empty
-      missing ? () => {
-        const empty = ({ box, name }) => !Array.from(document.querySelectorAll(`form [name="${CSS.escape(name)}"]`)).some(g =>
-          g.type === "radio" || g.type === "checkbox" ? g.checked : g.type === "file" ? g.files?.length || /success/i.test(box.textContent || "") : !!g.value.trim());
-        const next = redBoxes.find(empty);
-        if (next) window.__jobHunterCommon.goTo(next.box);
-      } : null
+      missing
+        ? () => {
+            const empty = ({ box, name }) =>
+              !Array.from(document.querySelectorAll(`form [name="${CSS.escape(name)}"]`)).some(g =>
+                g.type === "radio" || g.type === "checkbox"
+                  ? g.checked
+                  : g.type === "file"
+                    ? g.files?.length || /success/i.test(box.textContent || "")
+                    : !!g.value.trim()
+              );
+            const next = redBoxes.find(empty);
+            if (next) window.__jobHunterCommon.goTo(next.box);
+          }
+        : null
     );
 
     return { filled, missing, failed };

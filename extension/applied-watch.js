@@ -7,25 +7,39 @@
   if (window.__jobHunterWatch) return;
   window.__jobHunterWatch = true;
 
-  const SUBMITTED = /\b(?:application (?:was |has been )?(?:submitted|sent)|you(?:'ve| have)? (?:successfully )?applied|successfully applied)\b/i;
+  const SUBMITTED =
+    /\b(?:application (?:was |has been )?(?:submitted|sent)|you(?:'ve| have)? (?:successfully )?applied|successfully applied)\b/i;
   const APPLY_BUTTON = /^(?:apply|apply now|quick apply|submit|submit application|send application)$/i;
   const ARMED_FOR = 3 * 60_000;
   let armed = null;
 
   // The user clicked Apply / Submit: watch for the confirmation for a
   // few minutes, with the job as it is now (the page may change after)
-  document.addEventListener("click", event => {
-    const button = event.target.closest?.('button, [role="button"], a');
-    const label = (button?.getAttribute("aria-label") || button?.textContent || "").replace(/\s+/g, " ").trim();
-    if (!APPLY_BUTTON.test(label)) return;
-    const info = window.__jobInfo?.() ?? null;
-    if (!info?.company && armed) return;
-    armed = { info: info?.company ? info : armed?.info ?? info, until: Date.now() + ARMED_FOR, key: location.pathname + location.search };
-  }, true);
+  document.addEventListener(
+    "click",
+    event => {
+      const button = event.target.closest?.('button, [role="button"], a');
+      const label = (button?.getAttribute("aria-label") || button?.textContent || "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!APPLY_BUTTON.test(label)) return;
+      const info = window.__jobInfo?.() ?? null;
+      if (!info?.company && armed) return;
+      armed = {
+        info: info?.company ? info : (armed?.info ?? info),
+        until: Date.now() + ARMED_FOR,
+        key: location.pathname + location.search
+      };
+    },
+    true
+  );
 
   new MutationObserver(records => {
     if (!armed || Date.now() > armed.until) return;
-    const said = records.flatMap(r => [...r.addedNodes]).map(n => n.textContent || "").find(t => SUBMITTED.test(t));
+    const said = records
+      .flatMap(r => [...r.addedNodes])
+      .map(n => n.textContent || "")
+      .find(t => SUBMITTED.test(t));
     if (!said) return;
     const done = `jh-recorded:${armed.key}`;
     if (sessionStorage.getItem(done)) return;

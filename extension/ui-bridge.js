@@ -16,8 +16,10 @@ window.addEventListener("message", async event => {
   // The app hands over its key (the desktop icon opened it with the
   // key): kept only if the app accepts it, so pasting is never needed
   if (type === "set-token" && typeof event.data.token === "string" && event.data.token.length >= 24) {
-    const ok = await fetch("/api/ui/keys", { headers: { "x-job-hunter-token": event.data.token } })
-      .then(r => r.ok, () => false);
+    const ok = await fetch("/api/ui/keys", { headers: { "x-job-hunter-token": event.data.token } }).then(
+      r => r.ok,
+      () => false
+    );
     if (ok) await chrome.storage.local.set({ token: event.data.token });
     reply({ type: "token-saved", ok });
     return;
@@ -26,9 +28,15 @@ window.addEventListener("message", async event => {
   // Replies only once the extension answered, so the app knows whether
   // a tab really opened (after the extension is reloaded this page's
   // script is cut off from it until the page is reloaded)
-  if ((type === "open-workday" || type === "open-site") && typeof url === "string" && url.startsWith("https://")) {
+  if (
+    (type === "open-workday" || type === "open-site") &&
+    typeof url === "string" &&
+    url.startsWith("https://")
+  ) {
     try {
-      const answer = await chrome.runtime.sendMessage(type === "open-workday" ? { type, urls: [url] } : { type, url });
+      const answer = await chrome.runtime.sendMessage(
+        type === "open-workday" ? { type, urls: [url] } : { type, url }
+      );
       reply({ type: "opened", ok: Boolean(answer && !answer.error), error: answer?.error ?? null });
     } catch (error) {
       reply({ type: "opened", ok: false, error: String(error?.message || error) });

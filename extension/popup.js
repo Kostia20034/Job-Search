@@ -11,7 +11,9 @@ let newWorkday = [];
 // Company, title and place read from the page (job-info.js)
 let pageJob = null;
 
-const say = text => { $("status").textContent = text; };
+const say = text => {
+  $("status").textContent = text;
+};
 const kind = url => {
   const host = url ? new URL(url).hostname : "";
   if (/myworkdayjobs\.com$/.test(host)) return "workday";
@@ -25,7 +27,9 @@ function describePage() {
   const host = tab?.url && k !== "none" ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
   const text = {
     workday: "Workday: I fill each step by myself (panel on the page).",
-    lever: leverApp ? `Lever: ${leverApp.company}, prepared by the app.` : "Lever: I fill your details, resume and the questions I can. You press Submit.",
+    lever: leverApp
+      ? `Lever: ${leverApp.company}, prepared by the app.`
+      : "Lever: I fill your details, resume and the questions I can. You press Submit.",
     greenhouse: "Greenhouse: I fill your details, resume and the questions I can. You press Submit.",
     site: watchedSite()
       ? `${watchedSite().name}: apply there yourself, then press "I submitted this". Check the company and title below; they're recorded so the company's emails match.`
@@ -40,7 +44,8 @@ function describePage() {
   $("job").hidden = k !== "site" || Boolean(filledHere);
   if (filledHere) {
     const where = filledHere.company || new URL(filledHere.url).hostname.replace(/^www\./, "");
-    $("page").textContent = `${text}\nFilled in this tab: ${where}. Sent it? Press "I submitted this", even after the page changed.`;
+    $("page").textContent =
+      `${text}\nFilled in this tab: ${where}. Sent it? Press "I submitted this", even after the page changed.`;
   }
 }
 
@@ -53,7 +58,14 @@ $("fillPage").addEventListener("click", async () => {
   // Lever's job page has no form: its /apply page has
   if (k === "lever" && !/\/apply\/?$/.test(new URL(tab.url).pathname)) {
     const page = new URL(tab.url);
-    chrome.runtime.sendMessage({ type: "fill-lever-page", tabId: tab.id, url: `${page.origin}${page.pathname.replace(/\/$/, "")}/apply${page.search}` }, () => window.close());
+    chrome.runtime.sendMessage(
+      {
+        type: "fill-lever-page",
+        tabId: tab.id,
+        url: `${page.origin}${page.pathname.replace(/\/$/, "")}/apply${page.search}`
+      },
+      () => window.close()
+    );
     return;
   }
   try {
@@ -63,7 +75,10 @@ $("fillPage").addEventListener("click", async () => {
       await chrome.permissions.request({ origins: frameSites }).catch(() => false);
     }
     // Every frame: a frame shows the panel only when it holds the form
-    await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["common.js", "page-fill.js"] });
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: true },
+      files: ["common.js", "page-fill.js"]
+    });
     window.close();
   } catch (error) {
     say(`Can't fill this page: ${error.message}`);
@@ -72,10 +87,13 @@ $("fillPage").addEventListener("click", async () => {
 
 $("submitted").addEventListener("click", () => {
   $("submitted").disabled = true;
-  const info = $("job").hidden ? null : { company: $("jobCompany").value.trim(), title: $("jobTitle").value.trim() };
+  const info = $("job").hidden
+    ? null
+    : { company: $("jobCompany").value.trim(), title: $("jobTitle").value.trim() };
   chrome.runtime.sendMessage({ type: "tab-submitted", url: tab.url, tabId: tab.id, info }, response => {
     say(response?.result || response?.error || "The app did not answer. Is the bot running?");
-    if (!response?.result?.startsWith("✅") && !response?.result?.startsWith("✔")) $("submitted").disabled = false;
+    if (!response?.result?.startsWith("✅") && !response?.result?.startsWith("✔"))
+      $("submitted").disabled = false;
   });
 });
 
@@ -107,11 +125,12 @@ chrome.runtime.onMessage.addListener(message => {
 function load() {
   // Lever applications the app prepared (and the one in this tab)
   chrome.runtime.sendMessage({ type: "list" }, response => {
-    if (!response || response.error) return say(response?.error || "The app is not running. Open it with the desktop icon.");
+    if (!response || response.error)
+      return say(response?.error || "The app is not running. Open it with the desktop icon.");
     const lever = response.list.filter(a => a.platform !== "workday");
     readyIds = lever.filter(a => a.status !== "manual_review").map(a => a.id);
     const posting = tab?.url?.match(/lever\.co\/[^/]+\/([0-9a-f-]{36})/i)?.[1];
-    leverApp = posting ? lever.find(a => a.url.includes(posting)) ?? null : null;
+    leverApp = posting ? (lever.find(a => a.url.includes(posting)) ?? null) : null;
     describePage();
     $("fillReady").hidden = !readyIds.length;
     $("fillReady").textContent = `Fill prepared Lever jobs (${readyIds.length})`;
@@ -127,7 +146,9 @@ function load() {
   });
 }
 
-const showNothing = () => { $("nothing").hidden = !$("openNewWorkday").hidden || !$("fillReady").hidden; };
+const showNothing = () => {
+  $("nothing").hidden = !$("openNewWorkday").hidden || !$("fillReady").hidden;
+};
 
 (async () => {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -151,7 +172,10 @@ async function readPageJob() {
   if (kind(tab?.url) !== "site") return;
   try {
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["job-info.js"] });
-    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => window.__jobInfo?.() });
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => window.__jobInfo?.()
+    });
     if (!result) return;
     pageJob = result;
     $("jobCompany").value = result.company || "";
@@ -170,11 +194,26 @@ let frameSites = [];
 async function readFrameSites() {
   if (kind(tab?.url) !== "site") return;
   try {
-    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () =>
-      [...new Set([...document.querySelectorAll("iframe")]
-        .filter(f => { const r = f.getBoundingClientRect(); return r.width > 250 && r.height > 150; })
-        .map(f => { try { return new URL(f.src, location.href).origin; } catch { return ""; } })
-        .filter(o => /^https:/.test(o) && o !== location.origin))] });
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => [
+        ...new Set(
+          [...document.querySelectorAll("iframe")]
+            .filter(f => {
+              const r = f.getBoundingClientRect();
+              return r.width > 250 && r.height > 150;
+            })
+            .map(f => {
+              try {
+                return new URL(f.src, location.href).origin;
+              } catch {
+                return "";
+              }
+            })
+            .filter(o => /^https:/.test(o) && o !== location.origin)
+        )
+      ]
+    });
     frameSites = (result || []).map(origin => `${origin}/*`);
   } catch {
     // A page the extension may not read
@@ -198,7 +237,8 @@ async function showWatch() {
 $("watch").addEventListener("click", async () => {
   const site = watchedSite();
   if (!site) return;
-  if (!await chrome.permissions.request({ origins: site.origins })) return say(`Not turned on. "I submitted this" still records ${site.name} jobs.`);
+  if (!(await chrome.permissions.request({ origins: site.origins })))
+    return say(`Not turned on. "I submitted this" still records ${site.name} jobs.`);
   chrome.runtime.sendMessage({ type: "watch-on" });
   $("watch").hidden = true;
   say(`On. Reload the ${site.name} page; after you apply there, the job is recorded by itself.`);

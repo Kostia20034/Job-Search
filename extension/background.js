@@ -13,7 +13,11 @@ async function token() {
 async function api(path, options = {}) {
   const response = await fetch(`${APP}${path}`, {
     ...options,
-    headers: { "x-job-hunter-token": await token(), "content-type": "application/json", ...(options.headers || {}) }
+    headers: {
+      "x-job-hunter-token": await token(),
+      "content-type": "application/json",
+      ...(options.headers || {})
+    }
   });
   if (!response.ok) throw new Error(`App API ${path}: ${response.status}`);
   return response;
@@ -51,7 +55,12 @@ async function showTab(tab) {
 async function rememberTab(tabId, job) {
   if (!tabId || !job?.url) return;
   const { tabJobs = {} } = await chrome.storage.session.get("tabJobs");
-  tabJobs[tabId] = { url: job.url, id: job.id ?? null, company: job.company ?? null, tabKey: tabJobs[tabId]?.tabKey ?? newTabKey() };
+  tabJobs[tabId] = {
+    url: job.url,
+    id: job.id ?? null,
+    company: job.company ?? null,
+    tabKey: tabJobs[tabId]?.tabKey ?? newTabKey()
+  };
   await chrome.storage.session.set({ tabJobs });
 }
 
@@ -78,7 +87,9 @@ async function forgetTab(tabId) {
   delete tabJobs[tabId];
   await chrome.storage.session.set({ tabJobs });
 }
-chrome.tabs.onRemoved.addListener(tabId => { void forgetTab(tabId); });
+chrome.tabs.onRemoved.addListener(tabId => {
+  void forgetTab(tabId);
+});
 
 async function setStatus(text) {
   await chrome.storage.session.set({ status: text });
@@ -137,9 +148,11 @@ async function fillMany(ids) {
 
     try {
       const r = await fillApplication(id, resume);
-      lines.push(r.error
-        ? `❌ ${r.company}: ${r.error}`
-        : `${r.missing ? "✏️" : "✅"} ${r.company}: ${r.filled} filled${r.missing ? `, ${r.missing} still empty` : ""}`);
+      lines.push(
+        r.error
+          ? `❌ ${r.company}: ${r.error}`
+          : `${r.missing ? "✏️" : "✅"} ${r.company}: ${r.filled} filled${r.missing ? `, ${r.missing} still empty` : ""}`
+      );
     } catch (error) {
       lines.push(`❌ #${id}: ${error.message}`);
     }
@@ -168,25 +181,44 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const url = siteApplied ? sender.tab.url : String(message.url ?? "");
     (async () => {
       const job = Number.isInteger(tabId) ? await tabJob(tabId) : null;
-      const result = await (await api("/api/tab/submitted", { method: "POST", body: JSON.stringify({
-        url, applicationId: job?.id ?? null, jobUrl: job?.url ?? null, tabKey: job?.tabKey ?? null, info: message.info ?? null
-      }) })).json();
+      const result = await (
+        await api("/api/tab/submitted", {
+          method: "POST",
+          body: JSON.stringify({
+            url,
+            applicationId: job?.id ?? null,
+            jobUrl: job?.url ?? null,
+            tabKey: job?.tabKey ?? null,
+            info: message.info ?? null
+          })
+        })
+      ).json();
       if (/^[✅✔]/.test(result.result || "")) await forgetTab(tabId);
-      if (siteApplied) await setStatus(`${new URL(url).hostname.replace(/^www\./, "")}: ${result.result || result.error || "not recorded"}`);
+      if (siteApplied)
+        await setStatus(
+          `${new URL(url).hostname.replace(/^www\./, "")}: ${result.result || result.error || "not recorded"}`
+        );
       return result;
-    })().then(sendResponse).catch(error => sendResponse({ error: error.message }));
+    })()
+      .then(sendResponse)
+      .catch(error => sendResponse({ error: error.message }));
     return true;
   }
 
   // The user allowed Handshake or LinkedIn in the popup
   if (message.type === "watch-on") {
-    registerWatchers().then(() => sendResponse({ ok: true }), error => sendResponse({ error: error.message }));
+    registerWatchers().then(
+      () => sendResponse({ ok: true }),
+      error => sendResponse({ error: error.message })
+    );
     return true;
   }
 
   // Popup: the job last filled in a tab
   if (message.type === "tab-job") {
-    tabJob(message.tabId).then(job => sendResponse({ job })).catch(() => sendResponse({ job: null }));
+    tabJob(message.tabId)
+      .then(job => sendResponse({ job }))
+      .catch(() => sendResponse({ job: null }));
     return true;
   }
 
@@ -204,7 +236,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // the user's "Fill this page" click
   if (message.type === "open-site") {
     if (!/^https:\/\//.test(String(message.url))) return false;
-    chrome.tabs.create({ url: message.url, active: true })
+    chrome.tabs
+      .create({ url: message.url, active: true })
       .then(async tab => {
         await showTab(tab);
         await rememberTab(tab.id, { url: message.url });
@@ -216,10 +249,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   // Popup: a Lever job page; its form is one page further
-  if (message.type === "fill-lever-page" && Number.isInteger(message.tabId) && /^https:\/\/jobs(?:\.eu)?\.lever\.co\//.test(String(message.url))) {
+  if (
+    message.type === "fill-lever-page" &&
+    Number.isInteger(message.tabId) &&
+    /^https:\/\/jobs(?:\.eu)?\.lever\.co\//.test(String(message.url))
+  ) {
     fillWhenLoaded(message.tabId);
-    chrome.tabs.update(message.tabId, { url: message.url })
-      .then(() => sendResponse({ ok: true }), error => sendResponse({ error: error.message }));
+    chrome.tabs.update(message.tabId, { url: message.url }).then(
+      () => sendResponse({ ok: true }),
+      error => sendResponse({ error: error.message })
+    );
     return true;
   }
 
@@ -231,29 +270,41 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   // Workday script (content script on *.myworkdayjobs.com)
   const workday = {
-    "wd-account": () => api(`/api/workday/account?host=${encodeURIComponent(message.host)}`).then(r => r.json()),
+    "wd-account": () =>
+      api(`/api/workday/account?host=${encodeURIComponent(message.host)}`).then(r => r.json()),
     "wd-profile": () => api("/api/workday/profile").then(r => r.json()),
-    "wd-managed": () => chrome.storage.session.get("workdayTabs")
-      .then(({ workdayTabs = [] }) => ({ managed: workdayTabs.includes(sender.tab.id) })),
+    "wd-managed": () =>
+      chrome.storage.session
+        .get("workdayTabs")
+        .then(({ workdayTabs = [] }) => ({ managed: workdayTabs.includes(sender.tab.id) })),
     "wd-resume": () => resumeFile(),
-    "wd-log": () => api("/api/workday/log", {
-      method: "POST",
-      body: JSON.stringify({ url: message.url, step: message.step, fields: message.fields })
-    }).then(() => ({ ok: true })),
-    "wd-answers": () => rememberTab(sender.tab.id, { url: message.url }).then(() => api("/api/workday/answers", {
-      method: "POST",
-      body: JSON.stringify({ url: message.url, title: message.title, questions: message.questions })
-    })).then(r => r.json()),
+    "wd-log": () =>
+      api("/api/workday/log", {
+        method: "POST",
+        body: JSON.stringify({ url: message.url, step: message.step, fields: message.fields })
+      }).then(() => ({ ok: true })),
+    "wd-answers": () =>
+      rememberTab(sender.tab.id, { url: message.url })
+        .then(() =>
+          api("/api/workday/answers", {
+            method: "POST",
+            body: JSON.stringify({ url: message.url, title: message.title, questions: message.questions })
+          })
+        )
+        .then(r => r.json()),
     // Admin only: open the verification link Workday emailed after
     // Create Account in a background tab, then close it
     "wd-verify": async () => {
       const host = new URL(sender.tab.url).hostname;
-      const result = await (await api(
-        `/api/workday/verify-link?host=${encodeURIComponent(host)}&since=${Number(message.since) || 0}`
-      )).json();
+      const result = await (
+        await api(
+          `/api/workday/verify-link?host=${encodeURIComponent(host)}&since=${Number(message.since) || 0}`
+        )
+      ).json();
       if (!result.link) return result;
       const link = new URL(result.link);
-      if (link.protocol !== "https:" || link.hostname !== host) return { error: "Unexpected verification link" };
+      if (link.protocol !== "https:" || link.hostname !== host)
+        return { error: "Unexpected verification link" };
       const tab = await chrome.tabs.create({ url: link.toString(), active: false });
       await new Promise(resolve => {
         const timer = setTimeout(done, 30000);
@@ -271,10 +322,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return { verified: true };
     },
     // Confirmation after the user's Submit: matched by job URL
-    "submitted-url": () => api("/api/applications/submitted", {
-      method: "POST",
-      body: JSON.stringify({ confirmationUrl: message.url })
-    }).then(r => r.json())
+    "submitted-url": () =>
+      api("/api/applications/submitted", {
+        method: "POST",
+        body: JSON.stringify({ confirmationUrl: message.url })
+      }).then(r => r.json())
   }[message.type];
 
   if (workday && sender.tab && /\.myworkdayjobs\.com$/.test(new URL(sender.tab.url).hostname)) {
@@ -289,42 +341,88 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const page = {
     "pg-profile": () => api("/api/workday/profile").then(r => r.json()),
     "pg-resume": () => resumeFile(),
-    "pg-answers": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/answers", {
-      method: "POST",
-      body: JSON.stringify({ url: message.url, title: message.title, questions: message.questions, ref })
-    })).then(r => r.json()).then(async result => {
-      // "I submitted this" then means this job, not the page that led here
-      if (result.id && /^https:\/\/(?:(?:job-)?boards(?:\.eu)?\.greenhouse\.io|jobs(?:\.eu)?\.lever\.co)\//.test(message.url)) {
-        await rememberTab(sender.tab.id, { url: message.url, id: result.id, company: result.company });
-      }
-      return result;
-    }),
-    "pg-cover": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/cover-letter", {
-      method: "POST",
-      body: JSON.stringify({ url: message.url, title: message.title, ref })
-    })).then(r => r.json()),
-    "pg-log": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/log", {
-      method: "POST",
-      body: JSON.stringify({ url: message.url, fields: message.fields, ref })
-    })).then(() => ({ ok: true })),
-    "pg-report": () => api("/api/page/report", {
-      method: "POST",
-      body: JSON.stringify({ url: message.url, id: message.id, fields: message.fields, unseen: message.unseen, finished: message.finished, structure: message.structure })
-    }).then(r => r.json()),
-    "pg-submitted": () => tabRef(sender.tab.id, message.url).then(ref => api("/api/page/submitted", {
-      method: "POST",
-      body: JSON.stringify({ url: message.url, ref })
-    })).then(r => r.json())
+    "pg-answers": () =>
+      tabRef(sender.tab.id, message.url)
+        .then(ref =>
+          api("/api/page/answers", {
+            method: "POST",
+            body: JSON.stringify({
+              url: message.url,
+              title: message.title,
+              questions: message.questions,
+              ref
+            })
+          })
+        )
+        .then(r => r.json())
+        .then(async result => {
+          // "I submitted this" then means this job, not the page that led here
+          if (
+            result.id &&
+            /^https:\/\/(?:(?:job-)?boards(?:\.eu)?\.greenhouse\.io|jobs(?:\.eu)?\.lever\.co)\//.test(
+              message.url
+            )
+          ) {
+            await rememberTab(sender.tab.id, { url: message.url, id: result.id, company: result.company });
+          }
+          return result;
+        }),
+    "pg-cover": () =>
+      tabRef(sender.tab.id, message.url)
+        .then(ref =>
+          api("/api/page/cover-letter", {
+            method: "POST",
+            body: JSON.stringify({ url: message.url, title: message.title, ref })
+          })
+        )
+        .then(r => r.json()),
+    "pg-log": () =>
+      tabRef(sender.tab.id, message.url)
+        .then(ref =>
+          api("/api/page/log", {
+            method: "POST",
+            body: JSON.stringify({ url: message.url, fields: message.fields, ref })
+          })
+        )
+        .then(() => ({ ok: true })),
+    "pg-report": () =>
+      api("/api/page/report", {
+        method: "POST",
+        body: JSON.stringify({
+          url: message.url,
+          id: message.id,
+          fields: message.fields,
+          unseen: message.unseen,
+          finished: message.finished,
+          structure: message.structure
+        })
+      }).then(r => r.json()),
+    "pg-submitted": () =>
+      tabRef(sender.tab.id, message.url)
+        .then(ref =>
+          api("/api/page/submitted", {
+            method: "POST",
+            body: JSON.stringify({ url: message.url, ref })
+          })
+        )
+        .then(r => r.json())
   }[message.type];
 
   // Greenhouse form (greenhouse-fill.js, also inside a company page's
   // frame): what the app prepared, and the thanks after Submit
-  const greenhouseFrame = (() => { try { return /^(?:job-)?boards(?:\.eu)?\.greenhouse\.io$/.test(new URL(sender.url).hostname); } catch { return false; } })();
+  const greenhouseFrame = (() => {
+    try {
+      return /^(?:job-)?boards(?:\.eu)?\.greenhouse\.io$/.test(new URL(sender.url).hostname);
+    } catch {
+      return false;
+    }
+  })();
   if (greenhouseFrame && sender.tab && message.type === "gh-data") {
     api(`/api/greenhouse/data?url=${encodeURIComponent(sender.url)}`)
       .then(r => r.json())
       .then(async data => {
-        if (data?.id) await rememberTab(sender.tab.id, { url: sender.url, id: data.id, company: data.company });
+        if (data?.id)
+          await rememberTab(sender.tab.id, { url: sender.url, id: data.id, company: data.company });
         return data;
       })
       .then(sendResponse)
@@ -345,7 +443,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Any filler: answers the user typed where the extension left a
   // question empty (learned by the app for next time)
   if (message.type === "learn" && sender.tab) {
-    api("/api/learn", { method: "POST", body: JSON.stringify({ url: message.url, answers: message.answers }) })
+    api("/api/learn", {
+      method: "POST",
+      body: JSON.stringify({ url: message.url, answers: message.answers })
+    })
       .then(r => r.json())
       .then(result => sendResponse(result))
       .catch(error => sendResponse({ error: error.message }));
@@ -365,8 +466,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const jobs = message.next
         ? await (await api(`/api/workday/next?limit=${message.next}`, { method: "POST" })).json()
         : message.urls
-          .filter(url => { try { return new URL(url).hostname.endsWith(".myworkdayjobs.com"); } catch { return false; } })
-          .map(url => ({ url }));
+            .filter(url => {
+              try {
+                return new URL(url).hostname.endsWith(".myworkdayjobs.com");
+              } catch {
+                return false;
+              }
+            })
+            .map(url => ({ url }));
       // Tabs the extension opened may be clicked through (Apply, Sign In)
       const { workdayTabs = [] } = await chrome.storage.session.get("workdayTabs");
       // One job from Apply opens in front; a batch opens behind
@@ -378,9 +485,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         workdayTabs.push(tab.id);
       }
       await chrome.storage.session.set({ workdayTabs: workdayTabs.slice(-50) });
-      await setStatus(jobs.length
-        ? `Opened ${jobs.length} Workday job(s). In each tab: Apply → Apply Manually; the extension fills each step.`
-        : "No new Workday jobs.");
+      await setStatus(
+        jobs.length
+          ? `Opened ${jobs.length} Workday job(s). In each tab: Apply → Apply Manually; the extension fills each step.`
+          : "No new Workday jobs."
+      );
     })().catch(error => setStatus(`Error: ${error.message}`));
     sendResponse({ started: true });
     return false;
@@ -406,7 +515,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }).catch(() => null);
         id = response ? (await response.json()).id : null;
         if (!id) {
-          await setStatus("Submitted a job the app does not know. Add it in the app: Applications → 'Applied to jobs without the app?'.");
+          await setStatus(
+            "Submitted a job the app does not know. Add it in the app: Applications → 'Applied to jobs without the app?'."
+          );
           return;
         }
       }
@@ -429,8 +540,13 @@ function fillWhenLoaded(tabId) {
     clearTimeout(timer);
     chrome.tabs.onUpdated.removeListener(listener);
     // Ashby draws the form after load
-    setTimeout(() => chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["common.js", "page-fill.js"] })
-      .catch(error => console.warn("Fill this page failed:", error.message)), 2500);
+    setTimeout(
+      () =>
+        chrome.scripting
+          .executeScript({ target: { tabId, allFrames: true }, files: ["common.js", "page-fill.js"] })
+          .catch(error => console.warn("Fill this page failed:", error.message)),
+      2500
+    );
   }
   chrome.tabs.onUpdated.addListener(listener);
 }
@@ -443,10 +559,17 @@ function fillWhenLoaded(tabId) {
 const WATCHED = { handshake: "https://*.joinhandshake.com/*", linkedin: "https://www.linkedin.com/*" };
 async function registerWatchers() {
   for (const [id, origin] of Object.entries(WATCHED)) {
-    if ((await chrome.scripting.getRegisteredContentScripts({ ids: [id] })).length) await chrome.scripting.unregisterContentScripts({ ids: [id] });
-    if (!await chrome.permissions.contains({ origins: [origin] })) continue;
-    await chrome.scripting.registerContentScripts([{ id, matches: [origin], js: ["job-info.js", "applied-watch.js"], runAt: "document_idle" }]);
+    if ((await chrome.scripting.getRegisteredContentScripts({ ids: [id] })).length)
+      await chrome.scripting.unregisterContentScripts({ ids: [id] });
+    if (!(await chrome.permissions.contains({ origins: [origin] }))) continue;
+    await chrome.scripting.registerContentScripts([
+      { id, matches: [origin], js: ["job-info.js", "applied-watch.js"], runAt: "document_idle" }
+    ]);
   }
 }
-chrome.runtime.onStartup.addListener(() => { registerWatchers().catch(() => {}); });
-chrome.runtime.onInstalled.addListener(() => { registerWatchers().catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => {
+  registerWatchers().catch(() => {});
+});
+chrome.runtime.onInstalled.addListener(() => {
+  registerWatchers().catch(() => {});
+});
