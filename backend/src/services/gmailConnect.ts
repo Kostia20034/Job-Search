@@ -1,3 +1,10 @@
+/*
+ * Connecting Gmail
+ *
+ * In plain words: opens Google's own sign-in page, so the user can allow the app to read email.
+ * The app never sees the Google password, and the user can disconnect at any time.
+ */
+
 import { createServer, type Server } from "node:http";
 import { randomBytes } from "node:crypto";
 import { writeEnv } from "../api/keysApi.js";
@@ -5,17 +12,19 @@ import { gmailClient, gmailConnected, accessToken, get } from "./gmailCodes.js";
 
 // Settings → "Connect Gmail": Google's own sign-in page, read-only
 // access. The key Google gives back (GMAIL_REFRESH_TOKEN) is saved only
-// in this computer's backend/.env. Used for verification codes and
+// in this computer's backend/.env. Used for Workday's verification links and
 // company replies (gmailCodes.ts, gmailResponses.ts); never to send,
 // change or delete email.
 
 const SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
+// The short page the browser shows after signing in
 const PAGE = (text: string) => `<!doctype html><meta charset="utf-8"><title>CS Basher</title>
 <body style="font:16px system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0"><p>${text}</p></body>`;
 
 let waiting: Server | null = null;
 let connectedEmail: string | null = null;
 
+// Is Gmail connected, and with which address?
 export async function gmailStatus() {
   const available = Boolean(gmailClient());
   const connected = gmailConnected();

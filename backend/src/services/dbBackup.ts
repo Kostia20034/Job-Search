@@ -1,3 +1,9 @@
+/*
+ * Daily backup
+ *
+ * In plain words: makes a copy of the whole database once a day and keeps the last 14.
+ */
+
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, unlink } from "node:fs/promises";
@@ -25,6 +31,7 @@ export function pgDump(): string {
   return "pg_dump";
 }
 
+// Today's date as 2026-12-23, used in the file name
 const today = () => new Date().toLocaleDateString("en-CA");
 
 // Makes today's backup unless it exists; returns its file name

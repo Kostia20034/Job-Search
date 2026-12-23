@@ -1,3 +1,9 @@
+/*
+ * Buttons on an application
+ *
+ * In plain words: what happens when the user presses "I sent it" or "It wasn't sent".
+ */
+
 import { pool } from "../database/connection.js";
 
 // What the app does with an application when the user presses a button

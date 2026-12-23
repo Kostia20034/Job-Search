@@ -1,10 +1,16 @@
+/*
+ * Reading emails from Gmail
+ *
+ * In plain words: only when the user connected Gmail, and never more than reading. This file gets
+ * emails from Google and finds the link Workday sends to confirm a new account.
+ */
+
 import "dotenv/config";
 import { SHARED_GOOGLE_CLIENT } from "../config/googleClient.js";
 
-// Reads emailed verification codes and Workday account verification
-// links from the user's Gmail (read-only access), for users who
-// connected Gmail in Settings (gmailConnect.ts); others type codes in
-// the app. Codes are never
+// Reads Workday account verification links from the user's Gmail
+// (read-only access), for users who connected Gmail in Settings
+// (gmailConnect.ts); others open the link themselves. Links are never
 // logged or stored; message IDs are kept in memory so one email
 // is not used twice.
 
@@ -14,8 +20,10 @@ const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 const POLL_MS = 10 * 1000;
 const WAIT_MS = 2 * 60 * 1000;
 
+// The content of an email, as plain text and as a web page
 export type Email = { text: string; html: string };
 
+// Which emails to look for, and what to take from them
 export type CodeSource = {
   // Gmail search, e.g. "from:greenhouse-mail.io"
   query: string;
@@ -69,6 +77,7 @@ export function gmailConnected(): boolean {
   return Boolean(gmailClient() && process.env.GMAIL_REFRESH_TOKEN);
 }
 
+// Google's short-lived pass for reading the mailbox
 export async function accessToken(): Promise<string> {
   const response = await fetch(TOKEN_URL, {
     method: "POST",
@@ -99,8 +108,10 @@ export async function accessToken(): Promise<string> {
 // 429 above it: wait (a little over a minute in all) and go on
 const QUOTA_WAITS_MS = [5000, 10000, 20000, 30000];
 
+// Google said "too many requests, wait a minute"
 export class GmailQuotaError extends Error {}
 
+// Asks Gmail for something; waits and tries again when Gmail is busy
 export async function get<T>(token: string, path: string, waits = QUOTA_WAITS_MS): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(`${API}${path}`, {
@@ -125,6 +136,7 @@ export async function get<T>(token: string, path: string, waits = QUOTA_WAITS_MS
   }
 }
 
+// One part of an email (emails are often split into several)
 export type Part = {
   mimeType?: string;
   headers?: { name: string; value: string }[];

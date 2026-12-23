@@ -1,3 +1,10 @@
+/*
+ * Collecting job descriptions
+ *
+ * In plain words: downloads the descriptions of the newest jobs ahead of time, politely and with
+ * pauses, so they are ready when the user opens a job.
+ */
+
 import { pool } from "../database/connection.js";
 import { updateJobDescription, markDescriptionFailed } from "../database/jobRepository.js";
 import { ELIGIBLE_JOB_SQL, NEW_JOB_SQL } from "../filters/eligibility.js";
@@ -10,6 +17,7 @@ import { fetchJobDescription } from "../fetchers/jobDescriptionFetcher.js";
 
 const TIMEOUT = 15000;
 
+// Gives up on work that takes too long
 async function withTimeout<T>(work: Promise<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<never>((_, reject) => {
@@ -31,6 +39,7 @@ export function serverOf(url: string): string {
   );
 }
 
+// Downloads the missing descriptions, newest jobs first
 export async function fetchCandidateDescriptions(limit = 80): Promise<{ saved: number; failed: number }> {
   const { rows } = await pool.query(`
     SELECT j.id, j.application_url

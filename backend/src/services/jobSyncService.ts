@@ -1,3 +1,9 @@
+/*
+ * Bringing the job list up to date
+ *
+ * In plain words: downloads the public job lists, saves the open jobs and removes the closed ones.
+ */
+
 import { fetchJobs } from "../fetchers/githubFetcher.js";
 import { JOB_SOURCES } from "../config/sources.js";
 import { prepareJobs } from "../transformers/prepareJobs.js";
@@ -5,6 +11,7 @@ import { saveJobs, deleteJob, deleteInactiveJobs } from "../database/jobReposito
 
 import type { SourceFeed } from "../models/StoredJob.js";
 
+// When one list can't be read, the other one is still updated
 export async function syncJobs(): Promise<void> {
   let successfulFeeds = 0;
 

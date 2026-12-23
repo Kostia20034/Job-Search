@@ -1,12 +1,20 @@
+/*
+ * Finding answers from companies
+ *
+ * In plain words: looks through the user's email for replies to applications and sorts them:
+ * received, test, interview, rejection or offer. The emails themselves are never saved.
+ */
+
 import { pool } from "../database/connection.js";
 import { accessToken, get, emailContent, gmailConnected, GmailQuotaError, type Part } from "./gmailCodes.js";
 import { notify } from "./notify.js";
 
-// Admin-only, read-only: finds company replies to submitted
-// applications in the admin's Gmail and classifies them. Only the
+// Read-only, and only with Gmail connected: finds company replies to
+// submitted applications in the user's Gmail and classifies them. Only the
 // label and date are kept (and for a test, its deadline); email
 // content, subjects and links are never stored or logged.
 
+// What a company's email can mean
 export type Outcome =
   "confirmation" | "next_step" | "assessment" | "interview" | "rejected" | "offer" | "unknown";
 
@@ -14,6 +22,7 @@ export type Outcome =
 // email again (from the first submission) and corrects stored labels
 const RULES_VERSION = 4;
 
+// One reply, as it is remembered
 export type Reply = {
   messageId: string;
   receivedAt: Date;
@@ -31,6 +40,7 @@ export type Reply = {
   deadline: Date | null;
 };
 
+// One application that was sent
 type Submission = { id: number; company_name: string; title: string; submitted_at: Date; via: string | null };
 
 // Sites that send mail for many companies: the company is found in
@@ -93,6 +103,7 @@ function says(text: string, pattern: RegExp): boolean {
 const TEST_WORDS =
   /online assessment|coding (?:challenge|assessment|test)|take.home|technical (?:assessment|challenge|test)/i;
 
+// Decides what an email means by looking for typical phrases (no AI)
 export function classify(text: string): Outcome {
   const outcome = RULES.find(([, pattern]) => says(text, pattern))?.[0] ?? "unknown";
   if ((outcome === "confirmation" || outcome === "unknown") && says(text, TEST_WORDS)) {
@@ -114,6 +125,7 @@ const normalize = (name: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
+// For reading dates such as "by Dec 23" and "within five days"
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const NUMBER_WORDS: Record<string, number> = {
   one: 1,
@@ -204,6 +216,7 @@ export function assessmentDeadline(text: string, receivedAt: Date): Date | null 
   return null;
 }
 
+// One line from the top of an email, such as the sender or subject
 function header(part: Part, name: string): string {
   return part.headers?.find(h => h.name.toLowerCase() === name)?.value ?? "";
 }
@@ -372,6 +385,7 @@ const RANK: Record<string, number> = {
   offer: 5
 };
 
+// What a check found
 export type CheckResult = {
   checked: number;
   // Replies that changed a submission's outcome, and rejections,
@@ -420,6 +434,7 @@ async function markSentFromEmail(applicationId: number, receivedAt: Date): Promi
 // email_replies and updates submissions.outcome. One check at a time: the
 // button during a scheduled check waits for that one.
 let checking: Promise<CheckResult> | null = null;
+// Checks for replies now. When a check is already running, its result is shared.
 export function checkReplies(): Promise<CheckResult> {
   checking ??= readReplies()
     .then(
@@ -441,6 +456,7 @@ export function checkReplies(): Promise<CheckResult> {
 // When the email was last checked, and why that failed (shown on Today)
 export type EmailCheck = { at: string; problem: string | null };
 
+// Remembers when email was last checked, and what went wrong
 async function saveCheck(problem: string | null): Promise<void> {
   await pool
     .query(
@@ -453,11 +469,13 @@ async function saveCheck(problem: string | null): Promise<void> {
     .catch(error => console.error("Could not save the email check:", error.message));
 }
 
+// When email was last checked
 export async function lastEmailCheck(): Promise<EmailCheck | null> {
   return (await pool.query(`SELECT value FROM settings WHERE name = 'email_check'`)).rows[0]?.value ?? null;
 }
 
 const CHECK_EVERY_MS = 2 * 60 * 60_000;
+// True when the last check is too long ago
 export const emailCheckDue = (last: string | null, now = Date.now()) =>
   !last || now - new Date(last).getTime() >= CHECK_EVERY_MS;
 
@@ -480,6 +498,7 @@ export function scheduleEmailChecks(): void {
   }, 60_000);
 }
 
+// The check itself: find new emails, sort them and update the applications
 async function readReplies(): Promise<CheckResult> {
   // Added after the table: an install updated without setup gets it here
   await pool.query(`ALTER TABLE email_replies ADD COLUMN IF NOT EXISTS deadline TIMESTAMPTZ`);

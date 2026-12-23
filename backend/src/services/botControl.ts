@@ -1,3 +1,9 @@
+/*
+ * The Restart button
+ *
+ * In plain words: stops the app; the start script notices this and starts it again at once.
+ */
+
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -11,6 +17,7 @@ type Result = { ok: boolean; message: string };
 let byLoop: Promise<boolean> | null = null;
 export const startedByLoop = () => (byLoop ??= checkLoop());
 
+// Looks at which program started this one
 async function checkLoop(): Promise<boolean> {
   // Mac and Linux: start-bot.sh says so
   if (process.platform !== "win32") return process.env.JH_LOOP === "1";
@@ -29,6 +36,7 @@ async function checkLoop(): Promise<boolean> {
 // wait 10 seconds after any other exit, e.g. a crash)
 const RESTART_NOW = 75;
 
+// Restarts the app, unless nothing is there to start it again
 export async function restartBot(): Promise<Result> {
   if (!(await startedByLoop())) {
     return {

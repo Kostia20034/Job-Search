@@ -1,3 +1,10 @@
+/*
+ * Opening the app on a phone
+ *
+ * In plain words: uses Tailscale, a private network between the user's own devices, so the phone
+ * can reach the app and nobody else can.
+ */
+
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { pool } from "../database/connection.js";
@@ -16,6 +23,7 @@ const PORT = Number(process.env.EXTENSION_API_PORT || 4317);
 // The PC's Tailscale name, once phone access is on (settings table)
 let phoneHost: string | null = null;
 
+// Reads the saved phone address when the app starts
 export async function loadPhoneHost(): Promise<void> {
   const result = await pool.query(`SELECT value FROM settings WHERE name = 'phone_host'`).catch(() => null);
   const value = result?.rows[0]?.value;
@@ -27,6 +35,7 @@ export function isPhoneHost(host: string): boolean {
   return phoneHost !== null && (host === phoneHost || host === `${phoneHost}:443`);
 }
 
+// Runs the Tailscale program and returns what it said
 function tailscale(args: string[], timeout = 20000): Promise<{ ok: boolean; out: string }> {
   const bin = existsSync(WINDOWS_PATH) ? WINDOWS_PATH : existsSync(MAC_PATH) ? MAC_PATH : "tailscale";
   return new Promise(resolve => {
@@ -36,6 +45,7 @@ function tailscale(args: string[], timeout = 20000): Promise<{ ok: boolean; out:
   });
 }
 
+// How far the phone setup is
 export type PhoneStatus = {
   installed: boolean;
   signedIn: boolean;
@@ -44,6 +54,7 @@ export type PhoneStatus = {
   message?: string;
 };
 
+// Is Tailscale installed, signed in and switched on for the app?
 export async function phoneStatus(): Promise<PhoneStatus> {
   const status = await tailscale(["status", "--json"], 8000);
   if (!status.ok && /ENOENT|not recognized|not found/i.test(status.out || "ENOENT")) {

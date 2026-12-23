@@ -1,3 +1,10 @@
+/*
+ * Which version is installed
+ *
+ * In plain words: tells which version of the app is running, so it can be compared with the newest
+ * one.
+ */
+
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -6,6 +13,7 @@ import { existsSync, readFileSync } from "node:fs";
 // A copy from a ZIP that was never updated has no known version.
 export const INSTALLED_VERSION_FILE = ".installed-version";
 
+// The installed version, or null when it isn't known
 export function installedVersion(): string | null {
   try {
     if (existsSync("../.git"))

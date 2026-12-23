@@ -1,3 +1,10 @@
+/*
+ * Looking for new jobs every two hours
+ *
+ * In plain words: downloads the job lists and the descriptions of new jobs, by itself or when the
+ * user presses the button.
+ */
+
 import { pool } from "../database/connection.js";
 import { syncJobs } from "./jobSyncService.js";
 import { countJobsSeenSince } from "../database/jobRepository.js";
@@ -12,11 +19,14 @@ import { routineStep } from "./runProgress.js";
 
 export const JOB_CHECK_EVERY_MS = 2 * 60 * 60 * 1000;
 
+// When the last check ran and what it found
 export type JobCheck = { at: string; jobsFound: number | null; problem: string | null };
 
+// True when the last check is too long ago
 export const jobCheckDue = (last: string | null, now = Date.now()) =>
   !last || now - new Date(last).getTime() >= JOB_CHECK_EVERY_MS;
 
+// The last check, for the Today screen
 export async function lastJobCheck(): Promise<JobCheck | null> {
   const row = (
     await pool.query(`SELECT value FROM settings WHERE name = 'job_check'`).catch(() => ({ rows: [] }))
@@ -25,6 +35,7 @@ export async function lastJobCheck(): Promise<JobCheck | null> {
 }
 
 let running = false;
+// True while a check is running
 export const jobCheckRunning = () => running;
 
 // One check at a time, whoever started it; false when one was running

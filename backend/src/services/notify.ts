@@ -1,3 +1,10 @@
+/*
+ * Notifications on the phone
+ *
+ * In plain words: sends short messages to the user's phone, such as "3 new jobs" or "a company
+ * replied".
+ */
+
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import webpush from "web-push";
@@ -12,6 +19,7 @@ export type NotificationKind = "morning" | "reply";
 
 const SQL_FILE = fileURLToPath(new URL("../../sql/notifications.sql", import.meta.url));
 
+// Creates the tables for notifications when they don't exist yet
 export async function ensureNotifications(): Promise<void> {
   await pool.query(await readFile(SQL_FILE, "utf8"));
 }
@@ -27,10 +35,12 @@ async function vapid(): Promise<{ publicKey: string; privateKey: string }> {
   return { publicKey, privateKey };
 }
 
+// The key a phone needs to accept messages from this app
 export async function pushPublicKey(): Promise<string> {
   return (await vapid()).publicKey;
 }
 
+// Remembers a phone that turned notifications on
 export async function addPushSubscription(input: any): Promise<{ ok: boolean }> {
   const endpoint = String(input?.endpoint ?? "");
   const keys = input?.keys;
@@ -46,11 +56,13 @@ export async function addPushSubscription(input: any): Promise<{ ok: boolean }> 
   return { ok: true };
 }
 
+// Forgets a phone that turned them off
 export async function removePushSubscription(endpoint: string): Promise<{ ok: boolean }> {
   await pool.query(`DELETE FROM push_subscriptions WHERE endpoint = $1`, [endpoint]);
   return { ok: true };
 }
 
+// The newest messages, for the phone screen
 export async function listNotifications(limit = 50) {
   return (
     await pool.query(

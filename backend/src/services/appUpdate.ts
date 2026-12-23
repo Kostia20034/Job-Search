@@ -1,3 +1,10 @@
+/*
+ * The Update button
+ *
+ * In plain words: downloads the newest version of the app and installs it. The user's own files
+ * (profile, answers, keys, resume) are never touched.
+ */
+
 import { exec } from "node:child_process";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
@@ -33,10 +40,13 @@ const KEEP = [
 ];
 
 type UpdateState = { running: boolean; step: string; message: string; finishedAt: string | null };
+// How the update is going, for the Settings screen
 const state: UpdateState = { running: false, step: "", message: "", finishedAt: null };
 
+// True for a developer's copy, which is updated with git
 const isClone = () => existsSync(path.join(ROOT, ".git"));
 
+// The newest published version
 async function latestVersion(): Promise<string> {
   const response = await fetch(`https://api.github.com/repos/${REPO}/commits/${BRANCH}`, {
     headers: { accept: "application/vnd.github+json", "user-agent": "cs-basher-update" },
@@ -54,6 +64,7 @@ async function cloneBehind(): Promise<boolean> {
   return Number(stdout.trim()) > 0;
 }
 
+// Is there something newer? Shown in Settings.
 export async function updateStatus() {
   const current = installedVersion();
   try {
@@ -72,6 +83,7 @@ export async function updateStatus() {
   }
 }
 
+// Starts the update and returns at once; the Settings screen follows the progress
 export async function startUpdate(restart: () => Promise<{ ok: boolean; message: string }>) {
   if (state.running) return { ok: false, message: "An update is already running." };
   if (isClone()) {
@@ -92,11 +104,13 @@ export async function startUpdate(restart: () => Promise<{ ok: boolean; message:
   return { ok: true, message: "Updating… this takes a few minutes." };
 }
 
+// Ends the update with a message for the user
 function finish(message: string) {
   Object.assign(state, { running: false, step: "", message, finishedAt: new Date().toISOString() });
   console.log(`Update: ${message}`);
 }
 
+// Notes what the update is doing now
 const step = (text: string) => {
   state.step = text;
   console.log(`Update: ${text}`);
@@ -121,6 +135,7 @@ export async function copyOver(from: string, to: string, relative = ""): Promise
   return copied;
 }
 
+// The update itself: download, copy, install, restart
 async function doUpdate(restart: () => Promise<{ ok: boolean; message: string }>) {
   step("Checking the newest version");
   const latest = await latestVersion();
