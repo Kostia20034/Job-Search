@@ -1,3 +1,10 @@
+/*
+ * The installer
+ *
+ * In plain words: prepares a new computer to run the app. It creates the database, the settings
+ * file, the website and the desktop icon. Running it a second time is safe.
+ */
+
 import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -16,9 +23,11 @@ import { sqlFiles } from "./database/sqlFiles.js";
 // --no-shortcuts the Windows shortcuts). Never overwrites .env values or profile.json, and never
 // prints secrets. See SETUP.md.
 
+// Messages for the person installing: something is done, or something is left for them to do
 const ok = (text: string) => console.log(`✅ ${text}`);
 const todo = (text: string) => console.log(`👉 ${text}`);
 
+// Runs a command and shows its output on the screen
 function run(command: string, cwd = ".") {
   execSync(command, { cwd, stdio: "inherit" });
 }
@@ -230,6 +239,7 @@ async function createMacApp() {
 // Kept from the app's old name: a second login shortcut would start the bot twice
 const STARTUP_LINK = "AI Job Hunter Bot.lnk";
 
+// Makes the app start at login and adds its desktop icon
 async function createShortcuts() {
   if (process.platform === "darwin") return createMacApp();
   if (process.platform !== "win32") {
@@ -259,6 +269,7 @@ async function createShortcuts() {
   ok('Desktop icon "CS Basher" opens the app');
 }
 
+// All setup steps, in order
 async function main() {
   checkTools();
   await prepareEnv();

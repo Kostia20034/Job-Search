@@ -1,3 +1,11 @@
+/*
+ * The starting point of the app
+ *
+ * In plain words: this is the first file that runs. It switches everything on: the website you
+ * see, the regular checks for new jobs and email replies, the morning phone note and the daily
+ * backup. The work itself is done in the other files.
+ */
+
 import "dotenv/config";
 import { applicationAction } from "./services/applicationActions.js";
 import { scheduleDaily } from "./scheduler.js";
@@ -49,6 +57,7 @@ async function morningNote() {
   );
 }
 
+// Switches the parts on one by one, in the order they need each other
 async function main() {
   // The job filter function and default filters (Today's filter bar)
   await ensureJobFilters();

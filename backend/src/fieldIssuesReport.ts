@@ -1,3 +1,10 @@
+/*
+ * Report: questions the app missed
+ *
+ * In plain words: a tool for the developer. It lists the form fields the app could not fill, most
+ * frequent first, so the most useful fix comes first.
+ */
+
 import { writeFile } from "node:fs/promises";
 
 import { pool } from "./database/connection.js";
@@ -7,6 +14,7 @@ import { pool } from "./database/connection.js";
 //   npm run issues -- 2026-12-12   since a date (e.g. the last fix)
 // Writes logs/field-issues.md as well.
 
+// Why a field was missed, in words
 const REASON: Record<string, string> = {
   user_filled: "user filled it by hand",
   empty_after_fill: "still empty after filling",
@@ -17,6 +25,7 @@ const REASON: Record<string, string> = {
   missing_after_verify: "empty at verification"
 };
 
+// Reads the missed fields from the database, groups them and writes the report
 async function main() {
   const since = process.argv[2] ?? new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
 

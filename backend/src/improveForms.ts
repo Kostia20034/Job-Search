@@ -1,3 +1,10 @@
+/*
+ * Tool: improve the form filler with AI, safely
+ *
+ * In plain words: a tool for the developer. An AI assistant suggests fixes in a separate copy of
+ * the code, this script tests them, and a person decides whether to use them.
+ */
+
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -23,6 +30,7 @@ const SUMMARY = path.resolve("logs", "improve.md");
 const ROUNDS = 2;
 const CLAUDE_MINUTES = 45;
 
+// Runs a git command (git keeps the history of the code) and returns its output
 const git = (args: string[], cwd = REPO) =>
   execFileSync("git", args, {
     cwd,
@@ -53,6 +61,7 @@ export function cleanEnv(envFile: string, env: NodeJS.ProcessEnv): NodeJS.Proces
 }
 const ENV = cleanEnv(existsSync(".env") ? readFileSync(".env", "utf8") : "", process.env);
 
+// Runs another program with a time limit
 function run(
   command: string,
   args: string[],
@@ -98,6 +107,7 @@ function run(
 const npm = (args: string[], minutes = 15) =>
   run("npm", args, path.join(COPY, "backend"), { shell: true, minutes });
 
+// The task, as given to the AI
 const PROMPT = `Improve the Chrome extension's form filler ("Fill this page").
 
 Read first: backend/logs/fill-report.md (what was missed on real forms), backend/logs/replay.md
@@ -121,6 +131,7 @@ Check with exactly these commands, from the folder you start in:
 The replay has no site code: a list that opens on a click has no choices there.
 Don't commit. End with a short plain-language summary: what you fixed, which sites it helps, what you left and why.`;
 
+// Gives the AI the task, to work on in the separate copy
 async function askClaude(prompt: string) {
   const [command, ...before] = (process.env.CLAUDE_COMMAND || "claude").split(" ") as [string, ...string[]];
   return run(
@@ -165,6 +176,7 @@ async function check(): Promise<{ problem: string; replay: string }> {
   };
 }
 
+// A fresh separate copy of the code, with the saved forms and reports to learn from
 async function makeCopy() {
   if (!(await keepWork()))
     throw new Error(`Could not save the changes in ${COPY}. Move that folder away, then try again.`);
@@ -216,6 +228,7 @@ async function dropCopy() {
   git(["worktree", "prune"]);
 }
 
+// True when an improved version is ready and nobody has decided on it yet
 const waiting = () => {
   try {
     return git(["rev-list", "--count", `HEAD..${BRANCH}`]) !== "0";
@@ -224,12 +237,14 @@ const waiting = () => {
   }
 };
 
+// When the newest form was saved
 async function newestForm(): Promise<number> {
   const dir = path.resolve("logs", "forms");
   const names = await readdir(dir).catch(() => [] as string[]);
   return Math.max(0, ...(await Promise.all(names.map(async n => (await stat(path.join(dir, n))).mtimeMs))));
 }
 
+// Shows the summary and asks the developer: use it, throw it away or decide later
 async function decide() {
   console.log(`\n${"=".repeat(60)}\n${await readFile(SUMMARY, "utf8")}\n${"=".repeat(60)}`);
   if (!process.stdin.isTTY) {
@@ -258,6 +273,7 @@ async function decide() {
   } else console.log("Kept for later: run this again to decide.");
 }
 
+// One full round: check for new forms, improve, test, then ask
 async function main() {
   if (waiting()) return decide();
 

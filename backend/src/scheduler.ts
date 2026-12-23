@@ -1,3 +1,10 @@
+/*
+ * The daily alarm clock
+ *
+ * In plain words: runs one task a day at a set time (the 8:00 phone note), also when the computer
+ * was asleep or switched off at that moment.
+ */
+
 import fs from "node:fs";
 import path from "node:path";
 
@@ -61,6 +68,7 @@ function localDate(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+// The day the task last ran, or null when it never did
 function lastRunDate(stateFile: string): string | null {
   try {
     return fs.readFileSync(stateFile, "utf8").trim();
@@ -69,6 +77,7 @@ function lastRunDate(stateFile: string): string | null {
   }
 }
 
+// Remembers that the task ran on this day
 function saveRunDate(stateFile: string, date: string): void {
   try {
     fs.mkdirSync(path.dirname(stateFile), { recursive: true });

@@ -1,3 +1,10 @@
+/*
+ * Report: how well forms were filled
+ *
+ * In plain words: a tool for the developer. It prints how many fields the app filled by itself on
+ * real application forms.
+ */
+
 import { mkdir, writeFile } from "node:fs/promises";
 
 import { pool } from "./database/connection.js";

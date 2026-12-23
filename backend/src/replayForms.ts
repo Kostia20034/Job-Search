@@ -1,3 +1,11 @@
+/*
+ * Tool: try the form filler on saved forms
+ *
+ * In plain words: a tool for the developer. It fills old forms again with made-up details and
+ * compares the previous code with the new code, to be sure that a change made things better, not
+ * worse.
+ */
+
 import { execFileSync } from "node:child_process";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -50,6 +58,7 @@ export function parseForm(source: string): { url: string; body: Node } {
   return { url: lines[0]!.trim(), body: root.children[0] as Node };
 }
 
+// A made-up applicant, so no real personal details are used
 const PROFILE = {
   firstName: "Testfirst",
   lastName: "Testlast",
@@ -92,6 +101,7 @@ type Result = {
   error?: string;
 };
 
+// Fills one saved form in a hidden test browser and notes what happened to each field
 async function replay(
   browser: Browser,
   form: { url: string; body: Node },
@@ -242,8 +252,10 @@ async function replay(
   }
 }
 
+// The scripts being compared
 const FILES = ["extension/common.js", "extension/page-fill.js"];
 const REPO = path.resolve("..");
+// How many questions the form has
 const total = (r: Result) => r.fields.length + r.unseen.length;
 // A list without its choices can't be filled here: seeing it is enough
 const good = (r: Result) =>
@@ -270,6 +282,7 @@ async function savedForms() {
   return [...newest.values()];
 }
 
+// Fills every saved form with the old and the new code and writes the comparison
 async function main() {
   const base = process.argv[2] ?? "HEAD";
   const forms = await savedForms();
