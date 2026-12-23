@@ -1,3 +1,8 @@
+-- The search for jobs
+--
+-- In plain words: small functions inside the database that decide whether a
+-- job fits what the user is looking for.
+--
 -- The filter bar on Today (job type, place, keyword; the date is applied by
 -- the Today list), kept in settings row 'job_filters' and applied by
 -- job_wanted() wherever jobs are picked (ELIGIBLE_JOB_SQL). The filter

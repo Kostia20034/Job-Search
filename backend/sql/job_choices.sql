@@ -1,3 +1,7 @@
+-- Table: what the user decided about a job
+--
+-- In plain words: Apply, Later or "Not for me".
+--
 -- The user's choices on the Today screen: apply, later (saved, shown
 -- again) and skip ("Not for me": hidden, restorable).
 -- Safe to run more than once.

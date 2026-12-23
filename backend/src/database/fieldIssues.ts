@@ -1,8 +1,16 @@
+/*
+ * Counting missed fields
+ *
+ * In plain words: notes which questions the app could not answer, so the developer knows what to
+ * improve. The user's answers are never saved here.
+ */
+
 import { pool } from "./connection.js";
 
 // Fields the app missed, for fixing the code (sql/field_issues.sql).
 // Labels, types and options only: never the user's values.
 
+// One missed field
 export type FieldIssue = {
   platform: string;
   host: string;
@@ -49,6 +57,7 @@ export async function recordFieldIssues(issues: FieldIssue[]): Promise<void> {
   }
 }
 
+// The website name from a link ("https://jobs.lever.co/x" becomes "jobs.lever.co")
 export function hostOf(url: string): string {
   try {
     return new URL(url).hostname;

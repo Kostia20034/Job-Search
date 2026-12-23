@@ -1,6 +1,11 @@
+-- Table: every application that was sent
+--
+-- In plain words: a permanent logbook. Nothing is ever deleted from it when
+-- other tables are cleaned up.
+--
 -- Permanent history of submitted applications.
 -- Filled automatically by a trigger whenever an application becomes
--- 'submitted' (app, auto-submit, Chrome extension, or during review),
+-- 'submitted' (thanks page, a confirmation email, or the user's "I sent it"),
 -- so cleaning up the applications table never loses this history.
 -- Safe to run more than once.
 

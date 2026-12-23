@@ -1,3 +1,10 @@
+/*
+ * Measuring how well forms are filled
+ *
+ * In plain words: saves what happened to each field (filled, left empty, changed by the user) and
+ * works out the success rate. The answers themselves are never saved.
+ */
+
 import { mkdir, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -7,6 +14,7 @@ import { hostOf } from "./fieldIssues.js";
 // How well forms are filled (sql/fill_reports.sql), for the "Form filling"
 // screen and for fixing the fillers. Never the user's answers.
 
+// Everything that can happen to a field
 const OUTCOMES = ["filled", "draft", "already", "empty", "could_not_fill", "corrected", "by_you"] as const;
 type Outcome = (typeof OUTCOMES)[number];
 type ReportField = { label: string; type: string; required: boolean; outcome: Outcome };
@@ -15,10 +23,13 @@ type Unseen = { label: string; type: string };
 const FORMS = path.resolve("logs", "forms");
 const KEEP_FORMS = 40;
 
+// Shortens a text
 const short = (v: unknown, max: number) =>
   typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
+// Accepts only a proper list of items; anything else becomes an empty list
 const list = (v: unknown) =>
   (Array.isArray(v) ? v : []).filter(x => x && typeof x === "object") as Record<string, unknown>[];
+// The file name for a saved form
 const formFile = (host: string, id: string) =>
   `auto-${host.replace(/[^a-z0-9.-]/gi, "")}-${id.slice(0, 8)}.txt`;
 
@@ -92,6 +103,7 @@ async function dropOldForms() {
     await unlink(path.join(FORMS, name));
 }
 
+// The outcomes in plain words
 const PLAIN: Record<string, string> = {
   empty: "left empty",
   could_not_fill: "knew the answer, could not put it in",
@@ -123,6 +135,7 @@ function score(fields: ReportField[]) {
   };
 }
 
+// The results of the last days, form by form
 export async function fillSummary(days = 30) {
   const { rows } = await pool.query(
     `SELECT id, host, url, fields, unseen, finished, updated_at FROM fill_reports
@@ -161,6 +174,7 @@ export async function fillSummary(days = 30) {
   };
 }
 
+// A share as a percentage, for example "87%"
 export const percent = (filled: number, required: number) =>
   required ? `${Math.round((100 * filled) / required)}%` : "-";
 

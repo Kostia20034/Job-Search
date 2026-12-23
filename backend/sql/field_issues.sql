@@ -1,3 +1,7 @@
+-- Table: questions the app missed
+--
+-- In plain words: a to-do list for the developer.
+--
 -- Fields the app missed: required fields left empty after filling,
 -- questions sent to manual review, and answers the user filled by
 -- hand in review. Labels, types and options only, never values.

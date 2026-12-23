@@ -1,3 +1,10 @@
+/*
+ * Cleaning up after a crash
+ *
+ * In plain words: when the app stopped in the middle of something, this puts the unfinished
+ * applications back in a clear state at the next start.
+ */
+
 import { pool } from "./connection.js";
 
 // At bot startup nothing can still be running (one bot process), so

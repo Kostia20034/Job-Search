@@ -1,3 +1,8 @@
+-- The main tables: jobs and applications
+--
+-- In plain words: a database keeps information in tables, like sheets in a
+-- spreadsheet. This file creates the two most important ones: the
+-- jobs that were found, and the applications the user is working on.
 
 CREATE TABLE IF NOT EXISTS jobs (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

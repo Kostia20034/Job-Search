@@ -1,9 +1,16 @@
+/*
+ * Applications the user sent
+ *
+ * In plain words: records an application as sent when the user says so, also for jobs the app had
+ * never seen before.
+ */
+
 import { pool } from "./connection.js";
 import { isWorkdayUrl, workdayJobKey } from "../api/workday.js";
 
 // Jobs the user applied to themselves (e.g. before using the app).
-// Recording them marks the application submitted, so the daily run
-// never applies again, and the trigger in sql/submissions.sql copies
+// Recording them marks the application submitted, so the app
+// never lists the job again, and the trigger in sql/submissions.sql copies
 // them into the permanent history with via = 'manual'.
 
 // Same job for any copy of its link: host, /apply, query, trailing
@@ -39,6 +46,7 @@ function companyFromKey(key: string): string {
   return slug.replace(/[-_]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 }
 
+// What to tell the user about one link
 export type ManualResult = { url: string; result: string };
 // Company and title read from the job page by the extension (job-info.js)
 export type PageJob = { company?: string | null; title?: string | null };
@@ -83,6 +91,8 @@ export async function openApplicationFor(url: string): Promise<number | null> {
   return result.rows.length === 1 ? Number(result.rows[0].id) : null;
 }
 
+// Records a job as applied to. It may be an application the app knows, a job from its list, or a
+// job that is completely new.
 export async function recordApplied(url: string, info: PageJob = {}): Promise<ManualResult> {
   const key = jobKey(url);
   if (!key) return { url, result: "❔ not a valid link" };
@@ -195,11 +205,6 @@ export async function deleteManual(url: string): Promise<ManualResult> {
   }
 }
 
-// The extension's "I submitted this" for the job in the current tab:
-// its open application (Workday by requisition, others by link), else
-// recorded like /applied. `remembered` is the job the extension last
-// opened or filled in that tab: after Submit the tab often shows a
-// thanks page at another address, which must not become a new job.
 // LinkedIn shows a job at /jobs/view/<id> or beside a list
 // (/jobs/search?currentJobId=<id>): saved under /jobs/view/<id>, so jobs
 // picked from one list don't share an address
@@ -216,6 +221,10 @@ export function linkedInJobUrl(url: string): string {
   }
 }
 
+// The extension's "I submitted this" for the job in the current tab: its open application (Workday
+// by requisition, others by link), else recorded as a new one. "remembered" is the job the
+// extension last opened or filled in that tab: after Submit the tab often shows a thanks page at
+// another address, which must not become a new job.
 export async function markTabSubmitted(
   url: string,
   remembered: { applicationId?: number | null; jobUrl?: string | null } = {},

@@ -1,3 +1,7 @@
+-- Tables: messages for the phone
+--
+-- In plain words: the messages the app sent, and the phones that get them.
+--
 -- Notifications for the phone view (and phone notifications): plain
 -- short texts the app made, and the phones that asked to get them.
 -- Safe to run more than once.

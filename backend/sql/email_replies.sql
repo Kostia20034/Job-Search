@@ -1,4 +1,9 @@
--- Company replies found in the admin's Gmail (read-only), one row
+-- Table: answers from companies
+--
+-- In plain words: one row for each email from a company, with only its
+-- meaning (for example "interview") and date.
+--
+-- Company replies found in the user's Gmail (read-only), one row
 -- per checked email. Only the Gmail message ID, the matched
 -- submission, the label and the date are kept: never the email's
 -- content, subject or links. Safe to run more than once.

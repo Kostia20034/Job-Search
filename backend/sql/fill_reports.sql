@@ -1,3 +1,7 @@
+-- Table: how well forms were filled
+--
+-- In plain words: used to measure if the app is getting better.
+--
 -- How well each form was filled: every field's result after "Fill this
 -- page" and again when the user presses Submit. Names, types and results
 -- only, never the answers.

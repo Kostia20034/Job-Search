@@ -1,7 +1,13 @@
+/*
+ * Remembering what the user chose
+ *
+ * In plain words: saves whether the user pressed Apply, Later or "Not for me" on a job.
+ */
+
 import { pool } from "./connection.js";
 
 // Apply / Later / Not for me on Today; the latest choice for a job wins.
-// Used for the lists on Today and so the daily run leaves these jobs out.
+// Used for the lists on Today.
 export async function recordChoice(jobId: number, choice: "apply" | "later" | "skip"): Promise<boolean> {
   const result = await pool.query(
     `

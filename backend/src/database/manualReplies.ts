@@ -1,3 +1,10 @@
+/*
+ * Replies the user enters by hand
+ *
+ * In plain words: saves a company's answer (for example an interview invitation) when the user
+ * marks it on the Applications screen.
+ */
+
 import { pool } from "./connection.js";
 
 // "Got a reply" on a sent application (Applications), for users who
@@ -5,6 +12,7 @@ import { pool } from "./connection.js";
 // Saved like a Gmail reply (email_replies, id "manual:<submission>") so
 // Today and Applications show it; "applied" clears it.
 
+// The replies the user can choose from
 export const MANUAL_OUTCOMES = [
   "applied",
   "next_step",
@@ -15,6 +23,7 @@ export const MANUAL_OUTCOMES = [
 ] as const;
 export type ManualOutcome = (typeof MANUAL_OUTCOMES)[number];
 
+// Saves the reply for one sent application
 export async function setManualReply(
   applicationId: number,
   outcome: ManualOutcome
