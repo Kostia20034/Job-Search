@@ -1,4 +1,10 @@
-// Company replies and verification codes
+/*
+ * Automatic checks: company replies
+ *
+ * In plain words: gives the app example emails and checks that it understands them (interview,
+ * rejection, test and so on).
+ */
+
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classify } from "../src/services/gmailResponses.js";

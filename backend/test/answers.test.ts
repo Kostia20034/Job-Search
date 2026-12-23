@@ -1,3 +1,10 @@
+/*
+ * Automatic checks: answers to form questions
+ *
+ * In plain words: tests give the app example questions and check that it answers them correctly,
+ * or leaves them alone when it should.
+ */
+
 // How application answers are found and checked
 import { test } from "node:test";
 import assert from "node:assert/strict";

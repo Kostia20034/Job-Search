@@ -1,3 +1,9 @@
+/*
+ * Automatic checks: choosing jobs
+ *
+ * In plain words: makes sure that the right jobs are shown and unsuitable ones are left out.
+ */
+
 // Which jobs are picked
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -1,4 +1,10 @@
-// Settings, modes, the assistant and updates
+/*
+ * Automatic checks: the helper, updates and other app functions
+ *
+ * In plain words: makes sure, for example, that the chat helper can't send applications and that
+ * an update never overwrites personal files.
+ */
+
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validAction } from "../src/assistant/assistant.js";

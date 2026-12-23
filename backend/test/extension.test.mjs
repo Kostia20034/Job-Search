@@ -1,3 +1,10 @@
+/*
+ * Automatic checks: the form filler
+ *
+ * In plain words: opens example application forms in a real browser and checks that the Chrome
+ * extension fills them correctly and never presses Submit.
+ */
+
 // The Chrome extension's page filler on a test page shaped like real
 // company sites (Avature). Runs in Playwright's Chromium.
 import { test } from "node:test";

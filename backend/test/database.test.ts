@@ -1,3 +1,10 @@
+/*
+ * Automatic checks: the database
+ *
+ * In plain words: makes sure that jobs and applications are saved correctly, using a separate test
+ * database.
+ */
+
 // The database rules, in a real PostgreSQL: the tables from sql/, the
 // permanent history of sent applications, job claiming by parallel
 // workers, and which jobs may be picked (duplicates, filters, clearance).
@@ -39,6 +46,7 @@ after(async () => {
 });
 
 let seq = 0;
+// Adds an example job
 async function addJob(
   company: string,
   title: string,
@@ -63,6 +71,7 @@ async function addJob(
   return String(rows[0].id);
 }
 
+// Adds an example application
 async function addApplication(jobId: string, company: string, title: string, status = "queued") {
   const { rows } = await client.query(
     `INSERT INTO applications (job_id, company_name, title, application_url, status, form_data)
@@ -82,6 +91,7 @@ async function useExampleProfile() {
   return () => process.chdir(home);
 }
 
+// The jobs the app would show the user
 async function eligibleIds() {
   const { rows } = await client.query(`SELECT j.id::text AS id FROM jobs j WHERE ${eligible}`);
   return new Set(rows.map(r => r.id as string));

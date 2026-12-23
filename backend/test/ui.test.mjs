@@ -1,3 +1,10 @@
+/*
+ * Automatic checks: the website
+ *
+ * In plain words: opens the Today screen in a real browser and presses its buttons like a user
+ * would.
+ */
+
 // The Search bar on Today, in the real page (built from ui/) in Chromium,
 // with a pretend app behind it.
 import { test, before, after } from "node:test";
