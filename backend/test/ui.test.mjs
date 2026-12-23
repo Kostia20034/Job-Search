@@ -79,6 +79,7 @@ const has = (locator, text) => locator.filter({ hasText: text }).waitFor({ timeo
 test("Search shows only matching jobs and says how many", { skip }, async () => {
   const page = await openToday({});
   await has(status(page), "2 jobs match");
+  assert.doesNotMatch(await page.locator("body").innerText(), /swipe/i, "the buttons say it all");
   await search(page, "data");
   await has(status(page), "1 job matches");
   assert.equal(await page.locator("article.job .title").innerText(), "Data Engineer Intern");

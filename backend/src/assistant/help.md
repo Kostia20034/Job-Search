@@ -172,7 +172,7 @@ after that) the phone gets one short note: new jobs and tests due soon.
 - Job cards: Apply, Later (kept under "Saved for later", comes back
   on top the next day if it fits the filters, never sent by itself), Not for me (hidden; "Show jobs
   I hid" → Restore), Read more (description, pay, places). Keys: →
-  Apply, ↓ Later, ← Not for me; phone: swipe right, up, left.
+  Apply, ↓ Later, ← Not for me.
   "See all N jobs" (under Up next) lists every job picked today, each
   with Read more, Later and Apply, so any of them can be chosen.
 - Email (Settings → Email, optional): "Connect Gmail" lets the app read

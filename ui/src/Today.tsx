@@ -299,7 +299,7 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
     : counts.ready > 0
     ? { text: `${counts.ready} application${counts.ready > 1 ? "s are" : " is"} ready to send.`, hint: "Open & fill each one, check it and press Submit.", go: onApplications, button: "Open applications" }
     : left > 0
-    ? { text: `${left} job${left > 1 ? "s" : ""} picked for you.`, hint: onPc ? "Swipe right or press Apply; I fill the form." : "Swipe now, apply later on your PC.", go: null, button: "" }
+    ? { text: `${left} job${left > 1 ? "s" : ""} picked for you.`, hint: onPc ? "Press Apply; I fill the form." : "Choose now, apply later on your PC.", go: null, button: "" }
     : failed || !data.jobs.length
     ? { text: "No jobs to show.", hint: "Change the filters below. I look for new jobs every 2 hours.", go: null, button: "" }
     : { text: "You're all caught up.", hint: "I look for new jobs every 2 hours.", go: null, button: "" };
@@ -383,7 +383,7 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
               </div>
             </article>
           ) : <p className="empty">{failed ? "The search didn't work, so no jobs are shown." : data.jobs.length ? "Nothing left for today. I look for new jobs every 2 hours." : "No jobs match these filters."}</p>}
-          <p className="muted small">Keys: → Apply · ↓ Later · ← Not for me. Phone: swipe right, up, left.</p>
+          <p className="muted small">Keys: → Apply · ↓ Later · ← Not for me.</p>
           {note && <p className="message small">{note}</p>}
         </div>
 
