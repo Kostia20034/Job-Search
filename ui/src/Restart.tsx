@@ -1,14 +1,20 @@
 import { useState } from "react";
 import { api } from "./api";
 
-const startedAt = () => api<{ startedAt: number }>("/status").then(r => r.startedAt, () => null);
+const startedAt = () =>
+  api<{ startedAt: number }>("/status").then(
+    r => r.startedAt,
+    () => null
+  );
 
 // Restarts the app and waits until the new one answers (it has another
 // start time than the old one); null when it's back, else what went wrong
 export async function restartApp(): Promise<string | null> {
   const before = await startedAt();
-  const r = await api<{ ok: boolean; message: string }>("/run/restart", { method: "POST" })
-    .catch(() => ({ ok: false, message: "Can't reach the app." }));
+  const r = await api<{ ok: boolean; message: string }>("/run/restart", { method: "POST" }).catch(() => ({
+    ok: false,
+    message: "Can't reach the app."
+  }));
   if (!r.ok) return r.message;
   const until = Date.now() + 120_000;
   while (Date.now() < until) {
@@ -28,7 +34,10 @@ export function RestartButton() {
     setBusy(true);
     setProblem("");
     const wrong = await restartApp();
-    if (!wrong) { location.reload(); return; }
+    if (!wrong) {
+      location.reload();
+      return;
+    }
     setProblem(wrong);
     setBusy(false);
   };
@@ -36,7 +45,19 @@ export function RestartButton() {
   return (
     <>
       <button className="theme-switch side-action" disabled={busy} onClick={restart}>
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
+        </svg>
         <span>{busy ? "Restarting…" : "Restart app"}</span>
       </button>
       {problem && <span className="small problem restart-problem">{problem}</span>}

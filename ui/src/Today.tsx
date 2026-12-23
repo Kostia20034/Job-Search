@@ -7,7 +7,13 @@ type TodayData = {
   summary: null | { at: string; jobsFound: number | null; problem: string | null };
   emailCheck?: { at: string; problem: string | null } | null;
   counts: { preparing: number; ready: number; need_you: number; submitted_today: number; submitted: number };
-  replies: { company: string; title: string | null; outcome: string; received_at: string; deadline?: string | null }[];
+  replies: {
+    company: string;
+    title: string | null;
+    outcome: string;
+    received_at: string;
+    deadline?: string | null;
+  }[];
   jobs: Job[];
   later: Job[];
   // Apply pressed, not confirmed sent yet
@@ -25,7 +31,10 @@ const STEP_TEXT: Record<string, string> = {
   descriptions: "Reading job descriptions"
 };
 
-const clock = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const clock = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
 
 // What the job check is doing now. Asks every
 // 3 s while something runs, every 15 s otherwise; onDone reloads Today.
@@ -33,7 +42,9 @@ function RunProgress({ kick, onDone }: { kick: number; onDone: () => void }) {
   const [p, setP] = useState<Progress | null>(null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    let stop = false, timer: ReturnType<typeof setTimeout>, wasRunning = false;
+    let stop = false,
+      timer: ReturnType<typeof setTimeout>,
+      wasRunning = false;
     const ask = async () => {
       const next = await api<Progress>("/progress").catch(() => null);
       if (stop) return;
@@ -45,7 +56,10 @@ function RunProgress({ kick, onDone }: { kick: number; onDone: () => void }) {
       timer = setTimeout(ask, next?.running ? 3000 : 15000);
     };
     void ask();
-    return () => { stop = true; clearTimeout(timer); };
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
   }, [kick, onDone]);
   useEffect(() => {
     if (!p?.running) return;
@@ -57,10 +71,14 @@ function RunProgress({ kick, onDone }: { kick: number; onDone: () => void }) {
   return (
     <section className="run-progress">
       <div className="section-head">
-        <h2><span className="spinner" /> {STEP_TEXT[p.step ?? ""] ?? "Working"}…</h2>
+        <h2>
+          <span className="spinner" /> {STEP_TEXT[p.step ?? ""] ?? "Working"}…
+        </h2>
         {p.since && <span className="muted small">{clock(now - new Date(p.since).getTime())}</span>}
       </div>
-      <p className="muted small">Step {["jobs", "descriptions"].indexOf(p.step ?? "") + 1} of 2. Then the new jobs are on Today.</p>
+      <p className="muted small">
+        Step {["jobs", "descriptions"].indexOf(p.step ?? "") + 1} of 2. Then the new jobs are on Today.
+      </p>
     </section>
   );
 }
@@ -75,34 +93,61 @@ const dueText = (deadline: string | null | undefined) => {
   return `due ${d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} (${when})`;
 };
 
-const day = (d: string | null | undefined) => d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+const day = (d: string | null | undefined) =>
+  d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
 
 // How long ago a job was posted: "Today", "1d", "12d"
 const age = (d: string | null | undefined) => {
   if (!d) return "–";
-  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
   const days = Math.max(0, Math.ceil((start.getTime() - new Date(d).getTime()) / 86_400_000));
   return days === 0 ? "Today" : `${days}d`;
 };
 
 // "Read more": the posting before deciding. The description is shown
 // as plain text (it comes from the company's page).
-function JobPanel({ id, onClose, onApply, onLater, onSkip }: { id: number; onClose: () => void; onApply: () => void; onLater: () => void; onSkip: () => void }) {
+function JobPanel({
+  id,
+  onClose,
+  onApply,
+  onLater,
+  onSkip
+}: {
+  id: number;
+  onClose: () => void;
+  onApply: () => void;
+  onLater: () => void;
+  onSkip: () => void;
+}) {
   const [job, setJob] = useState<JobDetails | null>(null);
   const [failed, setFailed] = useState(false);
-  useEffect(() => { api<JobDetails>(`/jobs/${id}`).then(setJob).catch(() => setFailed(true)); }, [id]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    api<JobDetails>(`/jobs/${id}`)
+      .then(setJob)
+      .catch(() => setFailed(true));
+  }, [id]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
     <div className="panel-backdrop" onClick={onClose}>
       <aside className="panel" onClick={e => e.stopPropagation()} role="dialog" aria-label="Job details">
-        <button className="ghost close" onClick={onClose} aria-label="Close">✕</button>
-        {!job ? <p className="muted">{failed ? "Can't load this job." : "Loading the posting…"}</p> : (
+        <button className="ghost close" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+        {!job ? (
+          <p className="muted">{failed ? "Can't load this job." : "Loading the posting…"}</p>
+        ) : (
           <>
-            <p className="eyebrow">{PLATFORM[job.platform] ?? job.platform}{job.postedAt ? ` · posted ${day(job.postedAt)}` : ""}</p>
+            <p className="eyebrow">
+              {PLATFORM[job.platform] ?? job.platform}
+              {job.postedAt ? ` · posted ${day(job.postedAt)}` : ""}
+            </p>
             <h2 className="display small-display">{job.title}</h2>
             <p className="company">{job.company}</p>
             <ul className="facts">
@@ -110,12 +155,23 @@ function JobPanel({ id, onClose, onApply, onLater, onSkip }: { id: number; onClo
               {job.pay && <li>{job.pay}</li>}
             </ul>
             <div className="actions">
-              <button className="ghost" onClick={onSkip}>Not for me</button>
-              <button className="ghost" onClick={onLater}>Later</button>
-              <button className="primary" onClick={onApply}>Apply →</button>
+              <button className="ghost" onClick={onSkip}>
+                Not for me
+              </button>
+              <button className="ghost" onClick={onLater}>
+                Later
+              </button>
+              <button className="primary" onClick={onApply}>
+                Apply →
+              </button>
             </div>
-            <div className="description">{job.description || "The company's page didn't share a description. Open the posting to read it."}</div>
-            <a href={job.url} target="_blank" rel="noopener noreferrer">Open the original posting ↗</a>
+            <div className="description">
+              {job.description ||
+                "The company's page didn't share a description. Open the posting to read it."}
+            </div>
+            <a href={job.url} target="_blank" rel="noopener noreferrer">
+              Open the original posting ↗
+            </a>
           </>
         )}
       </aside>
@@ -124,28 +180,67 @@ function JobPanel({ id, onClose, onApply, onLater, onSkip }: { id: number; onClo
 }
 
 // Saved for later / hidden jobs, with their own buttons
-function JobList({ title, jobs, empty, buttons }: { title: string; jobs: Job[]; empty: string; buttons: (job: Job) => React.ReactNode }) {
+function JobList({
+  title,
+  jobs,
+  empty,
+  buttons
+}: {
+  title: string;
+  jobs: Job[];
+  empty: string;
+  buttons: (job: Job) => React.ReactNode;
+}) {
   return (
     <div>
-      <div className="section-head"><h2>{title}</h2><span className="muted small">{jobs.length}</span></div>
+      <div className="section-head">
+        <h2>{title}</h2>
+        <span className="muted small">{jobs.length}</span>
+      </div>
       {jobs.length ? (
         <ul className="lines">
           {jobs.map(j => (
             <li key={j.id}>
-              <span className="grow"><b>{j.company}</b> <span className="muted small">· {j.title}{j.savedAt ? ` · ${day(j.savedAt)}` : ""}</span></span>
+              <span className="grow">
+                <b>{j.company}</b>{" "}
+                <span className="muted small">
+                  · {j.title}
+                  {j.savedAt ? ` · ${day(j.savedAt)}` : ""}
+                </span>
+              </span>
               {buttons(j)}
             </li>
           ))}
         </ul>
-      ) : <p className="muted">{empty}</p>}
+      ) : (
+        <p className="muted">{empty}</p>
+      )}
     </div>
   );
 }
 
-const REPLY: Record<string, string> = { rejected: "said no", interview: "wants an interview", assessment: "sent a test", next_step: "moved you to the next step", offer: "made an offer" };
-const PLATFORM: Record<string, string> = { workday: "Workday", ashby: "Ashby", greenhouse: "Greenhouse", lever: "Lever", site: "Company site" };
+const REPLY: Record<string, string> = {
+  rejected: "said no",
+  interview: "wants an interview",
+  assessment: "sent a test",
+  next_step: "moved you to the next step",
+  offer: "made an offer"
+};
+const PLATFORM: Record<string, string> = {
+  workday: "Workday",
+  ashby: "Ashby",
+  greenhouse: "Greenhouse",
+  lever: "Lever",
+  site: "Company site"
+};
 
-export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: () => void; onApplications: () => void }) {
+export default function Today({
+  onLoggedOut,
+  onApplications
+}: {
+  onLoggedOut: () => void;
+  onApplications: () => void;
+}) {
   const [data, setData] = useState<TodayData | null>(null);
   const [error, setError] = useState("");
   const [index, setIndex] = useState(0);
@@ -170,32 +265,47 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
   const fetchToday = useCallback(async () => {
     const mine = ++asked.current;
     const d = await api<TodayData>("/today");
-    if (mine === asked.current) { setData(d); setIndex(0); setError(""); }
+    if (mine === asked.current) {
+      setData(d);
+      setIndex(0);
+      setError("");
+    }
   }, []);
 
   const load = useCallback(() => {
-    fetchToday().catch(e => e.message === "unauthorized" ? onLoggedOut() : setError("Can't reach the app. Is the bot running?"));
+    fetchToday().catch(e =>
+      e.message === "unauthorized" ? onLoggedOut() : setError("Can't reach the app. Is the bot running?")
+    );
   }, [fetchToday, onLoggedOut]);
 
   // The filter bar: save the filters, then load the jobs they let through.
   // Saved one after another, so the last one pressed is the one kept.
-  const searchJobs = useCallback(async (filters: Filters) => {
-    const mine = ++searches.current;
-    setSearch("searching");
-    try {
-      const saved = saving.current.then(() => api("/job-filters", { method: "PUT", body: JSON.stringify(filters) }));
-      saving.current = saved.catch(() => {});
-      await saved;
-      if (mine !== searches.current) return;
-      await fetchToday();
-      if (mine === searches.current) setSearch("done");
-    } catch (e) {
-      if (mine !== searches.current) return;
-      const why = e instanceof Error ? e.message : "";
-      if (why === "unauthorized") return onLoggedOut();
-      setSearch({ failed: why.startsWith("The app answered") ? `the app had a problem (${why.replace(/\D/g, "")}).` : "the app didn't answer. Is it running?" });
-    }
-  }, [fetchToday, onLoggedOut]);
+  const searchJobs = useCallback(
+    async (filters: Filters) => {
+      const mine = ++searches.current;
+      setSearch("searching");
+      try {
+        const saved = saving.current.then(() =>
+          api("/job-filters", { method: "PUT", body: JSON.stringify(filters) })
+        );
+        saving.current = saved.catch(() => {});
+        await saved;
+        if (mine !== searches.current) return;
+        await fetchToday();
+        if (mine === searches.current) setSearch("done");
+      } catch (e) {
+        if (mine !== searches.current) return;
+        const why = e instanceof Error ? e.message : "";
+        if (why === "unauthorized") return onLoggedOut();
+        setSearch({
+          failed: why.startsWith("The app answered")
+            ? `the app had a problem (${why.replace(/\D/g, "")}).`
+            : "the app didn't answer. Is it running?"
+        });
+      }
+    },
+    [fetchToday, onLoggedOut]
+  );
 
   useEffect(load, [load]);
 
@@ -204,31 +314,55 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
   const job = failed ? undefined : data?.jobs[index];
 
   // A job leaves the cards (and the later list) once decided
-  const done = useCallback((target: Job) => {
-    setReading(null);
-    const current = job && target.id === job.id;
-    if (current) setIndex(i => i + 1);
-    // A job decided from the full list leaves it too
-    setData(d => d && { ...d, jobs: current ? d.jobs : d.jobs.filter(j => j.id !== target.id), later: d.later.filter(j => j.id !== target.id) });
-  }, [job]);
+  const done = useCallback(
+    (target: Job) => {
+      setReading(null);
+      const current = job && target.id === job.id;
+      if (current) setIndex(i => i + 1);
+      // A job decided from the full list leaves it too
+      setData(
+        d =>
+          d && {
+            ...d,
+            jobs: current ? d.jobs : d.jobs.filter(j => j.id !== target.id),
+            later: d.later.filter(j => j.id !== target.id)
+          }
+      );
+    },
+    [job]
+  );
 
   // Apply: the job opens in the user's browser and the extension fills
   // it; the user sends it. On a phone (no extension) it waits for the PC.
-  const applyTo = useCallback((target: Job | undefined) => {
-    if (!target) return;
-    if (!onPc) { setNote("Open this on your PC to apply (it's saved under Later)."); void api(`/jobs/${target.id}/later`, { method: "POST" }); done(target); return; }
-    // The job moves to "Applied, not sent yet" until it is confirmed sent
-    const opened = openJob(target);
-    void api(`/jobs/${target.id}/apply`, { method: "POST" })
-      .then(async () => {
+  const applyTo = useCallback(
+    (target: Job | undefined) => {
+      if (!target) return;
+      if (!onPc) {
+        setNote("Open this on your PC to apply (it's saved under Later).");
+        void api(`/jobs/${target.id}/later`, { method: "POST" });
         done(target);
-        setData(d => d && { ...d, applied: [target, ...(d.applied ?? []).filter(j => j.id !== target.id)] });
-        setNote(await opened === "extension"
-          ? `${target.company} opened in a new tab. Press "Fill this page" in the extension if it isn't filled, then Submit. It stays under "Applied, not sent yet" until it's confirmed sent.`
-          : `${target.company} opened in a normal tab: the extension didn't answer (if you just reloaded it, reload this window with Ctrl+R). Use "Fill this page" there, then Submit.`);
-      })
-      .catch(() => setNote(`The app didn't answer, so ${target.company} stays here. Is it running? Try Apply again.`));
-  }, [onPc, done]);
+        return;
+      }
+      // The job moves to "Applied, not sent yet" until it is confirmed sent
+      const opened = openJob(target);
+      void api(`/jobs/${target.id}/apply`, { method: "POST" })
+        .then(async () => {
+          done(target);
+          setData(
+            d => d && { ...d, applied: [target, ...(d.applied ?? []).filter(j => j.id !== target.id)] }
+          );
+          setNote(
+            (await opened) === "extension"
+              ? `${target.company} opened in a new tab. Press "Fill this page" in the extension if it isn't filled, then Submit. It stays under "Applied, not sent yet" until it's confirmed sent.`
+              : `${target.company} opened in a normal tab: the extension didn't answer (if you just reloaded it, reload this window with Ctrl+R). Use "Fill this page" there, then Submit.`
+          );
+        })
+        .catch(() =>
+          setNote(`The app didn't answer, so ${target.company} stays here. Is it running? Try Apply again.`)
+        );
+    },
+    [onPc, done]
+  );
   // "I sent it" on a job under "Applied, not sent yet"
   const sentFor = async (target: Job) => {
     const r = await api<{ result: string }>(`/jobs/${target.id}/sent`, { method: "POST" }).catch(() => null);
@@ -236,19 +370,34 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
     setData(d => d && { ...d, applied: (d.applied ?? []).filter(j => j.id !== target.id) });
     setNote(r.result);
   };
-  const laterFor = useCallback((target: Job | undefined) => {
-    if (!target) return;
-    done(target);
-    setData(d => d && { ...d, later: [{ ...target, savedAt: new Date().toISOString() }, ...d.later.filter(j => j.id !== target.id)] });
-    void api(`/jobs/${target.id}/later`, { method: "POST" }).catch(() => {});
-  }, [done]);
-  const skipFor = useCallback((target: Job | undefined) => {
-    if (!target) return;
-    done(target);
-    setHidden(h => h && [{ ...target, savedAt: new Date().toISOString() }, ...h]);
-    setData(d => d && { ...d, applied: (d.applied ?? []).filter(j => j.id !== target.id) });
-    void api(`/jobs/${target.id}/skip`, { method: "POST" }).catch(() => {});
-  }, [done]);
+  const laterFor = useCallback(
+    (target: Job | undefined) => {
+      if (!target) return;
+      done(target);
+      setData(
+        d =>
+          d && {
+            ...d,
+            later: [
+              { ...target, savedAt: new Date().toISOString() },
+              ...d.later.filter(j => j.id !== target.id)
+            ]
+          }
+      );
+      void api(`/jobs/${target.id}/later`, { method: "POST" }).catch(() => {});
+    },
+    [done]
+  );
+  const skipFor = useCallback(
+    (target: Job | undefined) => {
+      if (!target) return;
+      done(target);
+      setHidden(h => h && [{ ...target, savedAt: new Date().toISOString() }, ...h]);
+      setData(d => d && { ...d, applied: (d.applied ?? []).filter(j => j.id !== target.id) });
+      void api(`/jobs/${target.id}/skip`, { method: "POST" }).catch(() => {});
+    },
+    [done]
+  );
   const restore = async (target: Job) => {
     setHidden(h => h && h.filter(j => j.id !== target.id));
     await api(`/jobs/${target.id}/restore`, { method: "POST" }).catch(() => {});
@@ -263,7 +412,10 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
       if (reading !== null || (e.target as HTMLElement)?.closest?.("input, textarea")) return;
       if (e.key === "ArrowRight") apply();
       if (e.key === "ArrowLeft") skip();
-      if (e.key === "ArrowDown") { e.preventDefault(); later(); }
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        later();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -272,37 +424,77 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
   const run = async (what: "jobs" | "replies") => {
     if (what === "replies") {
       setBusy("Checking your email… (with many new emails this takes a few minutes)");
-      const r = await api<{ ok: boolean; message: string }>("/run/replies", { method: "POST" })
-        .catch(() => ({ ok: false, message: "The app didn't answer. Try again." }));
+      const r = await api<{ ok: boolean; message: string }>("/run/replies", { method: "POST" }).catch(() => ({
+        ok: false,
+        message: "The app didn't answer. Try again."
+      }));
       setBusy(`${r.message}`);
       return load();
     }
-    const r = await api<{ message: string }>("/run/jobs", { method: "POST" })
-      .catch(() => ({ message: "The app didn't answer. Try again." }));
+    const r = await api<{ message: string }>("/run/jobs", { method: "POST" }).catch(() => ({
+      message: "The app didn't answer. Try again."
+    }));
     setBusy(r.message);
     setKick(k => k + 1);
-    setTimeout(() => { setBusy(""); load(); }, 4000);
+    setTimeout(() => {
+      setBusy("");
+      load();
+    }, 4000);
   };
 
-  if (error) return <div className="card error">{error} <button onClick={load}>Try again</button></div>;
+  if (error)
+    return (
+      <div className="card error">
+        {error} <button onClick={load}>Try again</button>
+      </div>
+    );
   if (!data) return <div className="muted">Loading…</div>;
 
   const { summary, counts, replies } = data;
   const left = failed ? 0 : data.jobs.length - index;
   // A good reply from the last 7 days
-  const interview = replies.find(r => ["interview", "offer", "assessment", "next_step"].includes(r.outcome) &&
-    Date.now() - new Date(r.received_at).getTime() < 7 * 86400000);
+  const interview = replies.find(
+    r =>
+      ["interview", "offer", "assessment", "next_step"].includes(r.outcome) &&
+      Date.now() - new Date(r.received_at).getTime() < 7 * 86400000
+  );
 
   // The one thing to do now, most important first
-  const next = counts.need_you > 0
-    ? { text: `${counts.need_you} application${counts.need_you > 1 ? "s" : ""} need${counts.need_you > 1 ? "" : "s"} you.`, hint: "Answer what I couldn't, then send.", go: onApplications, button: "Open applications" }
-    : counts.ready > 0
-    ? { text: `${counts.ready} application${counts.ready > 1 ? "s are" : " is"} ready to send.`, hint: "Open & fill each one, check it and press Submit.", go: onApplications, button: "Open applications" }
-    : left > 0
-    ? { text: `${left} job${left > 1 ? "s" : ""} picked for you.`, hint: onPc ? "Press Apply; I fill the form." : "Choose now, apply later on your PC.", go: null, button: "" }
-    : failed || !data.jobs.length
-    ? { text: "No jobs to show.", hint: "Change the filters below. I look for new jobs every 2 hours.", go: null, button: "" }
-    : { text: "You're all caught up.", hint: "I look for new jobs every 2 hours.", go: null, button: "" };
+  const next =
+    counts.need_you > 0
+      ? {
+          text: `${counts.need_you} application${counts.need_you > 1 ? "s" : ""} need${counts.need_you > 1 ? "" : "s"} you.`,
+          hint: "Answer what I couldn't, then send.",
+          go: onApplications,
+          button: "Open applications"
+        }
+      : counts.ready > 0
+        ? {
+            text: `${counts.ready} application${counts.ready > 1 ? "s are" : " is"} ready to send.`,
+            hint: "Open & fill each one, check it and press Submit.",
+            go: onApplications,
+            button: "Open applications"
+          }
+        : left > 0
+          ? {
+              text: `${left} job${left > 1 ? "s" : ""} picked for you.`,
+              hint: onPc ? "Press Apply; I fill the form." : "Choose now, apply later on your PC.",
+              go: null,
+              button: ""
+            }
+          : failed || !data.jobs.length
+            ? {
+                text: "No jobs to show.",
+                hint: "Change the filters below. I look for new jobs every 2 hours.",
+                go: null,
+                button: ""
+              }
+            : {
+                text: "You're all caught up.",
+                hint: "I look for new jobs every 2 hours.",
+                go: null,
+                button: ""
+              };
 
   const end = () => {
     if (!drag) return;
@@ -314,23 +506,44 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
   const dx = drag?.dx ?? 0;
 
   const upNext = failed ? [] : data.jobs.slice(index + 1, index + 5);
-  const positive = new Set(replies.filter(r => r.outcome !== "rejected").map(r => r.company.toLowerCase())).size;
+  const positive = new Set(replies.filter(r => r.outcome !== "rejected").map(r => r.company.toLowerCase()))
+    .size;
 
   return (
     <div className="today">
       <section className="hero">
         <div>
-          <h1 className="display">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h1>
-          <p className="lede">{next.text} <span className="muted">{next.hint}</span></p>
+          <h1 className="display">
+            {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+          </h1>
+          <p className="lede">
+            {next.text} <span className="muted">{next.hint}</span>
+          </p>
         </div>
-        {next.go && <button className="primary" onClick={next.go}>{next.button} →</button>}
+        {next.go && (
+          <button className="primary" onClick={next.go}>
+            {next.button} →
+          </button>
+        )}
       </section>
 
       <section className="figures">
-        <div><b>{counts.submitted_today}</b><span>sent today</span></div>
-        <div><b>{counts.submitted}</b><span>sent in total</span></div>
-        <div><b>{Math.max(0, left)}</b><span>jobs for you</span></div>
-        <div><b>{positive}</b><span>good replies</span></div>
+        <div>
+          <b>{counts.submitted_today}</b>
+          <span>sent today</span>
+        </div>
+        <div>
+          <b>{counts.submitted}</b>
+          <span>sent in total</span>
+        </div>
+        <div>
+          <b>{Math.max(0, left)}</b>
+          <span>jobs for you</span>
+        </div>
+        <div>
+          <b>{positive}</b>
+          <span>good replies</span>
+        </div>
       </section>
 
       <FilterBar onSearch={searchJobs} state={search} found={left} none={!data.jobs.length} />
@@ -339,7 +552,9 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
 
       {interview && (
         <section className="notice">
-          <b>{interview.company}</b> {REPLY[interview.outcome]}{interview.outcome === "assessment" && interview.deadline ? `, ${dueText(interview.deadline)}` : ""}. Check your email.
+          <b>{interview.company}</b> {REPLY[interview.outcome]}
+          {interview.outcome === "assessment" && interview.deadline ? `, ${dueText(interview.deadline)}` : ""}
+          . Check your email.
         </section>
       )}
 
@@ -352,37 +567,71 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
           {job ? (
             <article
               className="job"
-              style={{ transform: `translateX(${dx}px) rotate(${dx / 40}deg)`, transition: drag ? "none" : "transform .25s ease" }}
-              onPointerDown={e => { if (!(e.target as HTMLElement).closest("button")) setDrag({ start: e.clientX, startY: e.clientY, dx: 0, dy: 0 }); }}
-              onPointerMove={e => drag && setDrag({ ...drag, dx: e.clientX - drag.start, dy: e.clientY - drag.startY })}
+              style={{
+                transform: `translateX(${dx}px) rotate(${dx / 40}deg)`,
+                transition: drag ? "none" : "transform .25s ease"
+              }}
+              onPointerDown={e => {
+                if (!(e.target as HTMLElement).closest("button"))
+                  setDrag({ start: e.clientX, startY: e.clientY, dx: 0, dy: 0 });
+              }}
+              onPointerMove={e =>
+                drag && setDrag({ ...drag, dx: e.clientX - drag.start, dy: e.clientY - drag.startY })
+              }
               onPointerUp={end}
               onPointerCancel={() => setDrag(null)}
             >
-              <div className={`swipe-hint ${(drag?.dy ?? 0) < -60 ? "" : dx > 40 ? "yes" : dx < -40 ? "no" : ""}`}>{(drag?.dy ?? 0) < -60 ? "Later" : dx > 40 ? "Apply" : dx < -40 ? "Not for me" : ""}</div>
+              <div
+                className={`swipe-hint ${(drag?.dy ?? 0) < -60 ? "" : dx > 40 ? "yes" : dx < -40 ? "no" : ""}`}
+              >
+                {(drag?.dy ?? 0) < -60 ? "Later" : dx > 40 ? "Apply" : dx < -40 ? "Not for me" : ""}
+              </div>
               <div className="job-body">
                 <div className="job-meta">
                   {job.isNew && <span className="new">New</span>}
                   <span>{PLATFORM[job.platform] ?? job.platform}</span>
                   {job.location && <span>{job.location}</span>}
-                  {job.postedAt && <span>{age(job.postedAt) === "Today" ? "Posted today" : `Posted ${age(job.postedAt)} ago`}</span>}
+                  {job.postedAt && (
+                    <span>
+                      {age(job.postedAt) === "Today" ? "Posted today" : `Posted ${age(job.postedAt)} ago`}
+                    </span>
+                  )}
                 </div>
                 <div className="company">{job.company}</div>
                 <div className="title">{job.title}</div>
                 <div className="actions">
-                  <button className="ghost" onClick={skip}>Not for me</button>
-                  <button className="ghost" onClick={later}>Later</button>
-                  <button className="ghost" onClick={() => setReading(job.id)}>Read more</button>
-                  <button className="primary" onClick={apply}>Apply →</button>
+                  <button className="ghost" onClick={skip}>
+                    Not for me
+                  </button>
+                  <button className="ghost" onClick={later}>
+                    Later
+                  </button>
+                  <button className="ghost" onClick={() => setReading(job.id)}>
+                    Read more
+                  </button>
+                  <button className="primary" onClick={apply}>
+                    Apply →
+                  </button>
                 </div>
                 <p className="muted small">
                   {job.savedAt ? `Saved for later on ${day(job.savedAt)}. ` : ""}
-                  {!onPc ? "On your phone: Apply saves it for your PC."
-                    : job.platform === "workday" ? "Apply opens it; I sign in and fill every step."
-                    : "Apply opens it; then press Fill this page in the extension."}
+                  {!onPc
+                    ? "On your phone: Apply saves it for your PC."
+                    : job.platform === "workday"
+                      ? "Apply opens it; I sign in and fill every step."
+                      : "Apply opens it; then press Fill this page in the extension."}
                 </p>
               </div>
             </article>
-          ) : <p className="empty">{failed ? "The search didn't work, so no jobs are shown." : data.jobs.length ? "Nothing left for today. I look for new jobs every 2 hours." : "No jobs match these filters."}</p>}
+          ) : (
+            <p className="empty">
+              {failed
+                ? "The search didn't work, so no jobs are shown."
+                : data.jobs.length
+                  ? "Nothing left for today. I look for new jobs every 2 hours."
+                  : "No jobs match these filters."}
+            </p>
+          )}
           <p className="muted small">Keys: → Apply · ↓ Later · ← Not for me.</p>
           {note && <p className="message small">{note}</p>}
         </div>
@@ -392,66 +641,171 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
           {upNext.length ? (
             <ol className="next-list">
               {upNext.map(j => (
-                <li key={j.id} className="clickable" onClick={() => setReading(j.id)} title="Read more"><span><b>{j.company}</b><br /><span className="muted small">{j.title}</span></span></li>
+                <li key={j.id} className="clickable" onClick={() => setReading(j.id)} title="Read more">
+                  <span>
+                    <b>{j.company}</b>
+                    <br />
+                    <span className="muted small">{j.title}</span>
+                  </span>
+                </li>
               ))}
             </ol>
-          ) : <p className="muted small">Nothing after this one.</p>}
+          ) : (
+            <p className="muted small">Nothing after this one.</p>
+          )}
           {left > 1 && (
-            <button className="ghost small-button" onClick={() => setShowAll(v => !v)}>{showAll ? "Hide the list" : `See all ${left} jobs`}</button>
+            <button className="ghost small-button" onClick={() => setShowAll(v => !v)}>
+              {showAll ? "Hide the list" : `See all ${left} jobs`}
+            </button>
           )}
         </aside>
       </section>
 
       {showAll && !failed && (
         <section>
-          <JobList title="All picked jobs" jobs={data.jobs.slice(index)} empty="No jobs left for today."
+          <JobList
+            title="All picked jobs"
+            jobs={data.jobs.slice(index)}
+            empty="No jobs left for today."
             buttons={j => (
               <span className="row-buttons">
-                <button className="ghost" onClick={() => setReading(j.id)}>Read more</button>
-                <button className="ghost" onClick={() => laterFor(j)}>Later</button>
-                <button className="primary" onClick={() => applyTo(j)}>Apply</button>
+                <button className="ghost" onClick={() => setReading(j.id)}>
+                  Read more
+                </button>
+                <button className="ghost" onClick={() => laterFor(j)}>
+                  Later
+                </button>
+                <button className="primary" onClick={() => applyTo(j)}>
+                  Apply
+                </button>
               </span>
-            )} />
+            )}
+          />
         </section>
       )}
 
       {!!data.applied?.length && (
         <section>
-          <JobList title="Applied, not sent yet" jobs={data.applied} empty=""
-            buttons={j => <span className="row-buttons">
-              <button className="ghost" onClick={() => { void openJob(j); }}>Open again</button>
-              <button className="ghost" onClick={() => skipFor(j)}>Not for me</button>
-              <button className="primary" onClick={() => void sentFor(j)}>I sent it</button>
-            </span>} />
-          <p className="muted small">Each job leaves this list when it's confirmed sent: the site's thank-you page, the company's confirmation email, or your "I sent it".</p>
+          <JobList
+            title="Applied, not sent yet"
+            jobs={data.applied}
+            empty=""
+            buttons={j => (
+              <span className="row-buttons">
+                <button
+                  className="ghost"
+                  onClick={() => {
+                    void openJob(j);
+                  }}
+                >
+                  Open again
+                </button>
+                <button className="ghost" onClick={() => skipFor(j)}>
+                  Not for me
+                </button>
+                <button className="primary" onClick={() => void sentFor(j)}>
+                  I sent it
+                </button>
+              </span>
+            )}
+          />
+          <p className="muted small">
+            Each job leaves this list when it's confirmed sent: the site's thank-you page, the company's
+            confirmation email, or your "I sent it".
+          </p>
         </section>
       )}
 
       <section className="columns wide-left">
-        <JobList title="Saved for later" jobs={data.later} empty="Press Later on a job to keep it here."
-          buttons={j => <span className="row-buttons"><button className="ghost" onClick={() => setReading(j.id)}>Read more</button><button className="primary" onClick={() => applyTo(j)}>Apply</button></span>} />
+        <JobList
+          title="Saved for later"
+          jobs={data.later}
+          empty="Press Later on a job to keep it here."
+          buttons={j => (
+            <span className="row-buttons">
+              <button className="ghost" onClick={() => setReading(j.id)}>
+                Read more
+              </button>
+              <button className="primary" onClick={() => applyTo(j)}>
+                Apply
+              </button>
+            </span>
+          )}
+        />
         <div>
-          {hidden === null
-            ? <><div className="section-head"><h2>Hidden jobs</h2></div><button className="ghost" onClick={() => api<{ jobs: Job[] }>("/jobs/hidden").then(r => setHidden(r.jobs)).catch(() => setHidden([]))}>Show jobs I hid</button></>
-            : <JobList title="Hidden jobs" jobs={hidden} empty="Nothing hidden."
-                buttons={j => <button className="ghost" onClick={() => restore(j)}>Restore</button>} />}
+          {hidden === null ? (
+            <>
+              <div className="section-head">
+                <h2>Hidden jobs</h2>
+              </div>
+              <button
+                className="ghost"
+                onClick={() =>
+                  api<{ jobs: Job[] }>("/jobs/hidden")
+                    .then(r => setHidden(r.jobs))
+                    .catch(() => setHidden([]))
+                }
+              >
+                Show jobs I hid
+              </button>
+            </>
+          ) : (
+            <JobList
+              title="Hidden jobs"
+              jobs={hidden}
+              empty="Nothing hidden."
+              buttons={j => (
+                <button className="ghost" onClick={() => restore(j)}>
+                  Restore
+                </button>
+              )}
+            />
+          )}
         </div>
       </section>
 
-      {reading !== null && (() => {
-        const target = [...data.jobs, ...data.later].find(j => j.id === reading) ?? { id: reading } as Job;
-        return <JobPanel id={reading} onClose={() => setReading(null)} onApply={() => applyTo(target)} onLater={() => laterFor(target)} onSkip={() => skipFor(target)} />;
-      })()}
+      {reading !== null &&
+        (() => {
+          const target =
+            [...data.jobs, ...data.later].find(j => j.id === reading) ?? ({ id: reading } as Job);
+          return (
+            <JobPanel
+              id={reading}
+              onClose={() => setReading(null)}
+              onApply={() => applyTo(target)}
+              onLater={() => laterFor(target)}
+              onSkip={() => skipFor(target)}
+            />
+          );
+        })()}
 
       <section className="columns">
         <div>
-          <div className="section-head"><h2>New jobs</h2>{summary && <span className="muted small">Checked {new Date(summary.at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</span>}</div>
+          <div className="section-head">
+            <h2>New jobs</h2>
+            {summary && (
+              <span className="muted small">
+                Checked{" "}
+                {new Date(summary.at).toLocaleString(undefined, {
+                  weekday: "short",
+                  hour: "numeric",
+                  minute: "2-digit"
+                })}
+              </span>
+            )}
+          </div>
           {summary ? (
             <ul className="lines">
-              {summary.jobsFound !== null && <li><b>{summary.jobsFound}</b> new job postings found</li>}
+              {summary.jobsFound !== null && (
+                <li>
+                  <b>{summary.jobsFound}</b> new job postings found
+                </li>
+              )}
               {summary.problem && <li>I couldn't check every job list: {summary.problem}</li>}
             </ul>
-          ) : <p className="muted">I haven't looked for jobs yet.</p>}
+          ) : (
+            <p className="muted">I haven't looked for jobs yet.</p>
+          )}
           <p className="muted small">I look every 2 hours while the app runs.</p>
           <div className="row">
             <button onClick={() => run("jobs")}>Check for new jobs</button>
@@ -460,8 +814,24 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
           </div>
         </div>
         <div>
-          <div className="section-head"><h2>Replies</h2>{data.emailCheck && <span className="muted small">Email checked {new Date(data.emailCheck.at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</span>}</div>
-          {data.emailCheck?.problem && <p className="small">I couldn't check your email: {data.emailCheck.problem}. Press Check email to try again.</p>}
+          <div className="section-head">
+            <h2>Replies</h2>
+            {data.emailCheck && (
+              <span className="muted small">
+                Email checked{" "}
+                {new Date(data.emailCheck.at).toLocaleString(undefined, {
+                  weekday: "short",
+                  hour: "numeric",
+                  minute: "2-digit"
+                })}
+              </span>
+            )}
+          </div>
+          {data.emailCheck?.problem && (
+            <p className="small">
+              I couldn't check your email: {data.emailCheck.problem}. Press Check email to try again.
+            </p>
+          )}
           {replies.length ? (
             <ul className="lines">
               {replies.map((r, i) => (
@@ -469,12 +839,25 @@ export default function Today({ onLoggedOut, onApplications }: { onLoggedOut: ()
                   <span className={`dot ${r.outcome === "rejected" ? "red" : "green"}`} />
                   <b>{r.company}</b> {REPLY[r.outcome] ?? r.outcome}
                   {r.title && <span className="muted small">· {r.title}</span>}
-                  {r.outcome === "assessment" && r.deadline && <span className={`small due${new Date(r.deadline).getTime() - Date.now() < 2 * 86_400_000 ? " soon" : ""}`}>· {dueText(r.deadline)}</span>}
-                  <span className="muted small date">{new Date(r.received_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
+                  {r.outcome === "assessment" && r.deadline && (
+                    <span
+                      className={`small due${new Date(r.deadline).getTime() - Date.now() < 2 * 86_400_000 ? " soon" : ""}`}
+                    >
+                      · {dueText(r.deadline)}
+                    </span>
+                  )}
+                  <span className="muted small date">
+                    {new Date(r.received_at).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric"
+                    })}
+                  </span>
                 </li>
               ))}
             </ul>
-          ) : <p className="muted">No replies yet.</p>}
+          ) : (
+            <p className="muted">No replies yet.</p>
+          )}
         </div>
       </section>
     </div>

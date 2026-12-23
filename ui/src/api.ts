@@ -4,18 +4,22 @@
 let token = localStorage.getItem("token") ?? "";
 let extensionReady = false;
 
-const fromExtension = (type: string, extra: Record<string, unknown> = {}) => new Promise<any>(resolve => {
-  const id = Math.random().toString(36).slice(2);
-  const listener = (event: MessageEvent) => {
-    if (event.source === window && event.data?.source === "job-hunter-extension" && event.data.id === id) {
+const fromExtension = (type: string, extra: Record<string, unknown> = {}) =>
+  new Promise<any>(resolve => {
+    const id = Math.random().toString(36).slice(2);
+    const listener = (event: MessageEvent) => {
+      if (event.source === window && event.data?.source === "job-hunter-extension" && event.data.id === id) {
+        window.removeEventListener("message", listener);
+        resolve(event.data);
+      }
+    };
+    window.addEventListener("message", listener);
+    window.postMessage({ source: "job-hunter-ui", type, id, ...extra }, location.origin);
+    setTimeout(() => {
       window.removeEventListener("message", listener);
-      resolve(event.data);
-    }
-  };
-  window.addEventListener("message", listener);
-  window.postMessage({ source: "job-hunter-ui", type, id, ...extra }, location.origin);
-  setTimeout(() => { window.removeEventListener("message", listener); resolve(null); }, 800);
-});
+      resolve(null);
+    }, 800);
+  });
 
 // Token from the extension when it is installed, else the saved one
 // (or, on the phone, from the link made in Settings: #key=..., read once and removed)
@@ -59,33 +63,66 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 // "extension" or "tab" says which.
 export async function openJob(job: { url: string; platform: string }): Promise<"extension" | "tab"> {
   if (extensionReady) {
-    const answer = await askExtension(job.platform === "workday" ? "open-workday" : "open-site", { url: job.url }, 2500);
+    const answer = await askExtension(
+      job.platform === "workday" ? "open-workday" : "open-site",
+      { url: job.url },
+      2500
+    );
     if (answer?.ok) return "extension";
   }
   window.open(job.url, "_blank", "noopener");
   return "tab";
 }
 
-const askExtension = (type: string, extra: Record<string, unknown>, ms: number) => new Promise<any>(resolve => {
-  const id = Math.random().toString(36).slice(2);
-  const listener = (event: MessageEvent) => {
-    if (event.source === window && event.data?.source === "job-hunter-extension" && event.data.id === id) {
+const askExtension = (type: string, extra: Record<string, unknown>, ms: number) =>
+  new Promise<any>(resolve => {
+    const id = Math.random().toString(36).slice(2);
+    const listener = (event: MessageEvent) => {
+      if (event.source === window && event.data?.source === "job-hunter-extension" && event.data.id === id) {
+        window.removeEventListener("message", listener);
+        resolve(event.data);
+      }
+    };
+    window.addEventListener("message", listener);
+    window.postMessage({ source: "job-hunter-ui", type, id, ...extra }, location.origin);
+    setTimeout(() => {
       window.removeEventListener("message", listener);
-      resolve(event.data);
-    }
-  };
-  window.addEventListener("message", listener);
-  window.postMessage({ source: "job-hunter-ui", type, id, ...extra }, location.origin);
-  setTimeout(() => { window.removeEventListener("message", listener); resolve(null); }, ms);
-});
+      resolve(null);
+    }, ms);
+  });
 
-export type Job = { id: number; company: string; title: string; url: string; platform: string; location: string; isNew: boolean;
-  savedAt?: string; postedAt?: string | null };
-export type JobDetails = Job & { postedAt: string | null; locations: string[]; pay: string | null; description: string };
+export type Job = {
+  id: number;
+  company: string;
+  title: string;
+  url: string;
+  platform: string;
+  location: string;
+  isNew: boolean;
+  savedAt?: string;
+  postedAt?: string | null;
+};
+export type JobDetails = Job & {
+  postedAt: string | null;
+  locations: string[];
+  pay: string | null;
+  description: string;
+};
 
 // A Lever job the app prepared: the extension opens and fills it
 export type Application = {
-  id: number; company: string; title: string; url: string; platform: string; status: string;
-  outcome: string | null; filled: number; required: number; updatedAt: string; submittedAt: string | null;
-  problem: string | null; coverLetter: boolean; actions: ("fill" | "not-sent" | "sent")[];
+  id: number;
+  company: string;
+  title: string;
+  url: string;
+  platform: string;
+  status: string;
+  outcome: string | null;
+  filled: number;
+  required: number;
+  updatedAt: string;
+  submittedAt: string | null;
+  problem: string | null;
+  coverLetter: boolean;
+  actions: ("fill" | "not-sent" | "sent")[];
 };

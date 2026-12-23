@@ -12,7 +12,9 @@ export function ReportProblem() {
   const [message, setMessage] = useState("");
 
   const reportFields = async (): Promise<Record<string, string>> => {
-    const version = await api<{ current: string | null }>("/update").then(r => r.current?.slice(0, 7) ?? "unknown").catch(() => "unknown");
+    const version = await api<{ current: string | null }>("/update")
+      .then(r => r.current?.slice(0, 7) ?? "unknown")
+      .catch(() => "unknown");
     return {
       message: what.trim(),
       ...(link.trim() ? { job: link.trim() } : {}),
@@ -22,10 +24,13 @@ export function ReportProblem() {
   };
 
   const copy = async () => {
-    const text = Object.entries(await reportFields()).map(([name, value]) => `${name}: ${value}`).join("\n");
+    const text = Object.entries(await reportFields())
+      .map(([name, value]) => `${name}: ${value}`)
+      .join("\n");
     await navigator.clipboard.writeText(text).then(
       () => setMessage("Copied. Paste it into a message to whoever shared the app with you."),
-      () => setMessage("Couldn't copy. Select the text and copy it by hand."));
+      () => setMessage("Couldn't copy. Select the text and copy it by hand.")
+    );
   };
 
   const send = async () => {
@@ -36,7 +41,11 @@ export function ReportProblem() {
       form.set("access_key", REPORT_KEY);
       form.set("subject", "CS Basher problem report");
       for (const [name, value] of Object.entries(await reportFields())) form.set(name, value);
-      const response = await fetch("https://api.web3forms.com/submit", { method: "POST", body: form, signal: AbortSignal.timeout(20_000) });
+      const response = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        body: form,
+        signal: AbortSignal.timeout(20_000)
+      });
       const answer = await response.json().catch(() => null);
       if (!response.ok || answer?.success !== true) throw new Error("not sent");
       setWhat("");
@@ -53,15 +62,43 @@ export function ReportProblem() {
     <section className="card">
       <h2>Something not working?</h2>
       <div className="report-form">
-        <textarea rows={3} maxLength={4000} value={what} onChange={e => setWhat(e.target.value)} placeholder="What happened? What did you expect?" aria-label="What happened" />
-        <input value={link} maxLength={500} onChange={e => setLink(e.target.value)} placeholder="Job link (optional)" aria-label="Job link" />
+        <textarea
+          rows={3}
+          maxLength={4000}
+          value={what}
+          onChange={e => setWhat(e.target.value)}
+          placeholder="What happened? What did you expect?"
+          aria-label="What happened"
+        />
+        <input
+          value={link}
+          maxLength={500}
+          onChange={e => setLink(e.target.value)}
+          placeholder="Job link (optional)"
+          aria-label="Job link"
+        />
       </div>
       <div className="row">
-        {REPORT_KEY && <button className="primary" onClick={send} disabled={!what.trim() || sending}>{sending ? "Sending…" : "Send"}</button>}
-        <button onClick={copy} disabled={!what.trim()}>Copy</button>
-        {message && <span className="small" role="status">{message}</span>}
+        {REPORT_KEY && (
+          <button className="primary" onClick={send} disabled={!what.trim() || sending}>
+            {sending ? "Sending…" : "Send"}
+          </button>
+        )}
+        <button onClick={copy} disabled={!what.trim()}>
+          Copy
+        </button>
+        {message && (
+          <span className="small" role="status">
+            {message}
+          </span>
+        )}
       </div>
-      <p className="muted small">{REPORT_KEY ? "Goes to the app's owner by email, through web3forms.com: your text, the job link, the app version, and Windows or Mac." : "Copies your text, the job link, the app version, and Windows or Mac."} Don't write passwords or personal details.</p>
+      <p className="muted small">
+        {REPORT_KEY
+          ? "Goes to the app's owner by email, through web3forms.com: your text, the job link, the app version, and Windows or Mac."
+          : "Copies your text, the job link, the app version, and Windows or Mac."}{" "}
+        Don't write passwords or personal details.
+      </p>
     </section>
   );
 }

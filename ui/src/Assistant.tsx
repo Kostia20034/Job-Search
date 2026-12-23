@@ -11,7 +11,12 @@ type Action =
   | { type: "link"; url: string };
 type Message = { role: "user" | "assistant"; text: string; action?: Action | null; done?: string };
 
-const SUGGESTIONS = ["What should I do now?", "How do I set this up?", "How does applying work?", "Why does an application need me?"];
+const SUGGESTIONS = [
+  "What should I do now?",
+  "How do I set this up?",
+  "How does applying work?",
+  "Why does an application need me?"
+];
 const RUN: Record<string, [string, string]> = {
   jobs: ["Check for new jobs", "/run/jobs"],
   email: ["Check email for replies", "/run/replies"],
@@ -26,7 +31,9 @@ function actionLabel(a: Action): string {
 
 export default function Assistant({ screen, onOpen }: { screen: Screen; onOpen: (s: Screen) => void }) {
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>(() => JSON.parse(sessionStorage.getItem("chat") ?? "[]"));
+  const [messages, setMessages] = useState<Message[]>(() =>
+    JSON.parse(sessionStorage.getItem("chat") ?? "[]")
+  );
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
@@ -60,43 +67,82 @@ export default function Assistant({ screen, onOpen }: { screen: Screen; onOpen: 
     } catch {
       done = "Couldn't do it. Try from the screen itself.";
     }
-    setMessages(m => m.map((msg, i) => i === index ? { ...msg, done } : msg));
+    setMessages(m => m.map((msg, i) => (i === index ? { ...msg, done } : msg)));
   };
 
   return (
     <>
-      {!open && <button className="ask" onClick={() => setOpen(true)}>Ask</button>}
+      {!open && (
+        <button className="ask" onClick={() => setOpen(true)}>
+          Ask
+        </button>
+      )}
       {open && (
         <aside className="chat" role="dialog" aria-label="Assistant">
           <header>
             <b>Assistant</b>
             <span>
-              {messages.length > 0 && <button className="link-button" onClick={() => setMessages([])}>Clear</button>}
-              <button className="link-button" onClick={() => setOpen(false)} aria-label="Close">✕</button>
+              {messages.length > 0 && (
+                <button className="link-button" onClick={() => setMessages([])}>
+                  Clear
+                </button>
+              )}
+              <button className="link-button" onClick={() => setOpen(false)} aria-label="Close">
+                ✕
+              </button>
             </span>
           </header>
           <div className="chat-body">
             {messages.length === 0 && (
               <div className="chat-hello">
-                <p>Hi! Ask me anything about the app, or how to set it up. I can also take you to the right place.</p>
-                <div className="chips">{SUGGESTIONS.map(s => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>
+                <p>
+                  Hi! Ask me anything about the app, or how to set it up. I can also take you to the right
+                  place.
+                </p>
+                <div className="chips">
+                  {SUGGESTIONS.map(s => (
+                    <button key={s} className="chip" onClick={() => send(s)}>
+                      {s}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             {messages.map((m, i) => (
               <div key={i} className={`bubble ${m.role}`}>
                 {m.text}
                 {m.role === "assistant" && m.action && (
-                  <div>{m.done ? <span className="muted small">{m.done}</span>
-                    : <button className="small-button primary" onClick={() => run(i, m.action!)}>{actionLabel(m.action)}</button>}</div>
+                  <div>
+                    {m.done ? (
+                      <span className="muted small">{m.done}</span>
+                    ) : (
+                      <button className="small-button primary" onClick={() => run(i, m.action!)}>
+                        {actionLabel(m.action)}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             ))}
             {busy && <div className="bubble assistant typing">…</div>}
             <div ref={end} />
           </div>
-          <form className="chat-input" onSubmit={e => { e.preventDefault(); void send(draft); }}>
-            <input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Ask a question…" autoFocus />
-            <button className="primary" disabled={!draft.trim() || busy}>Send</button>
+          <form
+            className="chat-input"
+            onSubmit={e => {
+              e.preventDefault();
+              void send(draft);
+            }}
+          >
+            <input
+              value={draft}
+              onChange={e => setDraft(e.target.value)}
+              placeholder="Ask a question…"
+              autoFocus
+            />
+            <button className="primary" disabled={!draft.trim() || busy}>
+              Send
+            </button>
           </form>
           <p className="chat-note">Your questions go to the free AI service. Never share passwords here.</p>
         </aside>
