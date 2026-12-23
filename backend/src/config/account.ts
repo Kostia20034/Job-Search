@@ -1,3 +1,10 @@
+/*
+ * Where personal documents are kept
+ *
+ * In plain words: resumes and cover letters are stored in the user's own folder, away from the
+ * code.
+ */
+
 import os from "node:os";
 import path from "node:path";
 

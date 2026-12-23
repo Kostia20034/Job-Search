@@ -1,6 +1,14 @@
+/*
+ * Job descriptions from Workday
+ *
+ * In plain words: Workday is a website many large companies use to publish jobs. This file
+ * downloads the description of one job.
+ */
+
 import { htmlToText } from "./htmlToText.js";
 import { FETCH_HEADERS } from "./request.js";
 
+// Workday has two kinds of links; both are turned into the address that gives the job's text
 export async function fetchWorkday(url: URL): Promise<string> {
   const hostname = url.hostname.toLowerCase();
   const parts = url.pathname.split("/").filter(Boolean);

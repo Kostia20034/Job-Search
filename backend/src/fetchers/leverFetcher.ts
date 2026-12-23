@@ -1,5 +1,13 @@
+/*
+ * Job descriptions from Lever
+ *
+ * In plain words: Lever is a website companies use to publish jobs. This file downloads the
+ * description of one job.
+ */
+
 import { htmlToText } from "./htmlToText.js";
 
+// Lever splits a description into parts (introduction, lists, closing); they are put together here
 export async function fetchLever(url: URL): Promise<string> {
   const parts = url.pathname.split("/").filter(Boolean);
 

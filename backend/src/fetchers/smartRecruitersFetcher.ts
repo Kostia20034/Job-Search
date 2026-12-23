@@ -1,3 +1,10 @@
+/*
+ * Job descriptions from SmartRecruiters
+ *
+ * In plain words: SmartRecruiters is a website companies use to publish jobs. This file downloads
+ * the description of one job.
+ */
+
 import { htmlToText } from "./htmlToText.js";
 import { FETCH_HEADERS } from "./request.js";
 

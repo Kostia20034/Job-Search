@@ -1,7 +1,15 @@
+/*
+ * Tidying up downloaded jobs
+ *
+ * In plain words: turns the raw entries of the public job list into the form the database expects,
+ * and drops broken ones.
+ */
+
 import { isJob } from "../filters/jobFilter.js";
 
 import type { StoredJob, SourceFeed } from "../models/StoredJob.js";
 
+// The list gives dates as seconds since 1970; this makes a normal date
 function toDate(value: unknown): Date | null {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return null;
@@ -12,8 +20,9 @@ function toDate(value: unknown): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+// Keeps the valid entries and renames their fields to ours
 export function prepareJobs(
-  // raw json from the github
+  // The entries as downloaded from GitHub
   rawJobs: unknown[],
   sourceFeed: SourceFeed
 ): StoredJob[] {
@@ -26,7 +35,7 @@ export function prepareJobs(
       const locations = Array.isArray(raw.locations)
         ? raw.locations.filter((location): location is string => typeof location === "string")
         : [];
-      // preparing for db
+      // The names the database uses
       return {
         sourceFeed,
         externalId: job.id,

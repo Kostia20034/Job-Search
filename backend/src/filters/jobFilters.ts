@@ -1,3 +1,10 @@
+/*
+ * The search bar on the Today screen
+ *
+ * In plain words: remembers what the user is looking for (words in the title, place, remote, date,
+ * internship or new grad) and turns it into a database search.
+ */
+
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { pool } from "../database/connection.js";
@@ -10,10 +17,12 @@ import { pool } from "../database/connection.js";
 // U.S. only and hiding clearance / citizenship jobs stay on quietly.
 // Hiding a job never deletes it: changing a filter applies at once.
 
+// The two kinds of jobs in the lists
 export const JOB_TYPES = ["internships", "newGrad"] as const;
 // Date posted, in days (0 = any time)
 export const DAYS = [1, 3, 7, 30, 0] as const;
 
+// Everything the user can filter by
 export type JobFilters = {
   types: string[];
   days: number;
@@ -54,6 +63,7 @@ const SOFTWARE_TITLES = [
   "security engineering"
 ];
 
+// The search before the user changes anything
 export const DEFAULT_JOB_FILTERS: JobFilters = {
   types: [...JOB_TYPES],
   days: 7,
@@ -66,6 +76,7 @@ export const DEFAULT_JOB_FILTERS: JobFilters = {
   hideClearance: true
 };
 
+// U.S. states and their short forms, so "Illinois" also finds "IL"
 const STATES: Record<string, string> = {
   alabama: "al",
   alaska: "ak",
@@ -180,6 +191,7 @@ export async function ensureJobFilters(): Promise<void> {
   await saveJobFilters(row?.value ?? {});
 }
 
+// The saved search
 export async function loadJobFilters(): Promise<JobFilters> {
   const row = (await pool.query(`SELECT value FROM settings WHERE name = 'job_filters'`)).rows[0];
   return cleanJobFilters(row?.value ?? {});
@@ -195,6 +207,7 @@ const plain = (value: unknown) =>
         .slice(0, 60)
     : "";
 
+// Checks what was sent and replaces anything unusable with the default
 export function cleanJobFilters(input: any): JobFilters {
   const types = Array.isArray(input?.types) ? JOB_TYPES.filter(t => input.types.includes(t)) : [...JOB_TYPES];
   const place = plain(input?.place);
@@ -212,6 +225,7 @@ export function cleanJobFilters(input: any): JobFilters {
   };
 }
 
+// Saves the search and returns it as it was stored
 export async function saveJobFilters(input: unknown): Promise<JobFilters> {
   const filters = cleanJobFilters(input);
   await pool.query(

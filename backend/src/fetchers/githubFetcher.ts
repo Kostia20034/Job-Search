@@ -1,3 +1,10 @@
+/*
+ * Downloading the job lists
+ *
+ * In plain words: downloads a public list of jobs and checks that it really is a list.
+ */
+
+// All entries of the list, not checked yet
 export async function fetchJobs(url: string): Promise<unknown[]> {
   const response = await fetch(url);
 

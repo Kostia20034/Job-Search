@@ -1,3 +1,10 @@
+/*
+ * Choosing how to read a job description
+ *
+ * In plain words: every job website works differently. This file looks at the link and picks the
+ * right reader for it.
+ */
+
 import { fetchGreenhouse } from "./greenhouseFetcher.js";
 import { fetchAshby } from "./ashbyFetcher.js";
 import { fetchLever } from "./leverFetcher.js";
@@ -5,6 +12,7 @@ import { fetchWorkday } from "./workdayFetcher.js";
 import { fetchSmartRecruiters } from "./smartRecruitersFetcher.js";
 import { fetchJobPage } from "./pageFetcher.js";
 
+// The description of any job as plain text; an error when there is none
 export async function fetchJobDescription(url: string): Promise<string> {
   const parsedUrl = new URL(url);
   const hostname = parsedUrl.hostname.toLowerCase();

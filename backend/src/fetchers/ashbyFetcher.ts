@@ -1,3 +1,11 @@
+/*
+ * Job descriptions from Ashby
+ *
+ * In plain words: Ashby is a website companies use to publish jobs. This file downloads the
+ * description of one job.
+ */
+
+// Ashby only gives a company's full job list, so the right job is searched in it
 export async function fetchAshby(url: URL): Promise<string> {
   const parts = url.pathname.split("/").filter(Boolean);
 

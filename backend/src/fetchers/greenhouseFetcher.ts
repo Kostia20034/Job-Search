@@ -1,5 +1,13 @@
+/*
+ * Job descriptions from Greenhouse
+ *
+ * In plain words: Greenhouse is a website companies use to publish jobs. This file downloads the
+ * description of one job.
+ */
+
 import { htmlToText } from "./htmlToText.js";
 
+// Takes the company and job number from the link and asks Greenhouse for the text
 export async function fetchGreenhouse(url: URL): Promise<string> {
   const parts = url.pathname.split("/").filter(Boolean);
 

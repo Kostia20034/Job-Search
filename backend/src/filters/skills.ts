@@ -1,3 +1,10 @@
+/*
+ * Recognising technical skills
+ *
+ * In plain words: finds names like "Python" or "SQL" in a text. It is used to be sure that a cover
+ * letter doesn't claim skills the user never listed.
+ */
+
 // Technical skills a text mentions, from a fixed list (no AI). Used to
 // check that a cover letter names no skill the resume and job lack.
 
@@ -9,6 +16,7 @@ export function onResume(skill: string, resumeText: string): boolean {
   return new RegExp(`(?:^|[^a-z0-9+#])${escaped}(?![a-z0-9+#])`, "i").test(resumeText);
 }
 
+// The skills the app knows
 const SKILLS = [
   "Java",
   "Python",
@@ -102,6 +110,7 @@ const SKILLS = [
 // 2027" would match.
 const EXACT = new Set(["REST", "Swift", "Express", "Rust", "Embedded"]);
 
+// All known skills a text mentions
 export function skillsIn(description: string): string[] {
   if (!description) return [];
   return SKILLS.filter(skill =>

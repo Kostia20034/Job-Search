@@ -1,3 +1,10 @@
+/*
+ * Job descriptions from any other website
+ *
+ * In plain words: many company sites include a hidden, standard summary of the job for search
+ * engines like Google. This file reads that summary.
+ */
+
 import { htmlToText } from "./htmlToText.js";
 import { FETCH_HEADERS } from "./request.js";
 
@@ -33,6 +40,7 @@ export function jobPostingDescription(html: string): string | null {
   return null;
 }
 
+// Looks for the job summary, also inside lists and groups
 function findPosting(data: unknown): string | null {
   if (Array.isArray(data)) {
     for (const item of data) {

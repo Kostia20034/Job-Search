@@ -1,12 +1,21 @@
+/*
+ * Which jobs the user can apply to
+ *
+ * In plain words: leaves out jobs the user already applied to, jobs outside the U.S., and jobs
+ * that need a security clearance or U.S. citizenship.
+ */
+
 // Jobs that need a security clearance or U.S. citizenship. While the user
 // hides them (Settings, on by default) they are never queued (title, stored
 // description, or the job list's "U.S. Citizenship is Required") and
 // are stopped when the opened page asks for either. "U.S. person"
 // (export control) is not citizenship and is not matched.
 
+// Phrases that mean a clearance or citizenship is needed
 const CLEARANCE =
   /security clearance|clearance (?:is )?required|secret clearance|ts\/sci|top secret|dod clearance|public trust|u\.?s\.? citizenship (?:is )?required|requires? u\.?s\.? citizenship|must be (?:a )?u\.?s\.? citizens?|u\.?s\.? citizens? only|only u\.?s\.? citizens/i;
 
+// True when a text asks for a clearance or citizenship
 export function requiresClearance(text: string): boolean {
   return CLEARANCE.test(text);
 }
@@ -15,8 +24,10 @@ export function requiresClearance(text: string): boolean {
 export const CLEARANCE_SQL =
   "security clearance|clearance (is )?required|secret clearance|ts/sci|top secret|dod clearance|public trust|" +
   "u\\.?s\\.? citizenship (is )?required|requires? u\\.?s\\.? citizenship|must be (a )?u\\.?s\\.? citizens?|u\\.?s\\.? citizens? only|only u\\.?s\\.? citizens";
+// Job titles also say it in one word: "Cleared Software Engineer"
 export const CLEARANCE_TITLE_SQL = `${CLEARANCE_SQL}|\\ycleared\\y`;
 
+// Puts one of our own fixed texts safely into a database query
 const literal = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
 // A switch of the user's job filters, on when never saved
