@@ -12,10 +12,20 @@ import { payIn } from "../src/api/todayJobs.js";
 
 // Jobs the user is not eligible for
 test("eligibility", () => {
-  for (const text of ["Must be a U.S. citizen.", "U.S. Citizenship is required", "Active Secret clearance", "TS/SCI preferred", "ability to obtain a security clearance"]) {
+  for (const text of [
+    "Must be a U.S. citizen.",
+    "U.S. Citizenship is required",
+    "Active Secret clearance",
+    "TS/SCI preferred",
+    "ability to obtain a security clearance"
+  ]) {
     assert.equal(requiresClearance(text), true, text);
   }
-  for (const text of ["Applicants must be U.S. persons under ITAR", "No sponsorship available", "Clear communication skills"]) {
+  for (const text of [
+    "Applicants must be U.S. persons under ITAR",
+    "No sponsorship available",
+    "Clear communication skills"
+  ]) {
     assert.equal(requiresClearance(text), false, text);
   }
 });
@@ -26,7 +36,9 @@ test("skills named in a text", () => {
   assert.equal(onResume("Java", "JavaScript only"), false);
   assert.equal(onResume("C++", "We use C++ and Rust"), true);
   assert.deepEqual(
-    skillsIn("You will build REST APIs in Java and Spring Boot on AWS, deployed with Docker. Located in Washington, D.C. Spring 2027 start."),
+    skillsIn(
+      "You will build REST APIs in Java and Spring Boot on AWS, deployed with Docker. Located in Washington, D.C. Spring 2027 start."
+    ),
     ["Java", "Spring Boot", "REST", "AWS", "Docker"]
   );
 });
@@ -48,15 +60,30 @@ test("career site job keys and titles", () => {
   assert.equal(jobKey("https://jobs.lever.co/acme/1b2c/apply"), jobKey("https://jobs.lever.co/acme/1b2c"));
   // A job ID after /apply is the job itself
   assert.notEqual(jobKey("https://x.com/careers/apply/JR123"), jobKey("https://x.com/careers/apply/JR456"));
-  assert.equal(cleanTitle("Personal Info - Intern Conversion - Application Software Engineer - Oracle Careers", "Oracle"), "Intern Conversion - Application Software Engineer");
+  assert.equal(
+    cleanTitle(
+      "Personal Info - Intern Conversion - Application Software Engineer - Oracle Careers",
+      "Oracle"
+    ),
+    "Intern Conversion - Application Software Engineer"
+  );
   assert.equal(cleanTitle("Software Engineer | Acme", "Acme"), "Software Engineer");
-  assert.deepEqual(boardTitle("https://boards.greenhouse.io/acme/jobs/1", "Job Application for Engineer Intern at Acme"), { title: "Engineer Intern", company: "Acme" });
-  assert.deepEqual(boardTitle("https://jobs.lever.co/acme/1b2c/apply", "Acme - Engineer Intern - Chicago"), { title: "Engineer Intern - Chicago", company: "Acme" });
+  assert.deepEqual(
+    boardTitle("https://boards.greenhouse.io/acme/jobs/1", "Job Application for Engineer Intern at Acme"),
+    { title: "Engineer Intern", company: "Acme" }
+  );
+  assert.deepEqual(boardTitle("https://jobs.lever.co/acme/1b2c/apply", "Acme - Engineer Intern - Chicago"), {
+    title: "Engineer Intern - Chicago",
+    company: "Acme"
+  });
   assert.equal(boardTitle("https://careers.acme.com/jobs/1", "Acme - Engineer"), null);
   const smart = "https://jobs.smartrecruiters.com/oneclick-ui/company/Intuitive/publication/ffc9";
   assert.equal(jobKey(`${smart}/screening`), jobKey(smart));
   assert.equal(smartRecruitersCompany(`${smart}/screening`), "Intuitive");
-  assert.equal(smartRecruitersCompany("https://jobs.smartrecruiters.com/NorthwesternMedicine/744"), "Northwestern Medicine");
+  assert.equal(
+    smartRecruitersCompany("https://jobs.smartrecruiters.com/NorthwesternMedicine/744"),
+    "Northwestern Medicine"
+  );
   assert.equal(smartRecruitersCompany("https://careers.acme.com/jobs/1"), null);
 });
 
@@ -68,13 +95,24 @@ test("pay in a posting", () => {
 
 test("technologies named in a posting", async () => {
   const { skillsIn } = await import("../src/filters/skills.js");
-  assert.deepEqual(skillsIn("We use Python, React and AWS. Experience with Docker is a plus."), ["Python", "React", "AWS", "Docker"]);
+  assert.deepEqual(skillsIn("We use Python, React and AWS. Experience with Docker is a plus."), [
+    "Python",
+    "React",
+    "AWS",
+    "Docker"
+  ]);
 });
 
 test("Today's filter bar keeps only known values", () => {
   const f = cleanJobFilters({
-    types: ["internships", "fullTime"], days: 3, place: "  Illinois ", remote: "yes",
-    keyword: "  front\u0000end ", fields: ["Cooking"], titleWords: ["chef"], degree: "PhD"
+    types: ["internships", "fullTime"],
+    days: 3,
+    place: "  Illinois ",
+    remote: "yes",
+    keyword: "  front\u0000end ",
+    fields: ["Cooking"],
+    titleWords: ["chef"],
+    degree: "PhD"
   });
   assert.deepEqual(f.types, ["internships"]);
   assert.equal(f.days, 3);
@@ -85,23 +123,46 @@ test("Today's filter bar keeps only known values", () => {
   assert.ok(!("fields" in f) && !("degree" in f));
   assert.ok(f.titleWords.includes("software engineer"));
   // Nothing given: both types, the past week, anywhere
-  assert.deepEqual([cleanJobFilters({}).types.length, cleanJobFilters({}).days, cleanJobFilters({ days: 5 }).days], [2, 7, 7]);
+  assert.deepEqual(
+    [cleanJobFilters({}).types.length, cleanJobFilters({}).days, cleanJobFilters({ days: 5 }).days],
+    [2, 7, 7]
+  );
   assert.deepEqual(cleanJobFilters({ types: [] }).types, ["internships", "newGrad"]);
   assert.deepEqual(placeWords("IL"), ["illinois", ", il"]);
   assert.deepEqual(placeWords("Chicago"), ["chicago"]);
   assert.deepEqual(placeWords("Charleston, West Virginia"), ["charleston, wv", "charleston, west virginia"]);
   assert.deepEqual([placeWords("  "), placeWords("USA")], [[], []]);
-  assert.deepEqual([cleanJobFilters({}).usOnly, cleanJobFilters({ usOnly: false }).usOnly, cleanJobFilters({ hideClearance: false }).hideClearance], [true, false, false]);
+  assert.deepEqual(
+    [
+      cleanJobFilters({}).usOnly,
+      cleanJobFilters({ usOnly: false }).usOnly,
+      cleanJobFilters({ hideClearance: false }).hideClearance
+    ],
+    [true, false, false]
+  );
 });
-
 
 // Company sites: the posting block search engines read (JSON-LD), also
 // inside @graph or a list; pages without one give nothing
 test("job description from a company page's posting block", () => {
-  const page = (ld: unknown) => `<html><head><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body>Apply</body></html>`;
-  assert.equal(jobPostingDescription(page({ "@type": "JobPosting", description: "<p>Use <b>Python</b> and SQL.</p>" })), "Use Python and SQL.");
-  assert.equal(jobPostingDescription(page({ "@graph": [{ "@type": "Organization" }, { "@type": ["JobPosting"], description: "React" }] })), "React");
-  assert.equal(jobPostingDescription(page([{ "@type": "BreadcrumbList" }, { "@type": "JobPosting", description: "Go" }])), "Go");
+  const page = (ld: unknown) =>
+    `<html><head><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body>Apply</body></html>`;
+  assert.equal(
+    jobPostingDescription(page({ "@type": "JobPosting", description: "<p>Use <b>Python</b> and SQL.</p>" })),
+    "Use Python and SQL."
+  );
+  assert.equal(
+    jobPostingDescription(
+      page({ "@graph": [{ "@type": "Organization" }, { "@type": ["JobPosting"], description: "React" }] })
+    ),
+    "React"
+  );
+  assert.equal(
+    jobPostingDescription(
+      page([{ "@type": "BreadcrumbList" }, { "@type": "JobPosting", description: "Go" }])
+    ),
+    "Go"
+  );
   assert.equal(jobPostingDescription(page({ "@type": "Organization", description: "We make chips" })), null);
   assert.equal(jobPostingDescription('<script type="application/ld+json">{broken</script>'), null);
 });

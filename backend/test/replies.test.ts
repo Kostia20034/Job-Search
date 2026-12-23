@@ -9,8 +9,12 @@ test("Gmail reading limit", async () => {
   const real = globalThis.fetch;
   let answers: Response[] = [];
   let asked = 0;
-  globalThis.fetch = (async () => { asked++; return answers.shift()!; }) as typeof fetch;
-  const refused = (status: number, reason: string) => new Response(JSON.stringify({ error: { errors: [{ reason }] } }), { status });
+  globalThis.fetch = (async () => {
+    asked++;
+    return answers.shift()!;
+  }) as typeof fetch;
+  const refused = (status: number, reason: string) =>
+    new Response(JSON.stringify({ error: { errors: [{ reason }] } }), { status });
   try {
     answers = [refused(403, "rateLimitExceeded"), refused(429, ""), new Response('{"id":"1"}')];
     assert.deepEqual(await get("t", "/x", [1, 1]), { id: "1" });
@@ -37,29 +41,62 @@ test("the email is checked every 2 hours", async () => {
 test("reply labels", () => {
   const cases: [string, string][] = [
     // A confirmation describing the process is not a test (Wolverine)
-    ["Thank you for your interest in Wolverine Trading. We wanted to let you know we received your application. Our interview process unfolds in five essential stages: A technical assessment to showcase your problem-solving skills and coding abilities. Manual review of your full application. Technical virtual interview with one of our engineers.", "confirmation"],
+    [
+      "Thank you for your interest in Wolverine Trading. We wanted to let you know we received your application. Our interview process unfolds in five essential stages: A technical assessment to showcase your problem-solving skills and coding abilities. Manual review of your full application. Technical virtual interview with one of our engineers.",
+      "confirmation"
+    ],
     ["Thanks for applying! Please complete your HackerRank assessment within 7 days.", "assessment"],
-    ["Thank you for your application. As a next step, we invite you to complete the online assessment linked below.", "assessment"],
+    [
+      "Thank you for your application. As a next step, we invite you to complete the online assessment linked below.",
+      "assessment"
+    ],
     ["The next step is an online assessment. You will find the link in this email.", "assessment"],
-    ["After careful review of our candidate pool for this role, we have made the decision to not move you forward in our recruitment process.", "rejected"],
-    ["After careful consideration, the team has decided not to move forward with your application at this time.", "rejected"],
+    [
+      "After careful review of our candidate pool for this role, we have made the decision to not move you forward in our recruitment process.",
+      "rejected"
+    ],
+    [
+      "After careful consideration, the team has decided not to move forward with your application at this time.",
+      "rejected"
+    ],
     ["Our team has decided to proceed with other candidates who better align with our needs.", "rejected"],
-    ["Thanks for applying. If you are not selected for this position, keep an eye on our jobs page.", "confirmation"],
-    ["We will reach out to schedule a virtual interview. If you’re not selected to move forward, you will receive an email letting you know your application is no longer being considered.", "unknown"],
+    [
+      "Thanks for applying. If you are not selected for this position, keep an eye on our jobs page.",
+      "confirmation"
+    ],
+    [
+      "We will reach out to schedule a virtual interview. If you’re not selected to move forward, you will receive an email letting you know your application is no longer being considered.",
+      "unknown"
+    ],
     ["We'd like to schedule a call with you. Please pick a time on calendly.com/x", "interview"],
     ["Please complete the HackerRank assessment within 7 days.", "assessment"],
     ["We are pleased to extend an offer for the internship.", "offer"],
     ["Thank you for applying! We have received your application.", "confirmation"],
     // Real wordings, 2026-12-14
-    ["Although your accomplishments are impressive, after careful consideration we have decided not to move forward at this time.", "rejected"],
-    ["[Next Steps] Palantir Application We are moving quickly, as interviews are already underway, so the sooner you send your response, the sooner we can prioritize your review.", "next_step"],
+    [
+      "Although your accomplishments are impressive, after careful consideration we have decided not to move forward at this time.",
+      "rejected"
+    ],
+    [
+      "[Next Steps] Palantir Application We are moving quickly, as interviews are already underway, so the sooner you send your response, the sooner we can prioritize your review.",
+      "next_step"
+    ],
     ["Thank you for applying to Atoms! If it's a match, we'll reach out with next steps.", "confirmation"],
-    ["Thank you for your continued interest in DMC. We noticed that you recently submitted another application for the role.", "confirmation"],
-    ["Dear K, as part of the selection process, you may be required to complete an online technical assessment. Please allow 60-90 minutes.", "assessment"],
+    [
+      "Thank you for your continued interest in DMC. We noticed that you recently submitted another application for the role.",
+      "confirmation"
+    ],
+    [
+      "Dear K, as part of the selection process, you may be required to complete an online technical assessment. Please allow 60-90 minutes.",
+      "assessment"
+    ],
     ["We'd like to move you forward to the next round of our process.", "next_step"],
     ["Congratulations! We are delighted to offer you the Software Engineering Internship.", "offer"],
     ["Congratulations, you have been selected for the internship program.", "offer"],
-    ["We have decided to move forward with other candidates whose experience more closely matches.", "rejected"]
+    [
+      "We have decided to move forward with other candidates whose experience more closely matches.",
+      "rejected"
+    ]
   ];
   for (const [text, label] of cases) assert.equal(classify(text), label, text);
 });
@@ -68,7 +105,10 @@ test("reply labels", () => {
 test("assessment deadlines", async () => {
   const { assessmentDeadline } = await import("../src/services/gmailResponses.js");
   const got = new Date(2026, 11, 10, 9, 0); // Thu Dec 10, 2026
-  const day = (text: string) => { const d = assessmentDeadline(text, got); return d && `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  const day = (text: string) => {
+    const d = assessmentDeadline(text, got);
+    return d && `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  };
   assert.equal(day("Please complete the HackerRank assessment within 7 days."), "2026-12-17");
   assert.equal(day("The link expires in 72 hours."), "2026-12-13");
   assert.equal(day("You have five days to complete the challenge."), "2026-12-15");

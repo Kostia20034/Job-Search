@@ -9,9 +9,28 @@ const common = await readFile(new URL("../../extension/common.js", import.meta.u
 const pageFill = await readFile(new URL("../../extension/page-fill.js", import.meta.url), "utf8");
 
 const PROFILE = {
-  firstName: "J", lastName: "D", email: "j@x.com", phone: "3125550100", linkedin: "https://www.linkedin.com/in/j", address: {},
-  education: { university: "Example University", startMonth: "August", startYear: 2023, graduationMonth: "May", graduationYear: 2027 },
-  employment: { company: "Initech", title: "Software Intern", startMonth: "June", startYear: 2025, endMonth: "August", endYear: 2025, current: false },
+  firstName: "J",
+  lastName: "D",
+  email: "j@x.com",
+  phone: "3125550100",
+  linkedin: "https://www.linkedin.com/in/j",
+  address: {},
+  education: {
+    university: "Example University",
+    startMonth: "August",
+    startYear: 2023,
+    graduationMonth: "May",
+    graduationYear: 2027
+  },
+  employment: {
+    company: "Initech",
+    title: "Software Intern",
+    startMonth: "June",
+    startYear: 2025,
+    endMonth: "August",
+    endYear: 2025,
+    current: false
+  },
   eeo: { gender: "Male", disabilityStatus: "No, I do not have a disability and have not had one in the past" }
 };
 
@@ -52,15 +71,23 @@ test("Fill this page replaces older helpers left on the page", async () => {
     await page.goto("https://careers.acme.com/apply");
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
-    await page.addScriptTag({ content: common.replace("text, labelText, setValue", "text, setValue") + "\n// an older version" });
-    await page.evaluate(() => { delete window.__jobHunterCommon.code; });
+    await page.addScriptTag({
+      content: common.replace("text, labelText, setValue", "text, setValue") + "\n// an older version"
+    });
+    await page.evaluate(() => {
+      delete window.__jobHunterCommon.code;
+    });
     await page.addScriptTag({ content: common });
-    await page.evaluate(() => { window.first = window.__jobHunterCommon; });
+    await page.evaluate(() => {
+      window.first = window.__jobHunterCommon;
+    });
     // The same version again keeps what it already remembers
     await page.addScriptTag({ content: common });
     assert.equal(await page.evaluate(() => window.first === window.__jobHunterCommon), true);
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => document.getElementById("fn").value === "J", null, { timeout: 8000 }).catch(() => {});
+    await page
+      .waitForFunction(() => document.getElementById("fn").value === "J", null, { timeout: 8000 })
+      .catch(() => {});
     assert.deepEqual(errors, []);
     assert.equal(await page.evaluate(() => document.getElementById("fn").value), "J");
   } finally {
@@ -76,30 +103,73 @@ test("Fill this page on a company form", async () => {
     await page.goto("https://careers.acme.com/apply");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    await page.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 15000 }
+    );
 
     const state = await page.evaluate(() => {
       const v = id => document.getElementById(id).value;
       return {
-        first: v("fn"), email: v("em"), linkedin: v("li"), resume: document.getElementById("cv").files[0]?.name, gender: v("g"),
-        currentEmployer: v("ce"), previouslyWorked: v("pw"), authorized: v("auth"), eduStart: v("es"), eduEnd: v("ee"),
-        company: v("co"), title: v("pt"), workStart: v("ws"), workEnd: v("we"),
-        disability: document.querySelector('input[name="dis"]:checked')?.value, consent: document.getElementById("consent").checked,
-        asked: sent.map(q => q.label), missing: [...document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').children].map(d => d.textContent).join("\n")
+        first: v("fn"),
+        email: v("em"),
+        linkedin: v("li"),
+        resume: document.getElementById("cv").files[0]?.name,
+        gender: v("g"),
+        currentEmployer: v("ce"),
+        previouslyWorked: v("pw"),
+        authorized: v("auth"),
+        eduStart: v("es"),
+        eduEnd: v("ee"),
+        company: v("co"),
+        title: v("pt"),
+        workStart: v("ws"),
+        workEnd: v("we"),
+        disability: document.querySelector('input[name="dis"]:checked')?.value,
+        consent: document.getElementById("consent").checked,
+        asked: sent.map(q => q.label),
+        missing: [
+          ...document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').children
+        ]
+          .map(d => d.textContent)
+          .join("\n")
       };
     });
 
     assert.deepEqual(state, {
-      first: "J", email: "j@x.com", linkedin: "https://www.linkedin.com/in/j", resume: "resume.pdf", gender: "m",
-      currentEmployer: "", previouslyWorked: "n", authorized: "1", eduStart: "08/2023", eduEnd: "05/2027",
-      company: "Initech", title: "Software Intern", workStart: "2025-06", workEnd: "08/2025",
-      disability: "n", consent: false,
-      asked: ["Have you previously worked for Acme?", "Are you legally authorized to work in the US?", "I agree to the privacy policy"],
+      first: "J",
+      email: "j@x.com",
+      linkedin: "https://www.linkedin.com/in/j",
+      resume: "resume.pdf",
+      gender: "m",
+      currentEmployer: "",
+      previouslyWorked: "n",
+      authorized: "1",
+      eduStart: "08/2023",
+      eduEnd: "05/2027",
+      company: "Initech",
+      title: "Software Intern",
+      workStart: "2025-06",
+      workEnd: "08/2025",
+      disability: "n",
+      consent: false,
+      asked: [
+        "Have you previously worked for Acme?",
+        "Are you legally authorized to work in the US?",
+        "I agree to the privacy policy"
+      ],
       missing: "Still empty (1): go to the first ↓\n• I agree to the privacy policy"
     });
 
     // A click on a "Still empty" line goes to that field
-    await page.evaluate(() => document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').children[1].click());
+    await page.evaluate(() =>
+      document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').children[1].click()
+    );
     await page.waitForFunction(() => document.activeElement?.id === "consent", null, { timeout: 3000 });
   } finally {
     await browser.close();
@@ -110,7 +180,9 @@ test("Fill this page warns on citizenship-only jobs", async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body: `<p>Applicants must be a U.S. citizen.</p>${FORM}` }));
+    await page.route("https://careers.acme.com/**", r =>
+      r.fulfill({ contentType: "text/html", body: `<p>Applicants must be a U.S. citizen.</p>${FORM}` })
+    );
     await page.goto("https://careers.acme.com/apply");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
@@ -148,14 +220,25 @@ test("Fill this page answers styled Yes/No choices", async () => {
     await page.goto("https://careers.acme.com/apply");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    await page.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 15000 }
+    );
     const state = await page.evaluate(() => ({
       asked: sent.map(q => `${q.label} [${q.type}: ${q.options.join("/")}]`),
       authorized: document.querySelector('[role="radio"][aria-checked="true"]')?.textContent,
       sponsorship: document.querySelector('button[aria-pressed="true"]')?.textContent
     }));
     assert.deepEqual(state, {
-      asked: ["I am authorized to work in the US. [radio: Yes/No]", "Would you require sponsorship? [radio: Yes/No]"],
+      asked: [
+        "I am authorized to work in the US. [radio: Yes/No]",
+        "Would you require sponsorship? [radio: Yes/No]"
+      ],
       authorized: "Yes",
       sponsorship: "No"
     });
@@ -171,7 +254,8 @@ test("Fill this page on an Ashby form", async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    const yesNo = name => `<div class="ashby-application-form-input-yesno"><button aria-pressed="false" data-option="yes">Yes</button><button aria-pressed="false" data-option="no">No</button><input type="checkbox" tabindex="-1" name="${name}" style="opacity:0;position:absolute"></div>`;
+    const yesNo = name =>
+      `<div class="ashby-application-form-input-yesno"><button aria-pressed="false" data-option="yes">Yes</button><button aria-pressed="false" data-option="no">No</button><input type="checkbox" tabindex="-1" name="${name}" style="opacity:0;position:absolute"></div>`;
     const fields = `
 <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="_systemfield_name">Name</label><input id="_systemfield_name" name="_systemfield_name" required></div>
 <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="_systemfield_resume">Resume</label>
@@ -198,7 +282,15 @@ test("Fill this page on an Ashby form", async () => {
     await page.goto("https://jobs.ashbyhq.com/acme/1/application");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    await page.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 15000 }
+    );
     const state = await page.evaluate(() => ({
       asked: sent.map(q => `${q.label} [${q.type}: ${q.options.join("/")}]`),
       autofill: document.getElementById("auto").files.length,
@@ -242,7 +334,15 @@ test("Fill this page learns what the user typed", async () => {
     await page.goto("https://careers.acme.com/apply");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    await page.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 15000 }
+    );
     await page.fill("#q", "3");
     await page.click("#send");
     await page.waitForFunction(() => window.learned.length > 0, null, { timeout: 5000 });
@@ -262,17 +362,29 @@ test("Fill this page panel ignores the site's CSS", async () => {
     const page = await browser.newPage();
     const hostile = `<style>div { line-height: 0 !important; height: 12px !important; overflow: hidden !important; font-size: 30px !important; }
 button { position: absolute !important; top: 0 !important; }</style>${FORM}`;
-    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body: hostile }));
+    await page.route("https://careers.acme.com/**", r =>
+      r.fulfill({ contentType: "text/html", body: hostile })
+    );
     await page.goto("https://careers.acme.com/apply");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    await page.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 15000 }
+    );
     const box = await page.locator('[data-jh="status"]').boundingBox();
     const fontSize = await page.locator('[data-jh="status"]').evaluate(el => getComputedStyle(el).fontSize);
     // Three lines of text, at the panel's own size
     assert.ok(box && box.height >= 45, `status height ${box?.height}`);
     assert.equal(fontSize, "13px");
-    const buttons = await page.locator('[data-jh="done"], [data-jh="fill"]').evaluateAll(els => els.map(e => getComputedStyle(e).position));
+    const buttons = await page
+      .locator('[data-jh="done"], [data-jh="fill"]')
+      .evaluateAll(els => els.map(e => getComputedStyle(e).position));
     assert.deepEqual(buttons, ["static", "static"]);
   } finally {
     await browser.close();
@@ -330,35 +442,56 @@ test("Greenhouse form inside a company page is filled from what the app prepared
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    await page.route("https://relaypro.example/**", r => r.fulfill({ contentType: "text/html",
-      body: `<h1>Careers</h1><iframe id="grnhse_iframe" src="https://job-boards.greenhouse.io/embed/job_app?for=relaypro&token=7968124" width="900" height="900"></iframe>` }));
-    await page.route("https://job-boards.greenhouse.io/**", r => r.fulfill({ contentType: "text/html", body: GH_FORM }));
+    await page.route("https://relaypro.example/**", r =>
+      r.fulfill({
+        contentType: "text/html",
+        body: `<h1>Careers</h1><iframe id="grnhse_iframe" src="https://job-boards.greenhouse.io/embed/job_app?for=relaypro&token=7968124" width="900" height="900"></iframe>`
+      })
+    );
+    await page.route("https://job-boards.greenhouse.io/**", r =>
+      r.fulfill({ contentType: "text/html", body: GH_FORM })
+    );
     await page.goto("https://relaypro.example/careers/?gh_jid=7968124");
     const frame = page.frames().find(f => f.url().includes("greenhouse.io"));
     await frame.waitForSelector("#first_name");
     await frame.addScriptTag({ content: common });
     await frame.addScriptTag({ content: greenhouseFill });
-    await frame.waitForFunction(() => /CS Basher filled/.test(document.body.innerText), null, { timeout: 20000 });
+    await frame.waitForFunction(() => /CS Basher filled/.test(document.body.innerText), null, {
+      timeout: 20000
+    });
 
     const state = await frame.evaluate(() => ({
       first: document.getElementById("first_name").value,
       email: document.getElementById("email").value,
       resume: document.getElementById("resume").files[0]?.name,
       gender: document.querySelector(".select__single-value")?.textContent,
-      salary: [...document.querySelectorAll('input[name="question_7[]"]')].filter(i => i.checked).map(i => i.labels[0].textContent),
-      dallasOutlined: document.getElementById("question_8").closest(".field-wrapper").style.outline.includes("solid"),
+      salary: [...document.querySelectorAll('input[name="question_7[]"]')]
+        .filter(i => i.checked)
+        .map(i => i.labels[0].textContent),
+      dallasOutlined: document
+        .getElementById("question_8")
+        .closest(".field-wrapper")
+        .style.outline.includes("solid"),
       banner: document.body.innerText.match(/CS Basher filled[^\n]*/)[0],
       // A description saying "Thank you for applying" is not a submission
       reportedBeforeSubmit: window.reported.includes("gh-submitted")
     }));
     assert.deepEqual(state, {
-      first: "J", email: "j@x.com", resume: "resume.pdf", gender: "Male", salary: ["$70,000 - $79,999"],
-      dallasOutlined: true, banner: "CS Basher filled 5 fields for Relay. 1 required field(s) outlined in red need you (click here to go to the next one), then click Submit application.",
+      first: "J",
+      email: "j@x.com",
+      resume: "resume.pdf",
+      gender: "Male",
+      salary: ["$70,000 - $79,999"],
+      dallasOutlined: true,
+      banner:
+        "CS Basher filled 5 fields for Relay. 1 required field(s) outlined in red need you (click here to go to the next one), then click Submit application.",
       reportedBeforeSubmit: false
     });
 
     // A click on the bar goes to the red field still empty
-    await frame.evaluate(() => [...document.querySelectorAll("div")].find(d => /^CS Basher filled/.test(d.textContent)).click());
+    await frame.evaluate(() =>
+      [...document.querySelectorAll("div")].find(d => /^CS Basher filled/.test(d.textContent)).click()
+    );
     await frame.waitForFunction(() => document.activeElement?.id === "question_8", null, { timeout: 3000 });
 
     // The user's Submit: Greenhouse thanks them, the app is told
@@ -402,17 +535,32 @@ test("Fill this page reads the real question and marks AI drafts", async () => {
     await page.goto("https://careers.acme.com/apply");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    await page.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 15000 }
+    );
 
-    const state = await page.evaluate(`(${() => ({
-      asked: sent.map(q => q.label).sort(),
-      license: document.querySelector('input[name="dl"]:checked')?.value,
-      start: document.getElementById("start").value,
-      postcode: document.getElementById("pc").value,
-      zipQuestion: document.getElementById("zq").value,
-      status: document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="status"]').textContent
-    })})()`);
-    assert.deepEqual(state.asked, ["Do you have a valid driver's license?", "Graduation month (YYYY-MM)", "How soon can you start?", "Referral code"]);
+    const state = await page.evaluate(
+      `(${() => ({
+        asked: sent.map(q => q.label).sort(),
+        license: document.querySelector('input[name="dl"]:checked')?.value,
+        start: document.getElementById("start").value,
+        postcode: document.getElementById("pc").value,
+        zipQuestion: document.getElementById("zq").value,
+        status: document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="status"]').textContent
+      })})()`
+    );
+    assert.deepEqual(state.asked, [
+      "Do you have a valid driver's license?",
+      "Graduation month (YYYY-MM)",
+      "How soon can you start?",
+      "Referral code"
+    ]);
     assert.equal(state.license, "y");
     assert.equal(state.start, "now");
     assert.equal(state.postcode, "60601");
@@ -421,11 +569,20 @@ test("Fill this page reads the real question and marks AI drafts", async () => {
 
     // Yellow on the two AI drafts, not on the answer from the profile
     const yellow = "rgb(234, 179, 8) solid 2px";
-    const outlines = () => page.evaluate(`[${[".w", 'div:has(> label > input[name="dl"])', "#grad"].map(s => `document.querySelector(${JSON.stringify(s)}).style.outline`)}]`);
+    const outlines = () =>
+      page.evaluate(
+        `[${[".w", 'div:has(> label > input[name="dl"])', "#grad"].map(s => `document.querySelector(${JSON.stringify(s)}).style.outline`)}]`
+      );
     assert.deepEqual(await outlines(), [yellow, yellow, ""]);
 
     // Changed by the user: no longer a draft
-    await page.evaluate(`(${() => { const s = document.getElementById("start"); s.value = "later"; s.dispatchEvent(new Event("change", { bubbles: true })); }})()`);
+    await page.evaluate(
+      `(${() => {
+        const s = document.getElementById("start");
+        s.value = "later";
+        s.dispatchEvent(new Event("change", { bubbles: true }));
+      }})()`
+    );
     await page.waitForFunction(`document.querySelector(".w").style.outline === ""`, null, { timeout: 5000 });
   } finally {
     await browser.close();
@@ -457,21 +614,35 @@ test("Fill this page fills cover letters and marks them yellow", async () => {
     await page.goto("https://careers.acme.com/apply");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    await page.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 15000 }
+    );
 
-    const state = await page.evaluate(`(${() => ({
-      asked: sent.map(q => q.label),
-      letters,
-      resume: document.getElementById("cv").files[0]?.name,
-      upload: document.getElementById("cl").files[0]?.name,
-      text: document.getElementById("clt").value,
-      outlines: ["cl", "clt", "why"].map(id => document.getElementById(id).style.outline)
-    })})()`);
+    const state = await page.evaluate(
+      `(${() => ({
+        asked: sent.map(q => q.label),
+        letters,
+        resume: document.getElementById("cv").files[0]?.name,
+        upload: document.getElementById("cl").files[0]?.name,
+        text: document.getElementById("clt").value,
+        outlines: ["cl", "clt", "why"].map(id => document.getElementById(id).style.outline)
+      })})()`
+    );
     assert.equal(state.resume, "resume.pdf");
     assert.equal(state.upload, "J_D_Cover_Letter.pdf");
     assert.match(state.text, /^Dear Acme Hiring Team,/);
     assert.equal(state.letters, 1, "the letter is asked for once per fill");
-    assert.deepEqual(state.asked, ["Why do you want to work here?"], "a cover letter is not sent as a question");
+    assert.deepEqual(
+      state.asked,
+      ["Why do you want to work here?"],
+      "a cover letter is not sent as a question"
+    );
     const yellow = "rgb(234, 179, 8) solid 2px";
     assert.deepEqual(state.outlines.slice(0, 2), [yellow, yellow]);
   } finally {
@@ -487,7 +658,10 @@ for (const guess of ["", "Waukegan, United States of America"]) {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage();
-      const profile = { ...PROFILE, address: { street: "1 Main St", city: "Chicago", zipCode: "60601", country: "United States" } };
+      const profile = {
+        ...PROFILE,
+        address: { street: "1 Main St", city: "Chicago", zipCode: "60601", country: "United States" }
+      };
       const body = `<form><label for="fn">First Name *</label><input id="fn"><label for="ln">Last Name *</label><input id="ln">
 <label for="address">Address *</label><input id="address" name="address" required value="${guess}">
 <input id="city" name="city" placeholder=""><label for="city">city</label>
@@ -507,11 +681,21 @@ for (const guess of ["", "Waukegan, United States of America"]) {
       await page.waitForFunction(done, null, { timeout: 15000 });
       const expected = guess || "1 Main St, Chicago, 60601, United States";
       assert.equal(await page.inputValue("#address"), expected);
-      assert.equal(await page.evaluate(`document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').textContent`), "");
-      assert.equal(await page.evaluate(`document.getElementById("address").style.outline`), guess ? "rgb(234, 179, 8) solid 2px" : "");
+      assert.equal(
+        await page.evaluate(
+          `document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').textContent`
+        ),
+        ""
+      );
+      assert.equal(
+        await page.evaluate(`document.getElementById("address").style.outline`),
+        guess ? "rgb(234, 179, 8) solid 2px" : ""
+      );
 
       // Fill again adds nothing
-      await page.evaluate(`document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="fill"]').click()`);
+      await page.evaluate(
+        `document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="fill"]').click()`
+      );
       await page.waitForTimeout(2500);
       assert.equal(await page.inputValue("#address"), expected);
     } finally {
@@ -532,10 +716,18 @@ test("Bombardier-style resume dialog, empty education and grouped radio labels",
       </section>
       <label>Other Phone<input id="other"></label>
       <span id="yes">Yes</span><span id="no">No</span>
-      ${["Are you over the age of eighteen (18)?", "Will you now, or in the future, require visa sponsorship to maintain legal employment status at Bombardier in the United States?",
-        "Are you currently enrolled in courses and attending a four-year university?", "Are you eligible to obtain ITAR clearance?"].map((label,i) =>
-        `<span id="q${i}">${label}</span><div role="radiogroup" aria-required="true">
-        <input type="radio" aria-labelledby="q${i} yes"><input type="radio" aria-labelledby="q${i} no"></div>`).join("")}
+      ${[
+        "Are you over the age of eighteen (18)?",
+        "Will you now, or in the future, require visa sponsorship to maintain legal employment status at Bombardier in the United States?",
+        "Are you currently enrolled in courses and attending a four-year university?",
+        "Are you eligible to obtain ITAR clearance?"
+      ]
+        .map(
+          (label, i) =>
+            `<span id="q${i}">${label}</span><div role="radiogroup" aria-required="true">
+        <input type="radio" aria-labelledby="q${i} yes"><input type="radio" aria-labelledby="q${i} no"></div>`
+        )
+        .join("")}
       </form>
       <dialog aria-label="Upload a Resume"><input type="file"></dialog>
       <script>
@@ -548,14 +740,28 @@ test("Bombardier-style resume dialog, empty education and grouped radio labels",
     await page.setContent(body);
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, {timeout:10000});
+    await page.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 10000 }
+    );
     assert.equal(await page.locator("#uni").count(), 1, await page.locator("section").innerHTML());
     assert.equal(await page.locator("#uni").inputValue(), PROFILE.education.university);
     assert.equal(await page.locator("#other").inputValue(), "");
     assert.equal(await page.locator("#cover").inputValue(), "");
     assert.match(await page.locator("dialog input").inputValue(), /resume.pdf$/);
-    assert.deepEqual(await page.evaluate(() => sent.filter(q=>q.type==="radio").map(q=>[q.required,...q.options])), Array(4).fill([true,"Yes","No"]));
-    assert.deepEqual(await page.locator(":checked").evaluateAll(els=>els.map(el=>el.getAttribute("aria-labelledby"))), ["q0 yes","q1 no","q2 yes"]);
+    assert.deepEqual(
+      await page.evaluate(() => sent.filter(q => q.type === "radio").map(q => [q.required, ...q.options])),
+      Array(4).fill([true, "Yes", "No"])
+    );
+    assert.deepEqual(
+      await page.locator(":checked").evaluateAll(els => els.map(el => el.getAttribute("aria-labelledby"))),
+      ["q0 yes", "q1 no", "q2 yes"]
+    );
   } finally {
     await browser.close();
   }
@@ -594,13 +800,24 @@ test("Fill this page finds fields inside web components", async () => {
     await page.goto("https://jobs.acme.com/apply/1");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(`/filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || "")`, null, { timeout: 15000 });
+    await page.waitForFunction(
+      `/filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || "")`,
+      null,
+      { timeout: 15000 }
+    );
     const state = await page.evaluate(`(() => {
       const f = [...document.querySelectorAll("x-field")].map(x => x.shadowRoot);
       return { first: f[0].querySelector("input").value, last: f[1].querySelector("input").value, email: f[2].querySelector("input").value,
         resume: f[3].querySelector("input").files[0]?.name, relocate: f[4].querySelector("input:checked")?.value, asked: sent.map(q => q.label) };
     })()`);
-    assert.deepEqual(state, { first: "J", last: "D", email: "j@x.com", resume: "resume.pdf", relocate: "y", asked: ["Are you willing to relocate?"] });
+    assert.deepEqual(state, {
+      first: "J",
+      last: "D",
+      email: "j@x.com",
+      resume: "resume.pdf",
+      relocate: "y",
+      asked: ["Are you willing to relocate?"]
+    });
   } finally {
     await browser.close();
   }
@@ -649,11 +866,17 @@ test("Fill this page on a SAP SuccessFactors form", async () => {
         m.type === "pg-answers" ? (sent = m.questions, { answers: m.questions.map(q => ({ id: q.id, value:
           /hear/.test(q.label) ? "LinkedIn" : /authorized/.test(q.label) ? "Yes" : /Salary/.test(q.label) ? "$30/hour" : "" })), unanswered: [] }) : { ok: true }), 10) } };
     </script>`;
-    await page.route("https://career4.successfactors.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.route("https://career4.successfactors.com/**", r =>
+      r.fulfill({ contentType: "text/html", body })
+    );
     await page.goto("https://career4.successfactors.com/portalcareer?_s.crb=abc");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(`/filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || "")`, null, { timeout: 20000 });
+    await page.waitForFunction(
+      `/filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || "")`,
+      null,
+      { timeout: 20000 }
+    );
     const state = await page.evaluate(`(() => ({
       state: document.querySelector("#st span").textContent, hear: document.querySelector("#hear span").textContent,
       auth: document.querySelector("#auth span").textContent, a2: a2.value, cc: cc.value, pay: pay.value,
@@ -662,10 +885,20 @@ test("Fill this page on a SAP SuccessFactors form", async () => {
       asked: sent.map(q => q.label + ":" + (q.options || []).join("/"))
     }))()`);
     assert.deepEqual(state, {
-      state: "Illinois", hear: "LinkedIn", auth: "Yes", a2: "", cc: "+1", pay: "30",
-      uni: PROFILE.education.university, resume: "resume.pdf", hiddenBoxes: "",
-      asked: ["How did you hear about this position?:Handshake/LinkedIn",
-        "Are you legally authorized to work in the country of the job for which you are applying?:Yes/No", "Desired Salary:"]
+      state: "Illinois",
+      hear: "LinkedIn",
+      auth: "Yes",
+      a2: "",
+      cc: "+1",
+      pay: "30",
+      uni: PROFILE.education.university,
+      resume: "resume.pdf",
+      hiddenBoxes: "",
+      asked: [
+        "How did you hear about this position?:Handshake/LinkedIn",
+        "Are you legally authorized to work in the country of the job for which you are applying?:Yes/No",
+        "Desired Salary:"
+      ]
     });
   } finally {
     await browser.close();
@@ -679,7 +912,11 @@ test("SuccessFactors: closed sections are opened and the resume + is found", asy
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    const section = (title, inner, open) => `<div class="sec"><h2><button type="button" aria-expanded="${open}" onclick="this.setAttribute('aria-expanded','true');this.closest('.sec').querySelector('.body').hidden=false">${title}</button></h2>
+    const section = (
+      title,
+      inner,
+      open
+    ) => `<div class="sec"><h2><button type="button" aria-expanded="${open}" onclick="this.setAttribute('aria-expanded','true');this.closest('.sec').querySelector('.body').hidden=false">${title}</button></h2>
       <div class="body"${open ? "" : " hidden"}>${inner}</div></div>`;
     const docs = `<label id="l38">* Resume/CV</label><span id="act" style="position:absolute;clip:rect(0 0 0 0)">Upload a Resume Opens a dialog</span>
       <span role="button" tabindex="0" aria-labelledby="l38 act" style="display:inline-block;width:16px;height:16px" onclick="dlg.hidden=false"></span>`;
@@ -698,15 +935,28 @@ test("SuccessFactors: closed sections are opened and the resume + is found", asy
     const expandAll = `<a role="button" tabindex="0" onclick="document.querySelectorAll('.sec').forEach(s=>{s.querySelector('button').setAttribute('aria-expanded','true');s.querySelector('.body').hidden=false})">Expand all sections</a>`;
     const results = [];
     for (const top of ["", expandAll]) {
-      await page.route("https://career4.successfactors.com/**", r => r.fulfill({ contentType: "text/html", body: pageWith(top) }));
+      await page.route("https://career4.successfactors.com/**", r =>
+        r.fulfill({ contentType: "text/html", body: pageWith(top) })
+      );
       await page.goto("https://career4.successfactors.com/portalcareer?_s.crb=abc");
       await page.addScriptTag({ content: common });
       await page.addScriptTag({ content: pageFill });
-      await page.waitForFunction(`/filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || "")`, null, { timeout: 20000 });
-      results.push(await page.evaluate(`[fn.value, ln.value, em.value, document.querySelector("#dlg input").files[0]?.name || ""]`));
+      await page.waitForFunction(
+        `/filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || "")`,
+        null,
+        { timeout: 20000 }
+      );
+      results.push(
+        await page.evaluate(
+          `[fn.value, ln.value, em.value, document.querySelector("#dlg input").files[0]?.name || ""]`
+        )
+      );
       await page.unroute("https://career4.successfactors.com/**");
     }
-    assert.deepEqual(results, [["J", "D", "j@x.com", "resume.pdf"], ["J", "D", "j@x.com", "resume.pdf"]]);
+    assert.deepEqual(results, [
+      ["J", "D", "j@x.com", "resume.pdf"],
+      ["J", "D", "j@x.com", "resume.pdf"]
+    ]);
   } finally {
     await browser.close();
   }
@@ -725,18 +975,35 @@ test("the job's company and title are read from its page", async () => {
       await page.addScriptTag({ content: jobInfo });
       return page.evaluate("window.__jobInfo()");
     };
-    assert.deepEqual(await read("https://careers.acme.com/job/1", `<title>Careers</title>
+    assert.deepEqual(
+      await read(
+        "https://careers.acme.com/job/1",
+        `<title>Careers</title>
       <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage"},{"@type":"JobPosting","title":"Software Engineer Intern",
-      "hiringOrganization":{"@type":"Organization","name":"Acme Robotics"},"jobLocation":[{"@type":"Place","address":{"addressLocality":"Chicago","addressRegion":"IL"}}]}]}</script>`),
-      { company: "Acme Robotics", title: "Software Engineer Intern", location: "Chicago, IL" });
-    assert.deepEqual(await read("https://app.joinhandshake.com/stu/jobs/123", `<h1>Data Analyst Intern</h1><a href="/e/555">Initech</a>`),
-      { company: "Initech", title: "Data Analyst Intern", location: "" });
-    assert.deepEqual(await read("https://www.linkedin.com/jobs/view/4100000001/", `<title>Software Engineer Intern | Acme | LinkedIn</title>
+      "hiringOrganization":{"@type":"Organization","name":"Acme Robotics"},"jobLocation":[{"@type":"Place","address":{"addressLocality":"Chicago","addressRegion":"IL"}}]}]}</script>`
+      ),
+      { company: "Acme Robotics", title: "Software Engineer Intern", location: "Chicago, IL" }
+    );
+    assert.deepEqual(
+      await read(
+        "https://app.joinhandshake.com/stu/jobs/123",
+        `<h1>Data Analyst Intern</h1><a href="/e/555">Initech</a>`
+      ),
+      { company: "Initech", title: "Data Analyst Intern", location: "" }
+    );
+    assert.deepEqual(
+      await read(
+        "https://www.linkedin.com/jobs/view/4100000001/",
+        `<title>Software Engineer Intern | Acme | LinkedIn</title>
       <main><div class="job-details-jobs-unified-top-card__job-title"><h1>Software Engineer Intern</h1></div>
-      <div class="job-details-jobs-unified-top-card__company-name"><a href="/company/acme/">Acme Robotics</a></div></main>`),
-      { company: "Acme Robotics", title: "Software Engineer Intern", location: "" });
-    assert.deepEqual(await read("https://jobs.globex.com/posting/7", `<title>Backend Engineer | Globex</title>`),
-      { company: "Globex", title: "Backend Engineer", location: "" });
+      <div class="job-details-jobs-unified-top-card__company-name"><a href="/company/acme/">Acme Robotics</a></div></main>`
+      ),
+      { company: "Acme Robotics", title: "Software Engineer Intern", location: "" }
+    );
+    assert.deepEqual(
+      await read("https://jobs.globex.com/posting/7", `<title>Backend Engineer | Globex</title>`),
+      { company: "Globex", title: "Backend Engineer", location: "" }
+    );
   } finally {
     await browser.close();
   }
@@ -751,37 +1018,59 @@ test("Handshake's and LinkedIn's submitted messages record the job", async () =>
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    await page.route("https://app.joinhandshake.com/**", r => r.fulfill({ contentType: "text/html", body: `
+    await page.route("https://app.joinhandshake.com/**", r =>
+      r.fulfill({
+        contentType: "text/html",
+        body: `
       <h1>Data Analyst Intern</h1><a href="/e/555">Initech</a>
       <p>You may have applied to similar jobs.</p>
       <button onclick="setTimeout(() => { document.body.innerHTML = '<div role=alert>Your application was submitted!</div>'; setTimeout(() => document.body.append(Object.assign(document.createElement('p'), { textContent: 'Application submitted' })), 50) }, 50)">Submit Application</button>
-      <script>window.sent = []; window.chrome = { runtime: { sendMessage: m => sent.push(m) } };</script>` }));
+      <script>window.sent = []; window.chrome = { runtime: { sendMessage: m => sent.push(m) } };</script>`
+      })
+    );
     await page.goto("https://app.joinhandshake.com/stu/jobs/123");
     await page.addScriptTag({ content: jobInfo });
     await page.addScriptTag({ content: handshake });
     // Text on the page before any Apply is not a confirmation
-    await page.evaluate(`document.body.append(Object.assign(document.createElement("p"), { textContent: "Application submitted" }))`);
+    await page.evaluate(
+      `document.body.append(Object.assign(document.createElement("p"), { textContent: "Application submitted" }))`
+    );
     await page.waitForTimeout(100);
     assert.deepEqual(await page.evaluate("sent"), []);
     await page.click("button");
     await page.waitForTimeout(400);
-    assert.deepEqual(await page.evaluate("sent"), [{ type: "site-applied", info: { company: "Initech", title: "Data Analyst Intern", location: "" } }]);
+    assert.deepEqual(await page.evaluate("sent"), [
+      { type: "site-applied", info: { company: "Initech", title: "Data Analyst Intern", location: "" } }
+    ]);
 
     // LinkedIn Easy Apply beside a job list: the job's top card, then
     // "Your application was sent to <company>"; without a company on the
     // card, the message names it
-    for (const [card, job] of [[`<a href="/company/acme">Acme Robotics</a>`, 1], ["", 2]]) {
-      await page.route("https://www.linkedin.com/**", r => r.fulfill({ contentType: "text/html", body: `
+    for (const [card, job] of [
+      [`<a href="/company/acme">Acme Robotics</a>`, 1],
+      ["", 2]
+    ]) {
+      await page.route("https://www.linkedin.com/**", r =>
+        r.fulfill({
+          contentType: "text/html",
+          body: `
         <main><div class="jobs-search__job-details"><h1>Software Engineer Intern</h1>${card}</div>
         <button aria-label="Submit application" onclick="setTimeout(() => document.body.append(Object.assign(document.createElement('h2'), { textContent: 'Your application was sent to Acme Robotics!' })), 50)"><span>Submit application</span></button></main>
-        <script>window.sent = []; window.chrome = { runtime: { sendMessage: m => sent.push(m) } };</script>` }));
+        <script>window.sent = []; window.chrome = { runtime: { sendMessage: m => sent.push(m) } };</script>`
+        })
+      );
       // Another job from the same list, in the same tab
       await page.goto(`https://www.linkedin.com/jobs/search/?currentJobId=410000000${job}`);
       await page.addScriptTag({ content: jobInfo });
       await page.addScriptTag({ content: handshake });
       await page.click("button span");
       await page.waitForTimeout(300);
-      assert.deepEqual(await page.evaluate("sent"), [{ type: "site-applied", info: { company: "Acme Robotics", title: "Software Engineer Intern", location: "" } }]);
+      assert.deepEqual(await page.evaluate("sent"), [
+        {
+          type: "site-applied",
+          info: { company: "Acme Robotics", title: "Software Engineer Intern", location: "" }
+        }
+      ]);
       await page.unroute("https://www.linkedin.com/**");
     }
   } finally {
@@ -840,21 +1129,38 @@ test("Workday: How did you hear ignores another open list; work experience is fi
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    await page.route("https://acme.wd5.myworkdayjobs.com/**", r => r.fulfill({ contentType: "text/html", body: WD_PAGE }));
+    await page.route("https://acme.wd5.myworkdayjobs.com/**", r =>
+      r.fulfill({ contentType: "text/html", body: WD_PAGE })
+    );
     await page.goto("https://acme.wd5.myworkdayjobs.com/en-US/careers/job/apply");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: workdayFill });
-    await page.waitForFunction(() => document.querySelector('[data-automation-id="selectedItem"]') && document.getElementById("ty").value, null, { timeout: 20000 });
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[data-automation-id="selectedItem"]') && document.getElementById("ty").value,
+      null,
+      { timeout: 20000 }
+    );
     const state = await page.evaluate(() => ({
       heard: document.querySelector('[data-automation-id="selectedItem"]').textContent,
-      title: document.getElementById("jt").value, company: document.getElementById("co").value,
+      title: document.getElementById("jt").value,
+      company: document.getElementById("co").value,
       current: document.getElementById("cur").checked,
       from: document.getElementById("fm").value + "/" + document.getElementById("fy").value,
       to: document.getElementById("tm").value + "/" + document.getElementById("ty").value,
       second: document.getElementById("jt2").value,
       wrongClick: window.wrongClick
     }));
-    assert.deepEqual(state, { heard: "LinkedIn", title: "Software Intern", company: "Initech", current: false, from: "06/2025", to: "08/2025", second: "", wrongClick: "" });
+    assert.deepEqual(state, {
+      heard: "LinkedIn",
+      title: "Software Intern",
+      company: "Initech",
+      current: false,
+      from: "06/2025",
+      to: "08/2025",
+      second: "",
+      wrongClick: ""
+    });
   } finally {
     await browser.close();
   }
@@ -866,21 +1172,32 @@ test("Workday: fields redrawn after a choice are filled", async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    const names = '<div data-automation-id="formField-legalNameSection_firstName"><label>First Name*</label><input></div>' +
+    const names =
+      '<div data-automation-id="formField-legalNameSection_firstName"><label>First Name*</label><input></div>' +
       '<div data-automation-id="formField-legalNameSection_lastName"><label>Last Name*</label><input></div>' +
       '<div data-automation-id="formField-phoneNumber"><label>Phone Number*</label><input></div>';
-    const body = WD_PAGE.replace('<h2 data-automation-id="pageHeaderTitleText">My Experience</h2>', '<h2 data-automation-id="pageHeaderTitleText">My Information</h2>')
+    const body = WD_PAGE.replace(
+      '<h2 data-automation-id="pageHeaderTitleText">My Experience</h2>',
+      '<h2 data-automation-id="pageHeaderTitleText">My Information</h2>'
+    )
       .replace("<h3>Work Experience 1</h3>", `<div id="names">${names}</div><h3>Work Experience 1</h3>`)
-      .replace("pop.remove();\n     });", `pop.remove();
+      .replace(
+        "pop.remove();\n     });",
+        `pop.remove();
        document.getElementById("names").innerHTML = ${JSON.stringify(names)};
-     });`);
+     });`
+      );
     assert.ok(body.includes('getElementById("names").innerHTML'), "the page redraws the names");
-    await page.route("https://acme.wd5.myworkdayjobs.com/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.route("https://acme.wd5.myworkdayjobs.com/**", r =>
+      r.fulfill({ contentType: "text/html", body })
+    );
     await page.goto("https://acme.wd5.myworkdayjobs.com/en-US/careers/job/apply");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: workdayFill });
     await page.waitForFunction(() => document.getElementById("ty").value, null, { timeout: 20000 });
-    const values = await page.evaluate(() => [...document.querySelectorAll("#names input")].map(i => i.value));
+    const values = await page.evaluate(() =>
+      [...document.querySelectorAll("#names input")].map(i => i.value)
+    );
     assert.deepEqual(values, ["J", "D", "3125550100"]);
   } finally {
     await browser.close();
@@ -895,10 +1212,16 @@ test("Fill this page fills a form inside a frame from another site", async () =>
   try {
     const page = await browser.newPage();
     const fake = `<script>window.chrome = { runtime: { sendMessage: (m, cb) => setTimeout(() => cb?.({ ok: true }), 10) } };</script>`;
-    await page.route("https://careers.acme.com/**", r => r.fulfill({ contentType: "text/html", body:
-      `<h1>Software Intern</h1><iframe src="https://ads.example.net/ad" width="300" height="100"></iframe>
-       <iframe src="https://acme.icims.com/jobs/1/apply" width="900" height="1400"></iframe>${fake}` }));
-    await page.route("https://ads.example.net/**", r => r.fulfill({ contentType: "text/html", body: `<a href="#">Ad</a><input type="hidden">${fake}` }));
+    await page.route("https://careers.acme.com/**", r =>
+      r.fulfill({
+        contentType: "text/html",
+        body: `<h1>Software Intern</h1><iframe src="https://ads.example.net/ad" width="300" height="100"></iframe>
+       <iframe src="https://acme.icims.com/jobs/1/apply" width="900" height="1400"></iframe>${fake}`
+      })
+    );
+    await page.route("https://ads.example.net/**", r =>
+      r.fulfill({ contentType: "text/html", body: `<a href="#">Ad</a><input type="hidden">${fake}` })
+    );
     await page.route("https://acme.icims.com/**", r => r.fulfill({ contentType: "text/html", body: FORM }));
     await page.goto("https://careers.acme.com/apply");
     await page.waitForLoadState("load");
@@ -908,12 +1231,27 @@ test("Fill this page fills a form inside a frame from another site", async () =>
       await frame.addScriptTag({ content: pageFill });
     }
     const form = page.frames().find(f => f.url().includes("icims"));
-    await form.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 15000 });
+    await form.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 15000 }
+    );
     assert.equal(await form.evaluate(() => document.getElementById("fn").value), "J");
     await page.waitForTimeout(4500);
-    const box = f => f.evaluate(() => Boolean(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')));
+    const box = f =>
+      f.evaluate(() =>
+        Boolean(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]'))
+      );
     assert.equal(await box(page.mainFrame()), false, "the page around the frame shows no box");
-    assert.equal(await box(page.frames().find(f => f.url().includes("ads"))), false, "the ad frame shows no box");
+    assert.equal(
+      await box(page.frames().find(f => f.url().includes("ads"))),
+      false,
+      "the ad frame shows no box"
+    );
   } finally {
     await browser.close();
   }
@@ -926,9 +1264,23 @@ test("Fill this page chooses in searchable dropdowns and reads the field's own h
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    const search = (id, label, items, extra = "") => `<label for="${id}">${label} *</label><div><input id="${id}" role="combobox" aria-required="true" class="search" data-items="${items}" ${extra}></div>`;
-    const profile = { ...PROFILE, education: { ...PROFILE.education, university: "University of Illinois Chicago", degree: "Bachelor of Science" },
-      address: { street: "1 Main St", city: "Deerfield", state: "IL", zipCode: "60015", country: "United States" } };
+    const search = (id, label, items, extra = "") =>
+      `<label for="${id}">${label} *</label><div><input id="${id}" role="combobox" aria-required="true" class="search" data-items="${items}" ${extra}></div>`;
+    const profile = {
+      ...PROFILE,
+      education: {
+        ...PROFILE.education,
+        university: "University of Illinois Chicago",
+        degree: "Bachelor of Science"
+      },
+      address: {
+        street: "1 Main St",
+        city: "Deerfield",
+        state: "IL",
+        zipCode: "60015",
+        country: "United States"
+      }
+    };
     const body = `<form>
 <label for="a1">Legal given</label><input id="a1" autocomplete="given-name">
 <label for="a2">Family</label><input id="a2" name="candidate[last_name]">
@@ -965,22 +1317,51 @@ ${search("shift", "Which shift suits you?", "Morning|Evening")}
     await page.goto("https://careers.acme.com/apply");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 60000 });
+    await page.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 60000 }
+    );
 
     const state = await page.evaluate(() => ({
-      ...Object.fromEntries(["a1", "a2", "a3", "n1", "n2", "n3", "n4", "emp", "jt", "emp2"].map(id => [id, document.getElementById(id).value])),
+      ...Object.fromEntries(
+        ["a1", "a2", "a3", "n1", "n2", "n3", "n4", "emp", "jt", "emp2"].map(id => [
+          id,
+          document.getElementById(id).value
+        ])
+      ),
       ...Object.fromEntries([...document.querySelectorAll(".search")].map(i => [i.id, i.chosen])),
-      rs: document.querySelector(".rs__value").textContent, dd: document.getElementById("dd").textContent,
+      rs: document.querySelector(".rs__value").textContent,
+      dd: document.getElementById("dd").textContent,
       shiftOptions: sent.find(q => q.id === "shift")?.options
     }));
     assert.deepEqual(state, {
-      a1: "J", a2: "D", a3: "Illinois",
+      a1: "J",
+      a2: "D",
+      a3: "Illinois",
       // Never guessed from the address or the user's own contact details
-      n1: "", n2: "", n3: "", n4: "",
-      emp: "Initech", jt: "Software Intern", emp2: "",
-      city: "Deerfield", state: "Illinois", school: "University of Illinois - Chicago",
-      smonth: "August", syear: "2023", wmonth: "June",
-      vet: "", shift: "Evening", rs: "Docker", dd: "Chicago office", shiftOptions: ["Morning", "Evening"]
+      n1: "",
+      n2: "",
+      n3: "",
+      n4: "",
+      emp: "Initech",
+      jt: "Software Intern",
+      emp2: "",
+      city: "Deerfield",
+      state: "Illinois",
+      school: "University of Illinois - Chicago",
+      smonth: "August",
+      syear: "2023",
+      wmonth: "June",
+      vet: "",
+      shift: "Evening",
+      rs: "Docker",
+      dd: "Chicago office",
+      shiftOptions: ["Morning", "Evening"]
     });
   } finally {
     await browser.close();
@@ -994,8 +1375,12 @@ test("Fill this page keeps questions apart when every choice is its own componen
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    const yesNo = (id, question, kind) => `<div class="q" id="${id}"><p>${question} <b>*</b></p>${kind === "split"
-      ? '<x-choice label="Yes"></x-choice><x-choice label="No"></x-choice>' : "<x-yesno></x-yesno>"}</div>`;
+    const yesNo = (id, question, kind) =>
+      `<div class="q" id="${id}"><p>${question} <b>*</b></p>${
+        kind === "split"
+          ? '<x-choice label="Yes"></x-choice><x-choice label="No"></x-choice>'
+          : "<x-yesno></x-yesno>"
+      }</div>`;
     const body = `<form style="display:none">${'<input name="old">'.repeat(30)}</form><main>
 ${yesNo("auth", "Are you legally authorized to work in the country where the job is located?", "split")}
 ${yesNo("spon", "Will you now or in the future require sponsorship?", "split")}
@@ -1027,18 +1412,34 @@ ${yesNo("enr", "Are you currently enrolled in a degree program?", "whole")}
     await page.goto("https://jobs.acme.com/screening/1");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 30000 });
+    await page.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 30000 }
+    );
     const state = await page.evaluate(() => ({
-      chosen: Object.fromEntries(["auth", "spon", "prev", "enr"].map(id => [id, document.getElementById(id).dataset.chosen])),
+      chosen: Object.fromEntries(
+        ["auth", "spon", "prev", "enr"].map(id => [id, document.getElementById(id).dataset.chosen])
+      ),
       lists: [...document.querySelectorAll("x-list")].map(l => l.shadowRoot.querySelector("input").value),
       zip: document.getElementById("zip").shadowRoot.querySelector("input").value,
-      checks: ["cert", "priv"].map(id => document.getElementById(id).shadowRoot.querySelector("input").checked),
+      checks: ["cert", "priv"].map(
+        id => document.getElementById(id).shadowRoot.querySelector("input").checked
+      ),
       asked: sent.map(q => `${q.label} [${q.options.join("/")}]`),
-      missing: [...document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').children].map(d => d.textContent)
+      missing: [
+        ...document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').children
+      ].map(d => d.textContent)
     }));
     assert.deepEqual(state, {
       chosen: { auth: "Yes", spon: "No", prev: "No", enr: "Yes" },
-      lists: ["Illinois", "Male"], zip: "60015", checks: [true, false],
+      lists: ["Illinois", "Male"],
+      zip: "60015",
+      checks: [true, false],
       asked: [
         "Are you legally authorized to work in the country where the job is located? [Yes/No]",
         "Will you now or in the future require sponsorship? [Yes/No]",
@@ -1049,7 +1450,6 @@ ${yesNo("enr", "Are you currently enrolled in a degree program?", "whole")}
       ],
       missing: ["Still empty (1): go to the first ↓", "• I agree to the privacy notice."]
     });
-
   } finally {
     await browser.close();
   }
@@ -1062,9 +1462,15 @@ test("Fill this page fills a Greenhouse job the app did not prepare", async () =
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    const pick = (id, label, items, extra = "") => `<div class="select"><label for="${id}">${label}*</label><div class="select__control"><div class="select__value"></div>
+    const pick = (
+      id,
+      label,
+      items,
+      extra = ""
+    ) => `<div class="select"><label for="${id}">${label}*</label><div class="select__control"><div class="select__value"></div>
 <input id="${id}" role="combobox" aria-autocomplete="list" aria-required="true" data-items="${items}" ${extra}></div><input required tabindex="-1" aria-hidden="true" class="requiredInput"></div>`;
-    const file = (id, title) => `<div role="group" aria-labelledby="l-${id}"><div id="l-${id}">${title}</div><button type="button">Attach</button><label for="${id}" style="position:absolute;opacity:0">Attach</label><input id="${id}" type="file" style="position:absolute;opacity:0"></div>`;
+    const file = (id, title) =>
+      `<div role="group" aria-labelledby="l-${id}"><div id="l-${id}">${title}</div><button type="button">Attach</button><label for="${id}" style="position:absolute;opacity:0">Attach</label><input id="${id}" type="file" style="position:absolute;opacity:0"></div>`;
     const body = `<title>Job Application for Intern at Acme</title><form id="application-form">
 <label for="first_name">First Name*</label><input id="first_name" aria-required="true"><label for="last_name">Last Name*</label><input id="last_name" aria-required="true">
 <label for="email">Email*</label><input id="email" aria-required="true">
@@ -1092,7 +1498,9 @@ ${pick("gender", "Gender", "Male|Female|Decline To Self Identify")}
   m.type === "pg-resume" ? { base64: btoa("%PDF-1.4"), name: "resume.pdf" } :
   m.type === "pg-answers" ? { id: 7, answers: [{ id: "question_1", value: "Yes" }], unanswered: [] } : { ok: true }), 5); } } };
 </script>`;
-    await page.route("https://job-boards.greenhouse.io/**", r => r.fulfill({ contentType: "text/html", body }));
+    await page.route("https://job-boards.greenhouse.io/**", r =>
+      r.fulfill({ contentType: "text/html", body })
+    );
     await page.goto("https://job-boards.greenhouse.io/embed/job_app?for=acme&token=123&gh_src=handshake");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: greenhouseFill });
@@ -1101,18 +1509,42 @@ ${pick("gender", "Gender", "Male|Female|Decline To Self Identify")}
     assert.equal(await page.inputValue("#first_name"), "");
 
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 30000 });
+    await page.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 30000 }
+    );
     const state = await page.evaluate(() => ({
-      first: document.getElementById("first_name").value, email: document.getElementById("email").value,
-      chosen: Object.fromEntries([...document.querySelectorAll("[data-items]")].map(i => [i.id, i.closest(".select__control").querySelector(".select__single-value")?.textContent])),
-      resume: document.getElementById("resume").files[0]?.name, letter: document.getElementById("cover_letter").files.length,
+      first: document.getElementById("first_name").value,
+      email: document.getElementById("email").value,
+      chosen: Object.fromEntries(
+        [...document.querySelectorAll("[data-items]")].map(i => [
+          i.id,
+          i.closest(".select__control").querySelector(".select__single-value")?.textContent
+        ])
+      ),
+      resume: document.getElementById("resume").files[0]?.name,
+      letter: document.getElementById("cover_letter").files.length,
       address: messages.find(m => m.type === "pg-answers").url,
       missing: document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').textContent
     }));
     assert.deepEqual(state, {
-      first: "J", email: "j@x.com",
-      chosen: { country: "United States +1", "candidate-location": "Chicago, Illinois, United States", question_1: "Yes", gender: "Male" },
-      resume: "resume.pdf", letter: 0, address: "https://job-boards.greenhouse.io/acme/jobs/123", missing: ""
+      first: "J",
+      email: "j@x.com",
+      chosen: {
+        country: "United States +1",
+        "candidate-location": "Chicago, Illinois, United States",
+        question_1: "Yes",
+        gender: "Male"
+      },
+      resume: "resume.pdf",
+      letter: 0,
+      address: "https://job-boards.greenhouse.io/acme/jobs/123",
+      missing: ""
     });
 
     await page.click("#submit");
@@ -1129,7 +1561,8 @@ test("Fill this page fills a Lever job the app did not prepare", async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    const q = (label, field) => `<li class="application-question"><label><div class="application-label">${label}</div><div class="application-field">${field}</div></label></li>`;
+    const q = (label, field) =>
+      `<li class="application-question"><label><div class="application-label">${label}</div><div class="application-field">${field}</div></label></li>`;
     const body = `<title>Acme - Intern</title><form id="application-form"><ul>
 ${q('Resume/CV<span class="required">✱</span>', '<a>ATTACH RESUME/CV</a><span id="state"></span><input type="file" name="resume" id="resume-upload-input" style="opacity:0">')}
 ${q('Full name<span class="required">✱</span>', '<input type="text" name="name" required>')}
@@ -1152,24 +1585,52 @@ ${q("LinkedIn URL", '<input type="text" name="urls[LinkedIn]">')}</ul>
   m.type === "pg-resume" ? { base64: btoa("%PDF-1.4"), name: "resume.pdf" } :
   m.type === "pg-answers" ? { id: 9, answers: m.questions.filter(q => /authorized/.test(q.label)).map(q => ({ id: q.id, value: "Yes" })), unanswered: [] } : { ok: true }), 5); } } };
 </script>`;
-    await page.route("https://jobs.lever.co/**", r => r.fulfill({ contentType: "text/html; charset=utf-8", body }));
+    await page.route("https://jobs.lever.co/**", r =>
+      r.fulfill({ contentType: "text/html; charset=utf-8", body })
+    );
     await page.goto("https://jobs.lever.co/acme/1b2c/apply");
     await page.addScriptTag({ content: common });
     await page.addScriptTag({ content: pageFill });
-    await page.waitForFunction(() => /filled/.test(document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent || ""), null, { timeout: 40000 });
+    await page.waitForFunction(
+      () =>
+        /filled/.test(
+          document.getElementById("jh-host")?.shadowRoot?.querySelector('[data-jh="status"]')?.textContent ||
+            ""
+        ),
+      null,
+      { timeout: 40000 }
+    );
     const state = await page.evaluate(() => {
       const v = name => document.querySelector(`[name="${name}"]`).value;
       return {
-        name: v("name"), email: v("email"), org: v("org"), linkedin: v("urls[LinkedIn]"), location: JSON.parse(v("selectedLocation") || "{}").name,
-        resume: document.getElementById("resume-upload-input").files[0]?.name, auth: document.querySelector("input[type=radio]:checked")?.value,
-        hispanic: document.getElementById("hisp").value, race: document.getElementById("race")?.value,
-        asked: messages.find(m => m.type === "pg-answers").questions.map(q => `${q.label}${q.required ? " *" : ""}`),
-        missing: document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').textContent
+        name: v("name"),
+        email: v("email"),
+        org: v("org"),
+        linkedin: v("urls[LinkedIn]"),
+        location: JSON.parse(v("selectedLocation") || "{}").name,
+        resume: document.getElementById("resume-upload-input").files[0]?.name,
+        auth: document.querySelector("input[type=radio]:checked")?.value,
+        hispanic: document.getElementById("hisp").value,
+        race: document.getElementById("race")?.value,
+        asked: messages
+          .find(m => m.type === "pg-answers")
+          .questions.map(q => `${q.label}${q.required ? " *" : ""}`),
+        missing: document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]')
+          .textContent
       };
     });
     assert.deepEqual(state, {
-      name: "J D", email: "j@x.com", org: "Initech", linkedin: "https://www.linkedin.com/in/j", location: "Chicago, IL, USA",
-      resume: "resume.pdf", auth: "Yes", hispanic: "No", race: "White", asked: ["Are you authorized to work in the US? *"], missing: ""
+      name: "J D",
+      email: "j@x.com",
+      org: "Initech",
+      linkedin: "https://www.linkedin.com/in/j",
+      location: "Chicago, IL, USA",
+      resume: "resume.pdf",
+      auth: "Yes",
+      hispanic: "No",
+      race: "White",
+      asked: ["Are you authorized to work in the US? *"],
+      missing: ""
     });
   } finally {
     await browser.close();
@@ -1183,11 +1644,17 @@ test("Fill this page reads slotted labels, unnamed and button dropdowns, and ric
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    const radios = (id, question, choices, required = "") => `<y-radios id="${id}" ${required}><span slot="content">${question}</span>${
-      choices.map(c => `<y-radio role="radio" aria-checked="false" label="${c}"></y-radio>`).join("")}</y-radios>`;
-    const select = (id, question) => `<section><div><p>${question}</p></div>${"<div>".repeat(6)}<div id="${id}" role="combobox" aria-label="Select"
+    const radios = (id, question, choices, required = "") =>
+      `<y-radios id="${id}" ${required}><span slot="content">${question}</span>${choices
+        .map(c => `<y-radio role="radio" aria-checked="false" label="${c}"></y-radio>`)
+        .join("")}</y-radios>`;
+    const select = (
+      id,
+      question
+    ) => `<section><div><p>${question}</p></div>${"<div>".repeat(6)}<div id="${id}" role="combobox" aria-label="Select"
  aria-required="true" aria-haspopup="listbox" tabindex="0" data-items="Yes|No"><p>Select</p></div>${"</div>".repeat(6)}</section>`;
-    const editor = (id, label) => `<div><span id="l-${id}">${label}</span><div id="${id}" role="textbox" contenteditable="true" aria-required="true" aria-labelledby="l-${id}"><p><br></p></div></div>`;
+    const editor = (id, label) =>
+      `<div><span id="l-${id}">${label}</span><div id="${id}" role="textbox" contenteditable="true" aria-required="true" aria-labelledby="l-${id}"><p><br></p></div></div>`;
     const body = `<main>
 ${radios("auth", "Are you authorized to work in the job's location?", ["Yes", "No"], "required")}
 ${radios("hisp", "Are you Hispanic or Latino?", ["Yes", "No"])}
@@ -1232,20 +1699,44 @@ ${editor("why", "Why this company?")}
     await page.addScriptTag({ content: pageFill });
     await page.waitForFunction(() => messages.some(m => m.type === "pg-report"), null, { timeout: 30000 });
     const state = await page.evaluate(() => ({
-      chosen: Object.fromEntries(["auth", "hisp", "pvet", "vet"].map(id => [id, document.querySelector(`#${id} [aria-checked="true"]`)?.getAttribute("label") ?? ""])),
+      chosen: Object.fromEntries(
+        ["auth", "hisp", "pvet", "vet"].map(id => [
+          id,
+          document.querySelector(`#${id} [aria-checked="true"]`)?.getAttribute("label") ?? ""
+        ])
+      ),
       pay: document.getElementById("pay").shadowRoot.querySelector("input").value,
       code: document.getElementById("code").shadowRoot.querySelector("button").textContent,
-      ...Object.fromEntries(["onsite", "hear", "lang", "built", "why"].map(id => [id, document.getElementById(id).innerText.trim()])),
-      typed, pressed,
-      asked: messages.find(m => m.type === "pg-answers").questions.map(q => `${q.label}${q.required ? " *" : ""} [${q.options.join("/")}]`),
+      ...Object.fromEntries(
+        ["onsite", "hear", "lang", "built", "why"].map(id => [
+          id,
+          document.getElementById(id).innerText.trim()
+        ])
+      ),
+      typed,
+      pressed,
+      asked: messages
+        .find(m => m.type === "pg-answers")
+        .questions.map(q => `${q.label}${q.required ? " *" : ""} [${q.options.join("/")}]`),
       unseen: messages.find(m => m.type === "pg-report").unseen,
-      missing: [...document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').children].slice(1).map(d => d.textContent)
+      missing: [
+        ...document.getElementById("jh-host").shadowRoot.querySelector('[data-jh="missing"]').children
+      ]
+        .slice(1)
+        .map(d => d.textContent)
     }));
     assert.deepEqual(state, {
       // "Not a protected veteran" does not answer "Are you a veteran?"
       chosen: { auth: "Yes", hisp: "No", pvet: "No", vet: "" },
-      pay: "90000", code: "United States", onsite: "Yes", hear: "Select", lang: "English", built: "A SECRETDRAFT compiler.", why: "",
-      typed: ["insertText"], pressed: 0,
+      pay: "90000",
+      code: "United States",
+      onsite: "Yes",
+      hear: "Select",
+      lang: "English",
+      built: "A SECRETDRAFT compiler.",
+      why: "",
+      typed: ["insertText"],
+      pressed: 0,
       asked: [
         "Are you able to work onsite 5 days/week? * [Yes/No]",
         "How did you hear about Acme? * [Yes/No]",
@@ -1255,7 +1746,8 @@ ${editor("why", "Why this company?")}
         "Salary expectation per year * []",
         "Are you authorized to work in the job's location? * [Yes/No]"
       ],
-      unseen: [], missing: ["• How did you hear about Acme?", "• Why this company?"]
+      unseen: [],
+      missing: ["• How did you hear about Acme?", "• Why this company?"]
     });
 
     // What is written in a rich text box is never saved with the form
@@ -1294,9 +1786,17 @@ test("the form report says what was filled, missed, not seen and changed, withou
     const outcomes = report => Object.fromEntries(report.fields.map(f => [f.label, f.outcome]));
     const first = await page.evaluate(() => messages.find(m => m.type === "pg-report"));
     assert.deepEqual(outcomes(first), {
-      "First name": "filled", Email: "filled", State: "could_not_fill", "Favourite pet": "empty", Source: "already", "Age Range": "already"
+      "First name": "filled",
+      Email: "filled",
+      State: "could_not_fill",
+      "Favourite pet": "empty",
+      Source: "already",
+      "Age Range": "already"
     });
-    assert.deepEqual(first.unseen.map(u => u.type), ["checkbox"]);
+    assert.deepEqual(
+      first.unseen.map(u => u.type),
+      ["checkbox"]
+    );
     assert.match(first.structure, /Favourite pet/);
 
     await page.fill("#pet", "SECRETPET");
@@ -1306,8 +1806,14 @@ test("the form report says what was filled, missed, not seen and changed, withou
     const reports = await page.evaluate(() => messages.filter(m => m.type === "pg-report"));
     const last = reports.at(-1);
     assert.equal(last.id, first.id);
-    assert.deepEqual([outcomes(last)["First name"], outcomes(last)["Favourite pet"], outcomes(last).Email], ["corrected", "by_you", "filled"]);
-    assert.doesNotMatch(JSON.stringify(reports.map(({ structure, ...r }) => r)), /SECRET|Zebedee|j@x\.com|18-24/);
+    assert.deepEqual(
+      [outcomes(last)["First name"], outcomes(last)["Favourite pet"], outcomes(last).Email],
+      ["corrected", "by_you", "filled"]
+    );
+    assert.doesNotMatch(
+      JSON.stringify(reports.map(({ structure, ...r }) => r)),
+      /SECRET|Zebedee|j@x\.com|18-24/
+    );
   } finally {
     await browser.close();
   }

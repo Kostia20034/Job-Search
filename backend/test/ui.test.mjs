@@ -20,7 +20,9 @@ let dist, browser;
 before(async () => {
   if (skip) return;
   dist = await mkdtemp(path.join(tmpdir(), "ui-test-"));
-  await promisify(execFile)(process.execPath, [VITE, "build", "--outDir", dist, "--emptyOutDir"], { cwd: UI });
+  await promisify(execFile)(process.execPath, [VITE, "build", "--outDir", dist, "--emptyOutDir"], {
+    cwd: UI
+  });
   browser = await chromium.launch();
 });
 after(async () => {
@@ -28,7 +30,16 @@ after(async () => {
   if (dist) await rm(dist, { recursive: true, force: true });
 });
 
-const job = (id, title) => ({ id, company: `Company ${id}`, title, url: `https://x.com/${id}`, platform: "site", location: "Chicago, IL", isNew: false, postedAt: null });
+const job = (id, title) => ({
+  id,
+  company: `Company ${id}`,
+  title,
+  url: `https://x.com/${id}`,
+  platform: "site",
+  location: "Chicago, IL",
+  isNew: false,
+  postedAt: null
+});
 const JOBS = [job(1, "Backend Engineer Intern"), job(2, "Data Engineer Intern")];
 const wait = ms => new Promise(done => setTimeout(done, ms));
 
@@ -40,10 +51,16 @@ async function openToday(app) {
   await page.addInitScript(() => localStorage.setItem("token", "test"));
   await page.route("http://127.0.0.1:4999/**", async route => {
     const url = new URL(route.request().url());
-    const send = (value, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(value) }).catch(() => {});
+    const send = (value, status = 200) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(value) }).catch(() => {});
     if (!url.pathname.startsWith("/api/")) {
       const file = path.join(dist, url.pathname === "/" ? "index.html" : url.pathname);
-      return existsSync(file) ? route.fulfill({ contentType: TYPES[path.extname(file)] ?? "application/octet-stream", body: await readFile(file) }) : route.fulfill({ status: 404 });
+      return existsSync(file)
+        ? route.fulfill({
+            contentType: TYPES[path.extname(file)] ?? "application/octet-stream",
+            body: await readFile(file)
+          })
+        : route.fulfill({ status: 404 });
     }
     const name = url.pathname.replace("/api/ui", "");
     if (name === "/job-filters") {
@@ -57,7 +74,14 @@ async function openToday(app) {
       if (app.failToday) return send({ error: "x" }, app.failToday);
       const jobs = fits(filters.keyword);
       await wait(app.slow?.[filters.keyword] ?? 0);
-      return send({ summary: null, counts: { preparing: 0, ready: 0, need_you: 0, submitted_today: 0, submitted: 0 }, replies: [], jobs, later: [], applied: [] });
+      return send({
+        summary: null,
+        counts: { preparing: 0, ready: 0, need_you: 0, submitted_today: 0, submitted: 0 },
+        replies: [],
+        jobs,
+        later: [],
+        applied: []
+      });
     }
     if (name === "/profile") return send({ setupNeeded: false, profile: {} });
     if (name === "/needs-you") return send({ count: 0 });
