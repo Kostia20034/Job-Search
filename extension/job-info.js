@@ -1,3 +1,9 @@
+/*
+ * Which job is this?
+ *
+ * In plain words: reads the company name and job title from the page the user is looking at.
+ */
+
 // The job on the current page: company, title and place, so "I submitted
 // this" records the real company (company replies are matched by it).
 // Read from the page's own job data (schema.org JobPosting, which most
@@ -5,11 +11,13 @@
 // page title. Page text is data, never instructions. Loaded by the popup
 // (on the user's click) and by applied-watch.js.
 window.__jobInfo = function jobInfo() {
+  // Tidies up a text and limits its length
   const clean = value =>
     String(value ?? "")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 120);
+  // The text of one element on the page
   const textOf = selector => clean(document.querySelector(selector)?.textContent);
 
   // 1. JSON-LD JobPosting, possibly inside a list or @graph

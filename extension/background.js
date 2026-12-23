@@ -1,15 +1,24 @@
+/*
+ * The extension's control room
+ *
+ * In plain words: runs in the background of Chrome. It connects the web pages with the app on this
+ * computer, opens job pages and passes answers along.
+ */
+
 // Service worker: talks to the local app API (127.0.0.1 only),
 // opens applications in background tabs and fills them. The user
 // reviews each tab and clicks Submit; nothing is submitted here.
 
 const APP = "http://127.0.0.1:4317";
 
+// The secret app key, saved when the extension was set up
 async function token() {
   const { token } = await chrome.storage.local.get("token");
   if (!token) throw new Error("Set the token in the extension popup first.");
   return token;
 }
 
+// Sends a request to the app on this computer
 async function api(path, options = {}) {
   const response = await fetch(`${APP}${path}`, {
     ...options,
@@ -28,6 +37,7 @@ function postingId(url) {
   return new URL(url).pathname.split("/").filter(Boolean)[1] || "";
 }
 
+// The user's resume, in a form that can be handed to a web page
 async function resumeFile() {
   const response = await api("/api/resume");
   const bytes = new Uint8Array(await response.arrayBuffer());
@@ -52,6 +62,7 @@ async function showTab(tab) {
   await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
 }
 
+// Remembers which job was opened in which browser tab
 async function rememberTab(tabId, job) {
   if (!tabId || !job?.url) return;
   const { tabJobs = {} } = await chrome.storage.session.get("tabJobs");
@@ -76,11 +87,13 @@ async function tabRef(tabId, url) {
   return { jobUrl: tabJobs[tabId].url, tabKey: tabJobs[tabId].tabKey };
 }
 
+// The job that belongs to a tab
 async function tabJob(tabId) {
   const { tabJobs = {} } = await chrome.storage.session.get("tabJobs");
   return tabJobs[tabId] ?? null;
 }
 
+// Forgets a tab after it is closed
 async function forgetTab(tabId) {
   const { tabJobs = {} } = await chrome.storage.session.get("tabJobs");
   if (!(tabId in tabJobs)) return;
@@ -91,6 +104,7 @@ chrome.tabs.onRemoved.addListener(tabId => {
   void forgetTab(tabId);
 });
 
+// Shows a message in the extension's window
 async function setStatus(text) {
   await chrome.storage.session.set({ status: text });
   chrome.runtime.sendMessage({ type: "status", text }).catch(() => {});
@@ -112,11 +126,13 @@ async function fillApplication(id, resume) {
   await chrome.storage.local.set({ postings });
 
   await new Promise((resolve, reject) => {
+    // Stops waiting when the page hasn't loaded after 30 seconds
     const timer = setTimeout(() => {
       chrome.tabs.onUpdated.removeListener(listener);
       reject(new Error("Page took too long to load"));
     }, 45000);
 
+    // Starts the filler as soon as the page has loaded
     function listener(tabId, info) {
       if (tabId === tab.id && info.status === "complete") {
         clearTimeout(timer);
@@ -139,6 +155,7 @@ async function fillApplication(id, resume) {
   return { company: data.company, ...(result?.result || { error: "No result from the page" }) };
 }
 
+// Fills several applications, one after another, and reports on each
 async function fillMany(ids) {
   const resume = await resumeFile();
   const lines = [];
@@ -292,7 +309,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           })
         )
         .then(r => r.json()),
-    // Admin only: open the verification link Workday emailed after
+    // With Gmail connected: open the verification link Workday emailed after
     // Create Account in a background tab, then close it
     "wd-verify": async () => {
       const host = new URL(sender.tab.url).hostname;
@@ -557,6 +574,7 @@ function fillWhenLoaded(tabId) {
 // site itself, each once the user allowed it in the popup. Registered
 // again at every start (an older version named the script handshake.js).
 const WATCHED = { handshake: "https://*.joinhandshake.com/*", linkedin: "https://www.linkedin.com/*" };
+// Turns on the LinkedIn and Handshake script, only where the user allowed it
 async function registerWatchers() {
   for (const [id, origin] of Object.entries(WATCHED)) {
     if ((await chrome.scripting.getRegisteredContentScripts({ ids: [id] })).length)

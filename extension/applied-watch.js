@@ -1,3 +1,10 @@
+/*
+ * Noticing applications on LinkedIn and Handshake
+ *
+ * In plain words: when the user applies directly on one of these sites, this script sees the
+ * "application sent" message and lets the app record it.
+ */
+
 // Handshake and LinkedIn (each only after the user allowed the site in
 // the popup): when the user applies on the site itself (Easy Apply), its
 // "application submitted / sent" message records the job with its company
@@ -7,6 +14,7 @@
   if (window.__jobHunterWatch) return;
   window.__jobHunterWatch = true;
 
+  // Messages that mean "your application was sent"
   const SUBMITTED =
     /\b(?:application (?:was |has been )?(?:submitted|sent)|you(?:'ve| have)? (?:successfully )?applied|successfully applied)\b/i;
   const APPLY_BUTTON = /^(?:apply|apply now|quick apply|submit|submit application|send application)$/i;

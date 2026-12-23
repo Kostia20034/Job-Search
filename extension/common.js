@@ -1,3 +1,11 @@
+/*
+ * The shared toolbox for filling forms
+ *
+ * In plain words: every website builds its forms differently. This file holds the skills all
+ * fillers share: reading a question, typing text, choosing from a list and ticking a box, in a way
+ * the website accepts.
+ */
+
 // Shared by the Workday script (workday-fill.js) and the general
 // page filler (page-fill.js): messaging, reading and filling fields,
 // and matching options. Loaded first into the same content-script
@@ -10,6 +18,7 @@
   const code = helpers.toString();
   if (window.__jobHunterCommon?.code === code) return;
 
+  // Asks the extension's background script for something and waits for the answer
   const send = message =>
     new Promise(resolve =>
       chrome.runtime.sendMessage(message, response =>
@@ -17,10 +26,14 @@
       )
     );
 
+  // Waits for a number of milliseconds
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // True when the user can see the element
   const visible = el =>
     !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+  // The readable text of an element, on one line
   const text = el => (el?.innerText || el?.textContent || "").replace(/\s+/g, " ").trim();
+  // Puts text in a field and tells the page about it, as if the user had typed it
   function setValue(input, value) {
     const proto =
       input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -51,6 +64,7 @@
     return day ? `${ym}-${String(day).padStart(2, "0")}` : null;
   }
 
+  // Fills an empty text field; something the user already typed is never changed
   function fillText(input, value) {
     if (!input || !value || input.value.trim()) return false;
     if (input.type === "month" || input.type === "date") {
@@ -101,6 +115,7 @@
     }
   }
 
+  // Opens a list and waits until its options are shown
   async function openListbox(button) {
     const shown = () => [...document.querySelectorAll('[role="listbox"] [role="option"]')].filter(visible);
     button.click();
@@ -117,11 +132,13 @@
     return [];
   }
 
+  // Closes a list again
   function closeListbox(button) {
     document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     if ([...document.querySelectorAll('[role="listbox"]')].some(visible)) button.click();
   }
 
+  // The option that matches a value: exactly, or else by its first words
   function pick(options, value) {
     const wanted = value.toLowerCase();
     return (
@@ -168,6 +185,7 @@
   // One way to choose in any styled dropdown: open it, type when the list
   // has to be searched, press the option, then check the site kept it.
 
+  // The part of the page an element lives in (some sites build pages from closed-off parts)
   const rootOf = el => el?.getRootNode?.() ?? document;
 
   // Elements in the page and inside open shadow roots; our panel is skipped
@@ -184,11 +202,13 @@
   // keep a question's text, its box and its choices in separate shadow
   // roots. These walk the page in drawn order, through roots and slots.
 
+  // The element around this one, as the user sees it on the screen
   const drawnParent = el =>
     el?.assignedSlot ||
     el?.parentElement ||
     (el && rootOf(el) instanceof ShadowRoot ? rootOf(el).host : null);
 
+  // The elements inside this one, as the user sees them on the screen
   function drawnChildren(node) {
     if (node.shadowRoot) return node.shadowRoot.childNodes;
     if (node.tagName === "SLOT") {
@@ -204,6 +224,7 @@
     return null;
   }
 
+  // Everything a user can type in, tick or press
   const CONTROL =
     'input:not([type="hidden"]), textarea, select, [role="textbox"], [role="radio"], [role="checkbox"], [role="combobox"], button[aria-pressed], button[aria-haspopup="listbox"]';
 
@@ -242,6 +263,7 @@
           .map(p => p.text.trim())
           .join(" ")
       : "";
+  // The text of a label, also when it is built in an unusual way
   const labelText = el => {
     const t = text(el);
     return /\p{L}/u.test(t) ? t : drawnText(el) || t;
@@ -327,6 +349,7 @@
       .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "•••")
       .replace(/\+?\d[\d ().-]{8,}\d/g, "•••");
 
+  // Describes how a form is built, to improve the filler. Personal details are left out.
   function pageStructure(secrets = []) {
     const hide = t => hidePersonal(t, secrets);
     const keep =
@@ -363,8 +386,10 @@
   }
 
   const OPTION = '[role="option"], [role="menuitem"], [role="menuitemradio"], [role="gridcell"]';
+  // Texts such as "Please select" or "Loading" that are not real choices
   const NOT_AN_OPTION =
     /^(?:no selection|select|choose|please select|no (?:results|options|matches|items)|loading|searching|-+$)/i;
+  // True for an option that can really be chosen
   const usable = o =>
     visible(o) &&
     o.getAttribute("aria-disabled") !== "true" &&
@@ -373,8 +398,10 @@
     // A calendar's days are not choices
     !(o.getAttribute("role") === "gridcell" && /^\d{1,2}$/.test(text(o)));
 
+  // Every option on the page
   const allOptions = control =>
     rootOf(control) === document ? [...document.querySelectorAll(OPTION)] : deepAll(document, OPTION);
+  // The options that are visible at this moment
   const shownNow = control => new Set(allOptions(control).filter(visible));
 
   // The options a dropdown shows now: its own list (aria-controls), else
@@ -395,6 +422,7 @@
     return allOptions(control).filter(o => !before.has(o) && usable(o));
   }
 
+  // Checks again and again until something is found or the time is up
   async function until(check, ms) {
     for (let waited = 0; ; waited += 100) {
       const found = check();
@@ -404,6 +432,7 @@
     }
   }
 
+  // Opens a dropdown list; tries several ways because sites react differently
   async function openDropdown(control, before) {
     const shown = () => {
       const list = optionsOf(control, before);
@@ -426,6 +455,7 @@
     return list || [];
   }
 
+  // Closes a dropdown list
   function closeDropdown(control, before) {
     const target = control.tagName === "INPUT" ? control : document.activeElement || control;
     target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
@@ -555,10 +585,15 @@
     return [v];
   }
 
+  // True when a text says "no" or "not". "I am a veteran" and "I am not a veteran" must never be
+  // mixed up.
   const negative = s => /\b(?:no|not|never|non)\b|n['’]t\b/i.test(s);
+  // The separate words of a text
   const wordsOf = s => new Set(s.toLowerCase().match(/[a-z0-9]+/g) || []);
 
   const SMALL_WORDS = new Set(["at", "of", "the", "in", "and", "a", "an"]);
+  // The important words, in a fixed order, so "University of Illinois" equals "Illinois
+  // University"
   const mainWords = s =>
     [...wordsOf(s)]
       .filter(w => !SMALL_WORDS.has(w))
@@ -596,6 +631,7 @@
     return a.startsWith(b) || b.startsWith(a) || negative(a) === negative(b) ? found : null;
   }
 
+  // Types text in a search field, so the site starts searching
   function typeInto(input, value) {
     input.focus();
     const key = { key: value.slice(-1) || "Backspace", bubbles: true };
@@ -687,6 +723,7 @@
   // Lever's "Current location": typed like a person, picked from its list.
   // Used by lever-fill.js and page-fill.js.
   const plain = el => (el.textContent || "").replace(/\s+/g, " ").trim();
+  // Types the city on a Lever form and picks the right suggestion
   async function pickLeverLocation(input, contact) {
     // Lever's autocomplete reacts to typing, not to a pasted value:
     // type the city one character at a time
@@ -748,6 +785,7 @@
     return input.checked !== before;
   }
 
+  // The text that belongs to a tick box or choice
   function labelOf(input) {
     // The label may be in the same shadow root as the input
     const root = input.getRootNode?.() ?? document;
@@ -759,6 +797,7 @@
     );
   }
 
+  // True when the page asks "are you a human?". The app never tries to get past this.
   const humanCheck = () =>
     [
       ...document.querySelectorAll(
@@ -771,6 +810,7 @@
   // backend/src/filters/eligibility.ts. "U.S. person" is not matched.
   const NOT_ELIGIBLE =
     /security clearance|clearance (?:is )?required|secret clearance|ts\/sci|top secret|dod clearance|public trust|u\.?s\.? citizenship (?:is )?required|requires? u\.?s\.? citizenship|must be (?:a )?u\.?s\.? citizens?|u\.?s\.? citizens? only|only u\.?s\.? citizens/i;
+  // The phrase on the page that asks for a clearance or citizenship, if there is one
   const notEligible = () => NOT_ELIGIBLE.exec(document.body?.innerText || "")?.[0] || null;
 
   // Puts a file (base64) into a file input as if the user chose it
@@ -861,11 +901,13 @@
 
   // Called when the user presses Submit / Next, before the page changes
   const sentHooks = [];
+  // Runs something at the moment the user sends the form
   const onSent = hook => {
     sentHooks.push(hook);
     learnWhenSent([]);
   };
 
+  // Collects what the user typed and gives it to the app to remember
   function flushLearn() {
     for (const hook of sentHooks) {
       try {
@@ -889,6 +931,7 @@
     if (answers.length) send({ type: "learn", url: location.href, answers });
   }
 
+  // Waits until the user presses Submit or Next, then learns the answers the user typed
   function learnWhenSent(entries) {
     for (const entry of entries) {
       if (entry.label && !pendingLearn.some(p => p.label === entry.label)) pendingLearn.push(entry);

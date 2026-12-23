@@ -1,3 +1,10 @@
+/*
+ * The extension's small window
+ *
+ * In plain words: what the user sees after clicking the extension's icon in Chrome: "Fill this
+ * page", "I submitted this" and a few shortcuts.
+ */
+
 // The popup: two buttons for the job in the current tab (fill it,
 // record it as sent) and quick starts. Lists of jobs live in the app.
 const $ = id => document.getElementById(id);
@@ -6,14 +13,17 @@ let tab = null;
 // may have changed to a thanks page since)
 let filledHere = null;
 let leverApp = null;
+// Jobs the shortcut buttons can open
 let readyIds = [];
 let newWorkday = [];
 // Company, title and place read from the page (job-info.js)
 let pageJob = null;
 
+// Shows a message at the bottom of the window
 const say = text => {
   $("status").textContent = text;
 };
+// What kind of page is open
 const kind = url => {
   const host = url ? new URL(url).hostname : "";
   if (/myworkdayjobs\.com$/.test(host)) return "workday";
@@ -22,6 +32,7 @@ const kind = url => {
   return /^https?:/.test(url || "") ? "site" : "none";
 };
 
+// Explains what the extension can do on this page
 function describePage() {
   const k = kind(tab?.url);
   const host = tab?.url && k !== "none" ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
@@ -122,6 +133,7 @@ chrome.runtime.onMessage.addListener(message => {
   if (message.type === "status") say(message.text);
 });
 
+// Asks the app which jobs are waiting and updates the buttons
 function load() {
   // Lever applications the app prepared (and the one in this tab)
   chrome.runtime.sendMessage({ type: "list" }, response => {
@@ -146,6 +158,7 @@ function load() {
   });
 }
 
+// Says "nothing waiting" when there are no shortcuts to show
 const showNothing = () => {
   $("nothing").hidden = !$("openNewWorkday").hidden || !$("fillReady").hidden;
 };
@@ -191,6 +204,8 @@ async function readPageJob() {
 // so the click can ask Chrome for them at once (Chrome asks only during
 // a click).
 let frameSites = [];
+// Some pages show a form that comes from another website; this finds those sites, so the user can
+// allow them
 async function readFrameSites() {
   if (kind(tab?.url) !== "site") return;
   try {
@@ -227,7 +242,9 @@ const WATCHED = [
   { name: "Handshake", host: /(^|\.)joinhandshake\.com$/, origins: ["https://*.joinhandshake.com/*"] },
   { name: "LinkedIn", host: /(^|\.)linkedin\.com$/, origins: ["https://www.linkedin.com/*"] }
 ];
+// LinkedIn or Handshake, when one of them is open
 const watchedSite = () => WATCHED.find(s => s.host.test(tab?.url ? new URL(tab.url).hostname : ""));
+// Offers to record applications on that site automatically
 async function showWatch() {
   const site = watchedSite();
   if (!site) return;

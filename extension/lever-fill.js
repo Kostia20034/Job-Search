@@ -1,12 +1,22 @@
+/*
+ * Filling Lever forms
+ *
+ * In plain words: Lever is a website many companies use for applications. This script fills in
+ * what the app saved for the job. The user checks it and presses Submit.
+ */
+
 // Fills a Lever application in the user's own browser from answers
 // the app prepared. Never clicks Submit: the user reviews and submits.
-// Field IDs match src/auto_apply/lever.ts (assignIds), so saved
-// answers map to the same fields.
+// Field IDs must stay as they are (assignIds), so answers saved
+// earlier still map to the same fields.
 
 (() => {
+  // Waits for a number of milliseconds
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // Tidies up a text
   const clean = text => (text || "").replace(/\s+/g, " ").trim();
 
+  // Checks again and again until something is found or the time is up
   async function waitFor(check, timeout = 15000) {
     const start = Date.now();
     while (Date.now() - start < timeout) {
@@ -17,7 +27,7 @@
     return null;
   }
 
-  // Same scheme as lever.ts: lever_<name slug>, groups get _<index>
+  // Fixed scheme: lever_<name slug>, groups get _<index>
   function assignIds() {
     const counters = new Map();
     for (const el of document.querySelectorAll("form input, form textarea, form select")) {
@@ -45,6 +55,7 @@
     return el.value === value;
   }
 
+  // Picks an option from a list, only when exactly one fits
   function selectOption(select, wanted) {
     const options = Array.from(select.options);
     const lower = wanted.toLowerCase();
@@ -57,10 +68,12 @@
     return select.value === choice.value;
   }
 
+  // The text next to a tick box or choice
   function optionLabel(input) {
     return clean(input.closest("label")?.textContent || input.labels?.[0]?.textContent);
   }
 
+  // The chosen options of a question that allows several
   function selections(value) {
     try {
       const parsed = JSON.parse(value);
@@ -81,6 +94,7 @@
     return group.every(input => input.checked === wanted.includes(optionLabel(input)));
   }
 
+  // Adds the resume and waits until the site has read it
   async function uploadResume(resume) {
     const input = document.getElementById("resume-upload-input");
     if (!input || !resume) return false;
@@ -97,6 +111,7 @@
     return !!ok;
   }
 
+  // Fills in the city; tries again when the site changes it
   async function fillLocation(contact) {
     const input = document.getElementById("location-input");
     if (!input || !contact.city) return null;
@@ -120,6 +135,7 @@
     decline?.click();
   }
 
+  // Shows a colored message at the top of the page
   function showBanner(text, warn, onClick) {
     const bar = document.createElement("div");
     bar.textContent = text;

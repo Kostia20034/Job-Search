@@ -1,3 +1,10 @@
+/*
+ * The bridge between the website and the extension
+ *
+ * In plain words: a web page can't talk to a Chrome extension directly. This small script passes
+ * messages between the two.
+ */
+
 // Runs only on the app's own web UI (http://127.0.0.1:4317). Lets the
 // page ask the extension to open jobs (so Workday tabs are filled)
 // and shares the app token both ways, so the user never pastes it.

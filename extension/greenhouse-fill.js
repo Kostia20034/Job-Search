@@ -1,3 +1,10 @@
+/*
+ * Filling Greenhouse forms
+ *
+ * In plain words: Greenhouse is a website many companies use for applications. This script fills
+ * in what the app saved for the job. The user checks it and presses Submit.
+ */
+
 // Fills a Greenhouse application in the user's own browser from what
 // the app prepared: on job-boards.greenhouse.io, and inside a company's
 // own careers page that shows Greenhouse's form in a frame (the
@@ -5,8 +12,7 @@
 // other is filled on the user's "Fill this page", page-fill.js);
 // fills empty fields only; never clicks Submit. After the user's
 // Submit, Greenhouse's thanks is reported so the app records it.
-// Field IDs are Greenhouse's own, the same the app saved
-// (backend/src/auto_apply/greenhouse.ts, answerMapper.ts).
+// Field IDs are Greenhouse's own, the same the app saved.
 
 (async () => {
   if (window.__jhGreenhouse) return;
@@ -15,6 +21,7 @@
   const { send, sleep, visible, text, fillText, pickBest, uploadFile, learnWhenSent, goTo } =
     window.__jobHunterCommon;
 
+  // Messages that mean "your application was sent"
   const THANKS =
     /thank you for (?:applying|your application)|application (?:has been )?(?:submitted|received)|we(?:'ve| have) received your application/i;
   // The confirmation page, or the thanks text once the form is gone
@@ -34,6 +41,7 @@
     return;
   }
 
+  // Checks again and again until something is found or the time is up
   const waitFor = async (check, ms) => {
     for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) {
       const found = check();
@@ -84,6 +92,7 @@
     return;
   }
 
+  // A field by its name in the page
   const byId = id => document.getElementById(id) || document.getElementById(`${id}[]`);
 
   // react-select: the input has role="combobox"; the chosen value
@@ -95,20 +104,24 @@
       .map(text)
       .filter(Boolean);
   };
+  // The options a list shows now
   const optionsOf = input => {
     const listId = input.getAttribute("aria-controls") || input.getAttribute("aria-owns");
     const list = listId ? document.getElementById(listId) : null;
     return [...(list || document).querySelectorAll('[role="option"]')].filter(visible);
   };
+  // Presses the mouse button on something, step by step like a real click
   const press = el => {
     for (const type of ["mouseover", "mousemove", "mousedown", "mouseup", "click"]) {
       el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
     }
   };
+  // Types in a search field
   const typeInto = (input, value) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   };
+  // Closes a list
   const close = input => {
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     input.blur();
@@ -119,6 +132,7 @@
   const searchFor = (id, value) =>
     id === "candidate-location" ? value.split(",")[0].trim() : value.replace(/\s+\+\d{1,4}$/, "");
 
+  // Opens a list, searches for the answer and picks it
   async function chooseOption(input, id, value) {
     if (chosen(input).length) return true;
     input.focus();
@@ -177,6 +191,7 @@
 
   let filled = 0;
   const failed = [];
+  // Keeps score of what worked and what didn't
   const count = (ok, what) => {
     if (ok) filled++;
     else if (ok === false) failed.push(what);
@@ -225,6 +240,7 @@
     )
       .replace(/\*\s*$/, "")
       .trim();
+  // True when a field has no answer yet
   const isEmpty = el =>
     el.getAttribute("role") === "combobox"
       ? !chosen(el).length

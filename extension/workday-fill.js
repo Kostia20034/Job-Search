@@ -1,3 +1,10 @@
+/*
+ * Filling Workday forms
+ *
+ * In plain words: Workday applications have a sign-in and several pages. This script fills each
+ * page. The user checks it and presses Next and Submit.
+ */
+
 // Workday: fills each application step in the user's own browser.
 // Account details on the sign-in page, contact details, resume and
 // questions on the steps; answers come from the local app. Required
@@ -26,6 +33,7 @@
     notEligible
   } = window.__jobHunterCommon;
 
+  // A part of the page by the name Workday gives it
   const byId = (root, id) => root.querySelector(`[data-automation-id="${id}"]`);
 
   // ---------- panel ----------
@@ -46,9 +54,11 @@
     'background:#16a34a;color:#fff;font-weight:600;cursor:pointer" title="Fills empty fields on this page again, e.g. after Workday added fields">Fill again</button>';
   window.__jobHunterCommon.mountPanel(panel);
 
+  // Shows a message in the small panel on the page
   const status = message => {
     panel.querySelector('[data-jh="status"]').textContent = message;
   };
+  // Shows how confirming the new account is going
   const verifyStatus = message => {
     panel.querySelector('[data-jh="verify"]').textContent = message;
   };
@@ -56,6 +66,7 @@
 
   // ---------- low-level fill helpers ----------
 
+  // Picks an option from a list, unless something is chosen already
   async function fillSelect(button, value, fuzzy = false, prefer = null) {
     if (!button || !value || !isEmptySelect(button)) return false;
     const options = await openListbox(button);
@@ -69,8 +80,10 @@
     return !isEmptySelect(button);
   }
 
+  // True when nothing is chosen in a list
   const isEmptySelect = button => !text(button) || /^select one$/i.test(text(button));
 
+  // Picks one of several choices
   function fillRadio(container, value) {
     const inputs = [...container.querySelectorAll('input[type="radio"]')];
     if (inputs.some(i => i.checked)) return false;
@@ -80,6 +93,7 @@
     return target.checked;
   }
 
+  // Ticks the box that fits best, when the wording is not exactly the same
   function fillCheckboxFuzzy(container, value, prefer = null) {
     const inputs = [...container.querySelectorAll('input[type="checkbox"]')];
     if (inputs.some(i => i.checked)) return false;
@@ -100,6 +114,7 @@
     new Set(
       [...document.querySelectorAll('[data-automation-id="promptOption"], [role="option"]')].filter(visible)
     );
+  // The options in Workday's search window, once they appear
   const promptOptions = async (ms, field = null, stale = null) => {
     for (let waited = 0; waited < ms; waited += 100) {
       const options = [
@@ -169,15 +184,13 @@
             type: "wd-log",
             url: location.href,
             step: `options of ${field.label.slice(0, 25)}`,
-            fields: options
-              .slice(0, 20)
-              .map(o => ({
-                label: text(o).slice(0, 40),
-                type: "option",
-                empty: false,
-                required: false,
-                options: []
-              }))
+            fields: options.slice(0, 20).map(o => ({
+              label: text(o).slice(0, 40),
+              type: "option",
+              empty: false,
+              required: false,
+              options: []
+            }))
           });
           break;
         }
@@ -209,6 +222,7 @@
     return values.length > 0 && values.every(([input]) => input.value.trim());
   }
 
+  // Ticks every box that is part of the answer
   function fillCheckboxes(container, value) {
     const wanted = value
       .split(/\s*;\s*|\n/)
@@ -276,6 +290,7 @@
       .filter(f => f.type);
   }
 
+  // True when a field has no answer yet
   function isEmpty(field) {
     const c = field.container;
     switch (field.type) {
@@ -307,6 +322,7 @@
   // Tabs the extension opened ("Open next Workday jobs"): Apply,
   // Apply Manually, Create Account and Sign In are clicked too
   let managed = null;
+  // True when the app opened this tab, so it may also press Apply and sign in
   const isManaged = async () => {
     if (managed === null) managed = (await send({ type: "wd-managed" })).managed === true;
     return managed;
@@ -337,6 +353,7 @@
     return null;
   }
 
+  // What Workday says went wrong with signing in
   const accountError = () =>
     [
       ...document.querySelectorAll(
@@ -410,6 +427,7 @@
     }
   }
 
+  // Fills in the email and password for this company's site
   async function fillAccount() {
     const email = byId(document, "email");
     const password = byId(document, "password");
@@ -453,6 +471,7 @@
   // Job page and "Start your application" dialog (managed tabs only)
   const clickedStart = new Set();
 
+  // Goes from the job page to the application form
   async function startApplication() {
     if (!(await isManaged())) return false;
     // Job page that asks for a clearance or citizenship: don't apply,
@@ -477,7 +496,7 @@
   }
 
   // After the user clicks Create Account, the verification email is
-  // looked up in Gmail (admin only) and its link opened in a
+  // looked up in Gmail (when connected) and its link opened in a
   // background tab
   document.addEventListener(
     "click",
@@ -495,6 +514,7 @@
 
   let verifying = false;
 
+  // Confirms a new account with the link Workday sends by email
   async function maybeVerify() {
     const since = Number(sessionStorage.getItem("__jobHunterCreatedAt"));
     // Wait until the create-account form is gone (it was accepted)
@@ -547,6 +567,7 @@
     /online|internet|website|web/i
   ];
 
+  // "How did you hear about us?": first a group, then the exact source
   async function fillHeardAbout(field, value) {
     if (field.type === "prompt") return fillPrompt(field, value, SOURCE_CATEGORIES, { firstResult: true });
 
@@ -587,6 +608,7 @@
     "november",
     "december"
   ];
+  // The number of a month ("August" becomes 8)
   const month = name => MONTHS.indexOf(String(name || "").toLowerCase()) + 1 || null;
 
   // Fields inside the Education section of "My Experience"
@@ -607,6 +629,7 @@
     return text(heading);
   }
 
+  // True for a field in the education section
   function inEducation(field) {
     if (/ducation/i.test(field.id) || field.container.closest('[data-automation-id*="ducation"]'))
       return true;
@@ -639,6 +662,7 @@
     return null;
   }
 
+  // The school detail that belongs in this field
   function educationValue(field, e) {
     if (!e) return null;
     const label = field.label;
@@ -657,6 +681,7 @@
   let profile = null;
   let resume = null;
 
+  // Adds the resume, once
   async function uploadResume(fields) {
     const field = fields.find(f => f.type === "file");
     if (!field || !isEmpty(field)) return 0;
@@ -669,6 +694,7 @@
     return isEmpty(field) ? 0 : 1;
   }
 
+  // Fills the page that is open now
   async function fillStep() {
     profile = profile || (await send({ type: "wd-profile" }));
     if (profile.error) {
@@ -917,6 +943,7 @@
   // Fields an AI draft filled (by id): outlined in yellow until the
   // user changes them
   const drafts = new Set();
+  // Marks an answer from the AI, until the user changes it
   function markDraft(field) {
     drafts.add(field.id);
     const clear = () => {
@@ -942,6 +969,7 @@
     return missing.length;
   }
 
+  // The name of the page, such as "My Experience"
   const stepName = () =>
     text(byId(document, "progressBarActiveStep")).replace(/^current step \d+ of \d+\s*/i, "");
 
@@ -955,6 +983,7 @@
 
   let reported = false;
 
+  // Sees the "application submitted" message and tells the app
   function checkSubmitted() {
     if (reported || byId(document, "progressBar")) return;
     if (
@@ -982,6 +1011,7 @@
   let busy = false;
   let lastStep = "";
 
+  // Decides what this page needs: start, sign in or fill
   async function run(force) {
     // Done: keep the confirmation message
     if (busy || reported) return;

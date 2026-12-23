@@ -1,3 +1,11 @@
+/*
+ * "Fill this page"
+ *
+ * In plain words: the main form filler, for the website of any company. It reads the questions on
+ * the page, gets the answers from the app and fills them in. Yellow means "please check this", red
+ * means "still empty". The user presses Submit.
+ */
+
 // "Fill this page": fills a job application on any company career
 // site in the user's own browser. Contact details, links, education,
 // resume and voluntary self-identification come from the profile;
@@ -49,6 +57,7 @@
   // form (/embed/job_app?for=acme&token=123) and after Submit
   const onGreenhouse = /^(?:job-)?boards(?:\.eu)?\.greenhouse\.io$/.test(location.hostname);
   const onLever = /^jobs(?:\.eu)?\.lever\.co$/.test(location.hostname);
+  // The address of the job, written the same way every time
   function pageAddress() {
     if (!onGreenhouse) return location.href;
     const query = new URLSearchParams(location.search);
@@ -78,6 +87,7 @@
     '<button data-jh="done" style="flex:1;padding:6px;border:0;border-radius:6px;background:#16a34a;color:#fff;font-weight:600;cursor:pointer">I submitted this</button>' +
     "</div>";
 
+  // Shows a message in the small panel on the page
   const status = message => {
     panel.querySelector('[data-jh="status"]').textContent = message;
   };
@@ -94,6 +104,7 @@
 
   // ---------- reading the form ----------
 
+  // True for our own panel, which must not be filled
   const isOurs = el => panel.contains(el);
 
   // Parent, crossing from a shadow root up to its host element
@@ -220,6 +231,7 @@
     return "";
   }
 
+  // The question above a field, when the field has no name of its own
   function headingText(el) {
     let node = parentOf(el);
     for (let i = 0; i < 4 && node; i++, node = parentOf(node)) {
@@ -242,6 +254,7 @@
     return "";
   }
 
+  // The texts a page officially links to a field
   function labelledParts(el) {
     return (el?.getAttribute("aria-labelledby") || "")
       .split(/\s+/)
@@ -249,6 +262,7 @@
       .filter(Boolean);
   }
 
+  // The question that belongs to a group of choices
   function groupLabel(inputs) {
     const first = inputs[0];
     const fieldset = drawnClosest(first, "fieldset, [role='radiogroup'], [role='group']");
@@ -276,12 +290,14 @@
     el.tagName === "INPUT"
       ? el.checked
       : el.getAttribute("aria-checked") === "true" || el.getAttribute("aria-pressed") === "true";
+  // The text of one choice
   const optionText = el =>
     (el.tagName === "INPUT" ? labelOf(el) : labelText(el) || el.getAttribute("aria-label")) ||
     labelledParts(el).at(-1) ||
     drawnChoiceText(el) ||
     "";
 
+  // True when the form insists on an answer
   const isRequired = (els, label) =>
     els.some(el => el.required || el.getAttribute("aria-required") === "true") ||
     /[*✱]|\(required\)/i.test(label);
@@ -557,6 +573,7 @@
     }
   }
 
+  // True when a field has no answer yet
   function isEmpty(field) {
     switch (field.type) {
       case "radio":
@@ -575,6 +592,7 @@
 
   // ---------- filling ----------
 
+  // Picks an option in a standard dropdown list
   function selectNative(select, value, strict = false) {
     const options = [...select.options].filter(o => o.value && !/^(?:select|choose|please)/i.test(o.text));
     const option = bestOption(options, value, o => o.text, null, strict);
@@ -597,6 +615,7 @@
     return Boolean(result);
   }
 
+  // Ticks the choices that match the answer
   function choose(field, value, prefer = null) {
     const wanted = field.type === "checkbox" ? value.split(/\s*;\s*|\n/).filter(Boolean) : [value];
     let ok = false;
@@ -625,6 +644,7 @@
 
   // Answers the app had but could not put in, for the report
   const refused = new Set();
+  // Fills one field and remembers when the page refused the answer
   async function fill(field, value) {
     if (!value) return false;
     const ok = await put(field, value);
@@ -633,6 +653,7 @@
     return ok;
   }
 
+  // Uses the right method for each kind of field
   async function put(field, value) {
     switch (field.type) {
       case "select":
@@ -727,6 +748,7 @@
     [/linkedin(?:_?url)?$/, p => p.linkedin],
     [/github(?:_?url)?$/, p => p.github]
   ];
+  // Finds out what a field is for from its hidden name, when the label isn't clear
   function fromHints(field) {
     // A long label or a question says what it wants better than its name
     if (!field.el || field.label.length > 40 || /\?/.test(field.label)) return null;
@@ -745,6 +767,7 @@
     return null;
   }
   const VOLUNTARY = /hispanic|latin[oa]|race|ethnicity|gender|\bsex\b|veteran|disability/i;
+  // The user's own detail that belongs in this field, such as the phone number
   function profileValue(field) {
     if (NOT_MINE.test(field.label)) return null;
     const plain = plainLabel(field.label);
@@ -767,6 +790,7 @@
     "December"
   ];
   const MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  // "August" or "Aug" becomes 8
   const monthNumber = m =>
     Number(m) ||
     MONTH_NAMES.indexOf(
@@ -903,6 +927,7 @@
     );
   }
 
+  // Puts a field back to what it was
   function restore(el, value) {
     setValue(el, value);
     el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -916,6 +941,7 @@
   // cover letter field
   let coverLetter = null;
   const COVER_LETTER = /cover.?letter|motivation letter|letter of (?:motivation|interest)/i;
+  // The cover letter, written once and then used again
   const letter = async () =>
     (coverLetter =
       coverLetter || (await send({ type: "pg-cover", url: pageAddress(), title: document.title })));
@@ -927,7 +953,9 @@
   // Fields an AI draft filled ("type:id"): outlined in yellow until the
   // user changes them
   const drafts = new Set();
+  // A unique name for a field
   const draftKey = field => `${field.type}:${field.id}`;
+  // Marks an answer from the AI, until the user changes it
   function markDraft(field) {
     const key = draftKey(field);
     drafts.add(key);
@@ -945,6 +973,7 @@
   // Upload a Resume Opens a dialog")
   const buttonWords = b =>
     `${b.getAttribute("aria-label") || ""} ${text(b) || labelledParts(b).join(" ")}`.trim();
+  // The page's own "Upload resume" button
   const resumeButton = () =>
     deepAll(document, 'button, [role="button"]:not(input,a[href])').find(
       b =>
@@ -956,6 +985,7 @@
     );
   // The dialog the resume button opened, named or not
   let openedDialog = null;
+  // The window that opens for the resume
   const resumeDialog = () =>
     [...document.querySelectorAll('dialog[open], [role="dialog"]')].find(
       d =>
@@ -1002,6 +1032,7 @@
     if (opened) await sleep(300);
   }
 
+  // Opens closed parts of the form, so that all questions can be seen
   async function prepareSections() {
     await openSections();
     // "Education Information" or SAP's "Formal Education": the smallest
@@ -1049,6 +1080,7 @@
   // Names, types and results only. Values are compared here on the page
   // and never sent.
 
+  // The user's personal details, to remove them from reports
   const personal = () => {
     const p = profile || {};
     return [
@@ -1065,7 +1097,9 @@
   const results = new Map();
   let reportId = "";
   let emptyForm = "";
+  // A unique name for the result of a field
   const resultKey = f => `${draftKey(f)}:${f.label}`;
+  // What a field contains now
   const held = f => (f.type === "file" ? (isEmpty(f) ? "" : "file") : valueOf(f));
 
   // `had`: fields that held something before this filling
@@ -1100,6 +1134,7 @@
     'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"], [role="combobox"], [role="listbox"], ' +
     '[role="radio"], [role="checkbox"], [role="switch"], [role="spinbutton"], [role="slider"], [aria-haspopup="listbox"]';
   const mergedBoxes = [];
+  // Fields on the screen the filler did not recognise, so that they can be fixed later
   function notSeen(fields) {
     const root = formRoot();
     const known = [...fields.flatMap(f => f.inputs ?? [f.el]), ...mergedBoxes];
@@ -1141,6 +1176,7 @@
       });
   }
 
+  // Tells the app which fields worked and which didn't, without the answers
   function sendReport(fields, finished) {
     const list = [...results.values()];
     const unseen = notSeen(fields);
@@ -1161,6 +1197,7 @@
     });
   }
 
+  // The report right after filling
   function reportFilled(fields, had) {
     // Another step of the form: a report of its own
     if (reportId && fields.filter(f => results.has(resultKey(f))).length < fields.length / 2) {
@@ -1180,6 +1217,7 @@
     sendReport(fields, true);
   });
 
+  // Fills the whole page, step by step
   async function fillPage() {
     profile = profile || (await send({ type: "pg-profile" }));
     if (profile.error) {
@@ -1506,6 +1544,7 @@
     return `No fields found: ${frames} frame(s); buttons: ${uploads.join(" / ") || "none"}`;
   }
 
+  // Draws a red line around empty required fields and a yellow one around AI answers
   function outlineMissing(fields = readFields()) {
     const missing = [];
     for (const field of fields) {
@@ -1533,6 +1572,7 @@
   // A frame on this page reported that it holds the form
   let frameHasForm = false;
 
+  // Starts filling, and never twice at the same time
   async function run() {
     if (busy) return;
     busy = true;
