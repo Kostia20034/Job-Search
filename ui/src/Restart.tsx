@@ -1,6 +1,13 @@
+/*
+ * The Restart button
+ *
+ * In plain words: restarts the app and loads the page again when it is back.
+ */
+
 import { useState } from "react";
 import { api } from "./api";
 
+// When the app was started; null when it doesn't answer
 const startedAt = () =>
   api<{ startedAt: number }>("/status").then(
     r => r.startedAt,

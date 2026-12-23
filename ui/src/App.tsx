@@ -1,3 +1,10 @@
+/*
+ * The frame of the website
+ *
+ * In plain words: the menu (Today, Applications, More) and the screen that belongs to the chosen
+ * tab.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { api, connect, setToken } from "./api";
 import Setup, { type ProfileData } from "./Setup";
@@ -19,6 +26,7 @@ const ICON = {
   moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
   sun: "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"
 };
+// A small line drawing for the menu
 const Icon = ({ d }: { d: string }) => (
   <svg
     viewBox="0 0 24 24"
@@ -34,6 +42,7 @@ const Icon = ({ d }: { d: string }) => (
   </svg>
 );
 
+// The tabs in the menu
 const TABS = [
   { id: "today", label: "Today" },
   { id: "applications", label: "Applications" },
@@ -48,6 +57,7 @@ const MORE = [
 
 type Tab = (typeof TABS)[number]["id"];
 
+// The whole website: checks the app key, then shows the setup or the chosen tab
 export default function App() {
   const [ready, setReady] = useState<boolean | null>(null);
   const [tab, setTab] = useState<Tab>("today");

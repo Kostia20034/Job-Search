@@ -1,3 +1,10 @@
+/*
+ * Building the website
+ *
+ * In plain words: settings for Vite, the tool that turns the code in ui/src into the finished
+ * website.
+ */
+
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 

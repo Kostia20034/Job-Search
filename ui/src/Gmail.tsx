@@ -1,6 +1,13 @@
+/*
+ * Connecting Gmail
+ *
+ * In plain words: the card in Settings where the user can connect or disconnect their email.
+ */
+
 import { useEffect, useState } from "react";
 import { api } from "./api";
 
+// Whether Gmail can be connected, is connected, and with which address
 type GmailStatus = { available: boolean; connected: boolean; email: string | null };
 
 // Settings: connect Gmail (optional, read-only) for Workday sign-up links

@@ -1,3 +1,10 @@
+/*
+ * The app on a phone
+ *
+ * In plain words: a simple version that only shows notifications. Applying is done on the
+ * computer.
+ */
+
 import { useEffect, useState } from "react";
 import { api } from "./api";
 
@@ -8,15 +15,19 @@ export const isPhoneView = () =>
   !["127.0.0.1", "localhost"].includes(location.hostname) ||
   new URLSearchParams(location.search).has("phone");
 
+// One notification
 type Note = { id: number; kind: string; title: string; body: string; createdAt: string };
 
+// Turns the key into the form the browser needs
 const keyBytes = (base64: string) => {
   const raw = atob(
     (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/")
   );
   return Uint8Array.from(raw, c => c.charCodeAt(0));
 };
+// True on an iPhone or iPad
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+// True when the app was added to the home screen
 const installed = () =>
   matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true;
 
@@ -116,6 +127,7 @@ function PushSwitch() {
   );
 }
 
+// The list of messages, refreshed every 30 seconds
 function Notifications() {
   const [notes, setNotes] = useState<Note[] | null>(null);
   useEffect(() => {
@@ -162,6 +174,7 @@ function Notifications() {
   );
 }
 
+// The whole phone screen
 export function PhoneApp() {
   return (
     <div className="phone-app">

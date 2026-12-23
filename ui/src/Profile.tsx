@@ -1,7 +1,15 @@
+/*
+ * The Profile screen
+ *
+ * In plain words: the user's details, resume and the answers the app has learned. Everything can
+ * be changed here.
+ */
+
 import { useEffect, useState } from "react";
 import { api } from "./api";
 
 type Value = string | number | boolean | null;
+// What the app sends for this screen
 type ProfileData = { sections: Record<string, Record<string, Value>>; resume: string | null };
 type Answers = { total: number; reusable: { question: string; answer: string }[] };
 
@@ -99,6 +107,7 @@ const SECTIONS: [string, string, Record<string, string>][] = [
   ]
 ];
 
+// The screen itself
 export default function Profile() {
   const [data, setData] = useState<ProfileData | null>(null);
   const [answers, setAnswers] = useState<Answers | null>(null);

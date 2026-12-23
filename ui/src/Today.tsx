@@ -1,7 +1,15 @@
+/*
+ * The Today screen
+ *
+ * In plain words: the main screen. It shows what to do next, new jobs one at a time (Apply, Later,
+ * Not for me) and answers from companies.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, openJob, hasExtension, type Job, type JobDetails } from "./api";
 import { FilterBar, type Filters, type SearchState } from "./JobFilters";
 
+// Everything the app sends for this screen
 type TodayData = {
   // The last check for new jobs (every 2 hours)
   summary: null | { at: string; jobsFound: number | null; problem: string | null };
@@ -20,17 +28,20 @@ type TodayData = {
   applied?: Job[];
 };
 
+// What a running job check is doing
 type Progress = {
   running: boolean;
   step: "jobs" | "descriptions" | null;
   since: string | null;
 };
 
+// The steps of a job check in plain words
 const STEP_TEXT: Record<string, string> = {
   jobs: "Finding new jobs",
   descriptions: "Reading job descriptions"
 };
 
+// Time as minutes and seconds, for example "1:05"
 const clock = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -93,6 +104,7 @@ const dueText = (deadline: string | null | undefined) => {
   return `due ${d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} (${when})`;
 };
 
+// A short date, for example "Dec 23"
 const day = (d: string | null | undefined) =>
   d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
 
@@ -219,6 +231,7 @@ function JobList({
   );
 }
 
+// A company's answer in plain words
 const REPLY: Record<string, string> = {
   rejected: "said no",
   interview: "wants an interview",
@@ -226,6 +239,7 @@ const REPLY: Record<string, string> = {
   next_step: "moved you to the next step",
   offer: "made an offer"
 };
+// The names of the application websites
 const PLATFORM: Record<string, string> = {
   workday: "Workday",
   ashby: "Ashby",
@@ -234,6 +248,7 @@ const PLATFORM: Record<string, string> = {
   site: "Company site"
 };
 
+// The screen itself
 export default function Today({
   onLoggedOut,
   onApplications

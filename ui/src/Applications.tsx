@@ -1,3 +1,9 @@
+/*
+ * The Applications screen
+ *
+ * In plain words: a table of every application, its status and what the company answered.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { api, openJob, hasExtension, type Application } from "./api";
 import { byDay, nextSort, sortApplications, type Sort, type SortKey } from "./sortApplications";
@@ -13,6 +19,7 @@ const STATUS: Record<string, [string, string]> = {
   failed: ["Problem", "red"],
   job_closed: ["Closed", "gray"]
 };
+// A company's answer in plain words
 const OUTCOME: Record<string, string> = {
   rejected: "Rejected",
   interview: "Interview",
@@ -20,6 +27,7 @@ const OUTCOME: Record<string, string> = {
   next_step: "Next step",
   offer: "Offer"
 };
+// The columns of the table
 const COLUMNS: [SortKey, string][] = [
   ["company", "Company"],
   ["title", "Job"],
@@ -28,6 +36,7 @@ const COLUMNS: [SortKey, string][] = [
   ["reply", "Reply"],
   ["updated", "Date"]
 ];
+// The buttons above the table
 const FILTERS = ["all", "needs you", "sent", "replies"] as const;
 
 // Buttons, in plain words
@@ -43,6 +52,7 @@ const ACTION: Record<string, [string, string]> = {
   sent: ["I sent it", "You already sent this one in your browser: marks it as sent."]
 };
 
+// What was sent in one application
 type Sent = {
   company: string;
   title: string;
@@ -54,6 +64,7 @@ type Sent = {
   coverLetter: boolean;
   byExtension: boolean;
 };
+// How an application was sent (some ways exist only in older applications)
 const APPROVAL: Record<string, string> = {
   auto: "sent by the app (your standing OK in Settings)",
   choice: "sent after you pressed Apply",
@@ -64,6 +75,7 @@ const APPROVAL: Record<string, string> = {
   user: "you marked it as sent",
   email: "confirmed by the company's email"
 };
+// The color for each source of an answer
 const SOURCE_CLASS: Record<string, string> = {
   "AI draft": "src-ai",
   "Learned answer": "src-learned",
@@ -166,6 +178,7 @@ function SentPanel({ id, onClose }: { id: number; onClose: () => void }) {
   );
 }
 
+// The screen itself: search, buttons, table and details
 export default function Applications() {
   const [list, setList] = useState<Application[] | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");

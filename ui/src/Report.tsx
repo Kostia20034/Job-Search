@@ -1,3 +1,9 @@
+/*
+ * "Something not working?"
+ *
+ * In plain words: a text box to tell the maker of the app about a problem.
+ */
+
 import { useState } from "react";
 import { api } from "./api";
 import { REPORT_KEY } from "./reportKey";

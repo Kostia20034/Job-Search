@@ -1,3 +1,10 @@
+/*
+ * How the website looks
+ *
+ * In plain words: colors, fonts, spacing and layout. The colors are defined once at the top, for
+ * the light and the dark version, and used everywhere else.
+ */
+
 /* CS Basher: warm paper, ink, one vermillion accent, hairlines.
    Dark: deep navy, almost black. Chosen in Settings (or the system). */
 :root {

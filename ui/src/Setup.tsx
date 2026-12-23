@@ -1,3 +1,10 @@
+/*
+ * The first screen for a new user
+ *
+ * In plain words: asks for the details that every application form needs, such as name, school and
+ * resume.
+ */
+
 import { useState } from "react";
 import { api } from "./api";
 import { AiKeys, type KeyStatus } from "./Keys";
@@ -9,6 +16,7 @@ import { AboutApp } from "./About";
 
 type Value = string | number | boolean | null;
 type Sections = Record<string, Record<string, Value>>;
+// What the app already knows about the user
 export type ProfileData = {
   sections: Sections;
   resume: string | null;
@@ -16,6 +24,7 @@ export type ProfileData = {
   keys?: KeyStatus;
 };
 
+// The text fields: where each is saved, its name and an example
 const TEXT: [string, string, string, string?][] = [
   ["personal", "firstName", "First name"],
   ["personal", "lastName", "Last name"],
@@ -39,6 +48,7 @@ const TEXT: [string, string, string, string?][] = [
   ["links", "github", "GitHub link"]
 ];
 
+// Fields that can't be left empty
 const REQUIRED = [
   "firstName",
   "lastName",
@@ -51,6 +61,7 @@ const REQUIRED = [
   "graduationYear"
 ];
 
+// Questions with yes or no. Nothing is chosen in advance: the user has to answer.
 const YES_NO: [string, string, string][] = [
   ["workAuthorization", "authorizedToWorkInUS", "Can you work in the US?"],
   ["workAuthorization", "requiresSponsorshipNow", "Do you need visa sponsorship now?"],
@@ -60,6 +71,7 @@ const YES_NO: [string, string, string][] = [
 
 // Greenhouse's standard wordings, which forms are matched against
 const DECLINE = "Decline To Self Identify";
+// Voluntary questions and their choices
 const CHOICES: [string, string, string[]][] = [
   ["gender", "Gender", ["Male", "Female", DECLINE]],
   ["hispanicEthnicity", "Hispanic or Latino", ["Yes", "No", DECLINE]],
@@ -98,6 +110,7 @@ const CHOICES: [string, string, string[]][] = [
   ["transgender", "Transgender", ["No", "Yes", "I don't wish to answer"]]
 ];
 
+// The screen itself
 export default function Setup({ start, onDone }: { start: ProfileData; onDone: () => void }) {
   const [data, setData] = useState(start);
   const [message, setMessage] = useState("");

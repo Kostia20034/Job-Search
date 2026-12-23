@@ -1,3 +1,9 @@
+/*
+ * The chat window
+ *
+ * In plain words: the "Ask" button and the conversation with the helper.
+ */
+
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 
@@ -5,30 +11,35 @@ import { api } from "./api";
 // screen happens right away; any other action is a button to press.
 
 export type Screen = "today" | "applications" | "profile" | "settings";
+// What the helper may offer: open a screen, open a link or start a check
 type Action =
   | { type: "open"; screen: Screen }
   | { type: "run"; what: "jobs" | "email" | "restart" }
   | { type: "link"; url: string };
 type Message = { role: "user" | "assistant"; text: string; action?: Action | null; done?: string };
 
+// Example questions to start with
 const SUGGESTIONS = [
   "What should I do now?",
   "How do I set this up?",
   "How does applying work?",
   "Why does an application need me?"
 ];
+// The buttons the helper may offer, and what each one does
 const RUN: Record<string, [string, string]> = {
   jobs: ["Check for new jobs", "/run/jobs"],
   email: ["Check email for replies", "/run/replies"],
   restart: ["Restart the bot", "/run/restart"]
 };
 
+// The text on such a button
 function actionLabel(a: Action): string {
   if (a.type === "run") return RUN[a.what]![0];
   if (a.type === "link") return `Open ${new URL(a.url).hostname} ↗`;
   return `Go to ${a.screen}`;
 }
 
+// The chat itself; the conversation is kept until the browser tab is closed
 export default function Assistant({ screen, onOpen }: { screen: Screen; onOpen: (s: Screen) => void }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() =>

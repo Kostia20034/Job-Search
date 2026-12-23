@@ -1,9 +1,17 @@
+/*
+ * How the website talks to the app
+ *
+ * In plain words: every screen uses these functions to get data from the app or to ask the Chrome
+ * extension to open a job.
+ */
+
 // Talks to the bot's local server (same origin) and, through the
 // extension's bridge (extension/ui-bridge.js), to the extension.
 
 let token = localStorage.getItem("token") ?? "";
 let extensionReady = false;
 
+// Asks the extension something; null when it doesn't answer in time
 const fromExtension = (type: string, extra: Record<string, unknown> = {}) =>
   new Promise<any>(resolve => {
     const id = Math.random().toString(36).slice(2);
@@ -37,15 +45,19 @@ export async function connect(): Promise<boolean> {
   return Boolean(token);
 }
 
+// True when the Chrome extension is installed and answering
 export const hasExtension = () => extensionReady;
 
+// The secret app key
 export const currentToken = () => token;
 
+// Saves the app key in this browser
 export function setToken(value: string) {
   token = value.trim();
   localStorage.setItem("token", token);
 }
 
+// Sends a request to the app and returns its answer
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api/ui${path}`, {
     ...options,
@@ -74,6 +86,7 @@ export async function openJob(job: { url: string; platform: string }): Promise<"
   return "tab";
 }
 
+// The same question to the extension, with a waiting time of choice
 const askExtension = (type: string, extra: Record<string, unknown>, ms: number) =>
   new Promise<any>(resolve => {
     const id = Math.random().toString(36).slice(2);
@@ -91,6 +104,7 @@ const askExtension = (type: string, extra: Record<string, unknown>, ms: number) 
     }, ms);
   });
 
+// One job, as shown on the Today screen
 export type Job = {
   id: number;
   company: string;

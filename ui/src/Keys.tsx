@@ -1,3 +1,9 @@
+/*
+ * Entering the AI keys
+ *
+ * In plain words: the card where the user pastes the free keys for the AI services.
+ */
+
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { restartApp } from "./Restart";
@@ -6,9 +12,11 @@ import { restartApp } from "./Restart";
 // in backend/.env. Each key is tested before it is saved; saved keys
 // are never shown again.
 
+// Which keys are set
 export type KeyStatus = { groq: boolean; gemini: boolean; gmail: boolean };
 type SaveResult = { saved: number; wrong: string[]; status: KeyStatus };
 
+// The card itself
 export function AiKeys({ onSaved }: { onSaved?: (status: KeyStatus) => void }) {
   const [status, setStatus] = useState<KeyStatus | null>(null);
   const [groq, setGroq] = useState("");

@@ -1,3 +1,10 @@
+/*
+ * The search bar
+ *
+ * In plain words: the fields above the jobs on the Today screen: title, place, remote, date and
+ * type of job.
+ */
+
 import { useEffect, useState } from "react";
 import { api } from "./api";
 
@@ -6,11 +13,13 @@ import { api } from "./api";
 // (backend: src/filters/jobFilters.ts); U.S. only and hiding clearance /
 // citizenship jobs stay on without a switch.
 
+// What the user is searching for
 export type Filters = { types: string[]; days: number; place: string; remote: boolean; keyword: string };
 type View = { filters: Filters };
 // Where the last search is: running, answered, or why it failed
 export type SearchState = "searching" | "done" | { failed: string };
 
+// The search after pressing clear
 const NO_FILTERS: Filters = {
   types: ["internships", "newGrad"],
   days: 7,
@@ -19,6 +28,7 @@ const NO_FILTERS: Filters = {
   keyword: ""
 };
 
+// The choices for "Date posted"
 const DAYS: [number, string][] = [
   [1, "Past 24 hours"],
   [3, "Past 3 days"],
@@ -26,6 +36,7 @@ const DAYS: [number, string][] = [
   [30, "Past month"],
   [0, "Any time"]
 ];
+// The choices for the type of job
 const TYPES: [string, string][] = [
   ["internships", "Internships"],
   ["newGrad", "New grad"]

@@ -1,3 +1,9 @@
+/*
+ * "Before you start"
+ *
+ * In plain words: tells new users in four points what the app does with their data.
+ */
+
 // Shown once, on the Set up screen. Short; keep it true to the code.
 export function AboutApp() {
   return (

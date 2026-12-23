@@ -1,3 +1,10 @@
+/*
+ * The Settings screen
+ *
+ * In plain words: updates, phone, AI keys, look, email and reporting a problem, each on its own
+ * card.
+ */
+
 import { useEffect, useState } from "react";
 import { AiKeys } from "./Keys";
 import { ReportProblem } from "./Report";
@@ -26,6 +33,7 @@ function Appearance() {
   );
 }
 
+// How far the phone setup is
 type Phone = { installed: boolean; signedIn: boolean; host: string | null; on: boolean; message?: string };
 
 // The app on the phone, through the user's private Tailscale network
@@ -102,6 +110,7 @@ function PhoneAccess() {
   );
 }
 
+// All cards, in order
 export default function SettingsScreen() {
   return (
     <div className="settings">
@@ -117,6 +126,7 @@ export default function SettingsScreen() {
   );
 }
 
+// Whether there is a newer version
 type UpdateInfo = {
   running: boolean;
   step: string;

@@ -1,3 +1,10 @@
+/*
+ * Messages on the phone
+ *
+ * In plain words: runs on the phone and shows the app's notifications, also when the app is
+ * closed.
+ */
+
 // Shows the app's phone notifications (sent by the bot on the PC) and
 // opens the app when one is tapped. Nothing is cached here.
 self.addEventListener("push", event => {
