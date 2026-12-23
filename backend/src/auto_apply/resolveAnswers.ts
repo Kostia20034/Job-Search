@@ -1,3 +1,11 @@
+/*
+ * Finding an answer for every question
+ *
+ * In plain words: the heart of the app. For each question on a form it tries, in this order: the
+ * user's profile, answers the user gave before, and only then the AI. What is still open is left
+ * for the user.
+ */
+
 import { readFile } from "node:fs/promises";
 
 import type { Question } from "./question.js";
@@ -30,6 +38,7 @@ export type SavedAnswer = AIAnswer & {
   filled?: boolean;
 };
 
+// Why a question is left for the user
 export type UnresolvedReason =
   "sensitive" | "no_options" | "ai_needs_input" | "fill_failed" | "missing_after_verify";
 
@@ -38,8 +47,10 @@ export const JOB_DESCRIPTION_LIMIT = 6000;
 // Questions with more options than this are not sent to AI
 const MAX_AI_OPTIONS = 40;
 
+// Fields where one of the given options has to be picked
 export const choices = ["checkbox", "radio", "combobox", "select"];
 
+// Topics that are too personal or too legal to answer automatically
 const sensitive =
   /pronoun|disability|accommodation|privacy|consent|data protection|non.competition|non.solicitation|citizen|ethnicity|race|veteran|gender|social security|passport|date of birth|birth date|legal name|address|phone|email|certif|attest|agree|acknowledg|criminal|background check|export.control|clearance|code of conduct|terms|polic(?:y|ies)|declaration/i;
 
@@ -51,6 +62,7 @@ export function isSensitive(q: Question): boolean {
   return sensitive.test(q.label) || q.options.some(option => consentOption.test(option));
 }
 
+// True when the value fits the question; a choice must be one of the options on the form
 export function valid(q: Question, value: unknown): value is string {
   if (typeof value !== "string" || !value.trim() || q.type === "file") return false;
 
@@ -63,6 +75,7 @@ export function valid(q: Question, value: unknown): value is string {
   return !choices.includes(q.type) || q.options.includes(value);
 }
 
+// What is needed to answer a form
 export type ResolveInput = {
   fields: Question[];
   // Answers saved for this application earlier
@@ -79,6 +92,7 @@ export type ResolveInput = {
   onProgress?: (stage: string) => void;
 };
 
+// Goes through all questions and returns the answers, plus a reason for each one left open
 export async function resolveAnswers({
   fields,
   previous,

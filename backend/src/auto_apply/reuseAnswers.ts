@@ -1,3 +1,10 @@
+/*
+ * Using earlier answers again
+ *
+ * In plain words: when a question was answered before with the same wording, the same answer is
+ * used. Questions about pay, place or one company are never answered this way.
+ */
+
 import fs from "node:fs";
 import path from "node:path";
 
@@ -9,6 +16,7 @@ import { parseSelections } from "./question.js";
 
 import { resolveProfileAnswer, isWorkAuthorizationQuestion } from "./profileAnswers.js";
 
+// One remembered question and its answer
 type SavedAnswer = {
   question: string;
   answer: string;
@@ -16,6 +24,7 @@ type SavedAnswer = {
   reusable?: boolean;
 };
 
+// Splits the questions in two groups: already answered, and still open
 export function reuseAnswers(questions: Question[]) {
   const filePath = path.resolve("answers.json");
   const profilePath = path.resolve("profile.json");

@@ -1,3 +1,10 @@
+/*
+ * The cover letter writer
+ *
+ * In plain words: the AI writes a short cover letter from the resume and the job description. The
+ * code then checks it and throws it away when it claims anything that isn't true for the user.
+ */
+
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
@@ -14,6 +21,7 @@ import { documentsDir } from "../config/account.js";
 
 export type CoverLetter = { paragraphs: string[]; provider: string };
 
+// The rules the AI has to follow
 const SYSTEM = `
 You write short, honest cover letters for a student applying to
 software jobs.
@@ -80,6 +88,7 @@ export function checkLetter(paragraphs: string[], facts: string, company: string
   return null;
 }
 
+// Writes a letter and checks it; null when no honest letter came back
 export async function writeCoverLetter(input: {
   profile: Profile;
   resume: string;
@@ -134,6 +143,7 @@ export async function writeCoverLetter(input: {
   return written ? { paragraphs: written.result, provider: written.provider } : null;
 }
 
+// Makes text safe to place in a web page (the PDF is made from one)
 const escape = (v: string) =>
   v.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 

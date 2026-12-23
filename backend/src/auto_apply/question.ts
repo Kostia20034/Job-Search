@@ -1,3 +1,10 @@
+/*
+ * What a question looks like
+ *
+ * In plain words: the common description of one question on a form: its text, its kind and the
+ * options to choose from.
+ */
+
 // One question on an application form, as the extension reads it
 export type Question = {
   id: string;

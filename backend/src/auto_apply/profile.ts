@@ -1,5 +1,13 @@
+/*
+ * The user's profile
+ *
+ * In plain words: describes which details the app knows about the user (name, school, jobs,
+ * preferences) and reads them from a file on this computer.
+ */
+
 import { readFile } from "node:fs/promises";
 
+// Everything the profile can hold
 export type Profile = {
   personal: {
     firstName: string;
@@ -113,6 +121,7 @@ export type Profile = {
   };
 };
 
+// Reads the profile from disk
 export async function loadProfile(): Promise<Profile> {
   return JSON.parse(await readFile("profile.json", "utf8"));
 }

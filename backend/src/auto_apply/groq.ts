@@ -1,3 +1,10 @@
+/*
+ * Talking to the AI
+ *
+ * In plain words: sends questions to free AI services (Groq and Google Gemini) and checks every
+ * answer before it is used. When one service is busy or used up, the next one is tried.
+ */
+
 import "dotenv/config";
 import Groq from "groq-sdk";
 import { GoogleGenAI } from "@google/genai";
@@ -14,6 +21,7 @@ const ai = apiKey ? new Groq({ apiKey, maxRetries: 0 }) : null;
 const BATCH_SIZE = 8;
 const MAX_COMPLETION_TOKENS = 2048;
 
+// Phrases like "I don't have...", to recognise when the AI says the user lacks something
 const DENIAL =
   /^\s*(?:i\s+)?(?:don'?t|do not|haven'?t|have not|did not|didn'?t|never)\s+(?:have|had|take|taken|took|receive|received)\b|^\s*(?:n\/?a|none|not applicable)\s*\.?\s*$/i;
 
@@ -32,6 +40,7 @@ class QuotaError extends Error {}
 // released automatically if a process crashes.
 const GROQ_LOCK_KEY = 7310001;
 
+// Lets only one request at a time use the same AI service; others wait for their turn
 async function withLock<T>(key: number, operation: () => Promise<T>): Promise<T> {
   const client = await pool.connect();
 
@@ -54,6 +63,7 @@ export type AIAnswer = {
   status: "answered" | "needs_user_input";
 };
 
+// The rules the AI has to follow. Most important: never invent facts about the user.
 const SYSTEM_PROMPT = `
 You answer job application questions using the candidate's
 profile, resume, and job context when available.
@@ -177,10 +187,12 @@ DRAFT MODE (the candidate reviews every answer before submitting):
   references, referral names, and any fact not in the profile or resume.
 `;
 
+// Waits for a number of milliseconds
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+// The error number a service answered with (429 means "too many requests")
 function getStatus(error: unknown): number | undefined {
   if (error && typeof error === "object" && "status" in error) {
     return Number(error.status);
@@ -189,6 +201,7 @@ function getStatus(error: unknown): number | undefined {
   return undefined;
 }
 
+// How long the service asks us to wait; one minute when it doesn't say
 function getRetryDelay(error: unknown): number {
   if (error && typeof error === "object" && "headers" in error && error.headers instanceof Headers) {
     const retryAfter = error.headers.get("retry-after");
@@ -205,6 +218,7 @@ function getRetryDelay(error: unknown): number {
   return 60000;
 }
 
+// "I don't know": leaves the question for the user
 function needsUserInput(question: Question): AIAnswer {
   return {
     id: question.id,
@@ -324,6 +338,7 @@ type Provider = {
 
 const TRUNCATED = "AI response truncated";
 
+// How to ask a model at Groq
 function groqProvider(model: string, lockKey: number): Provider {
   return {
     name: `groq:${model}`,
@@ -352,6 +367,7 @@ function groqProvider(model: string, lockKey: number): Provider {
   };
 }
 
+// How to ask a model at Google Gemini
 function geminiProvider(apiKey: string, model: string, lockKey: number): Provider {
   const gemini = new GoogleGenAI({ apiKey });
 
@@ -404,6 +420,7 @@ function lockKeyFor(name: string): number {
   return GROQ_LOCK_KEY + 1 + hash;
 }
 
+// The list of AI models to try, in order
 function buildProviders(): Provider[] {
   const list = process.env.AI_MODELS
     ? process.env.AI_MODELS.split(",")

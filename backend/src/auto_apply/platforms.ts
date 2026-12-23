@@ -1,8 +1,16 @@
+/*
+ * Recognising application websites
+ *
+ * In plain words: tells from a link whether a job is on Greenhouse or Lever, two websites many
+ * companies use to collect applications.
+ */
+
 // Greenhouse and Lever job links, known by their host. Workday is
 // checked by api/workday.ts isWorkdayUrl; every other site is a
 // company site.
 export type Platform = { name: "greenhouse" | "lever" };
 
+// The web addresses that belong to each platform
 const HOSTS: Record<Platform["name"], string[]> = {
   greenhouse: [
     "boards.greenhouse.io",

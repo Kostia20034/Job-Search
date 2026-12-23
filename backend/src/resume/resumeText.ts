@@ -1,3 +1,9 @@
+/*
+ * Reading the resume
+ *
+ * In plain words: takes the text out of the resume PDF, so the AI can use it.
+ */
+
 import { writeFile } from "node:fs/promises";
 
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -5,6 +11,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 // The resume's text, which the AI reads (resume.txt). Made from the
 // PDF whenever the resume is replaced, so the AI never reads an old one.
 
+// All text in a PDF, page by page
 export async function pdfText(data: Uint8Array): Promise<string> {
   const task = getDocument({ data, useSystemFonts: true });
   const pdf = await task.promise;

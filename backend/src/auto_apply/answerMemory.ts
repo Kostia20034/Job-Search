@@ -1,6 +1,14 @@
+/*
+ * The memory for answers
+ *
+ * In plain words: saves an answer so the user doesn't have to type it again. Personal, pay, place
+ * and company-specific answers are kept for that one job only.
+ */
+
 import fs from "node:fs";
 import path from "node:path";
 
+// One remembered question and its answer; "reusable" means it may be used for other jobs
 type SavedAnswer = {
   question: string;
   answer: string;
@@ -10,10 +18,12 @@ type SavedAnswer = {
 
 const filePath = path.resolve("answers.json");
 
+// Makes two ways of writing the same question equal ("Your Name *" and "your name")
 export function normalize(text: string): string {
   return text.toLowerCase().replace(/\*/g, "").replace(/\s+/g, " ").trim();
 }
 
+// Remembers one answer and decides whether other jobs may use it
 export function saveReusableAnswer(question: string, answer: string, jobId: string): void {
   if (!question.trim() || !answer.trim()) return;
 

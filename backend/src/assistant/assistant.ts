@@ -1,3 +1,10 @@
+/*
+ * The chat helper
+ *
+ * In plain words: answers questions about the app. It can open a screen or offer a button, but it
+ * can't send applications or change the profile.
+ */
+
 import { readFile } from "node:fs/promises";
 import { pool } from "../database/connection.js";
 import { aiAvailable, writeWithAI } from "../auto_apply/groq.js";
@@ -17,12 +24,14 @@ export type Action =
   | { type: "run"; what: "jobs" | "email" | "restart" }
   | { type: "link"; url: string };
 
+// The screens the helper may open
 const SCREENS = ["today", "applications", "profile", "settings"] as const;
 type Screen = (typeof SCREENS)[number];
 
 // Links the assistant may show (setup pages only)
 const LINK_HOSTS = ["console.groq.com", "aistudio.google.com", "t.me", "tailscale.com", "nodejs.org"];
 
+// The rules the AI has to follow
 const SYSTEM = `
 You are the helper inside the CS Basher app. Be brief, friendly and
 plain: short sentences, no jargon, at most about 90 words. Answer only
@@ -57,6 +66,7 @@ Rules:
 `;
 
 let guide = "";
+// The help text the answers are based on, read from disk once
 const loadGuide = async () => guide || (guide = await readFile("src/assistant/help.md", "utf8"));
 
 // What the assistant may know about the app right now
@@ -127,6 +137,7 @@ function offlineReply(state: Awaited<ReturnType<typeof appState>>): { reply: str
   };
 }
 
+// Answers the user's last message. Without a working AI it gives a simple ready-made reply.
 export async function chat(
   messages: ChatMessage[],
   screen: string

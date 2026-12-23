@@ -1,13 +1,23 @@
+/*
+ * The layout of a resume
+ *
+ * In plain words: describes the parts of a resume (education, experience, projects, skills) and
+ * how the page looks.
+ */
+
+// A link, such as LinkedIn or GitHub
 export interface ResumeLink {
   label: string;
   url: string;
 }
 
+// One bullet point
 export interface ResumeBullet {
   id: string;
   text: string;
 }
 
+// One job or project
 export interface ResumeEntry {
   id: string;
   title: string;
@@ -18,6 +28,7 @@ export interface ResumeEntry {
   bullets: ResumeBullet[];
 }
 
+// One school
 export interface ResumeEducation {
   school: string;
   degree: string;
@@ -27,11 +38,13 @@ export interface ResumeEducation {
   coursework: string[];
 }
 
+// A group of skills under one name
 export interface ResumeSkillGroup {
   label: string;
   skills: string[];
 }
 
+// Everything a resume contains
 export interface ResumeData {
   contact: {
     fullName: string;
@@ -49,6 +62,7 @@ export interface ResumeData {
 
 export type ResumeSection = "education" | "experience" | "projects" | "skills";
 
+// How the page is laid out
 export interface ResumeTemplate {
   page: {
     size: "letter";
@@ -62,6 +76,7 @@ export interface ResumeTemplate {
   sectionTitles: Record<ResumeSection, string>;
 }
 
+// The layout: one page, with the sections in this order
 export const resumeTemplate: ResumeTemplate = {
   page: {
     size: "letter",

@@ -1,7 +1,16 @@
+/*
+ * Answers that come straight from the profile
+ *
+ * In plain words: many form questions have a fixed, known answer, such as name, school or expected
+ * pay. This file recognises them, however they are worded, and answers them without any AI. When a
+ * question is unclear it gives no answer, and the user decides.
+ */
+
 import type { Question } from "./question.js";
 import type { AIAnswer } from "./groq.js";
 import type { Profile as ApplicantProfile } from "./profile.js";
 
+// The user's own statements about their right to work; null means "not said"
 type WorkAuthorization = {
   authorizedToWorkInUS?: boolean | null;
   requiresSponsorshipNow?: boolean | null;
@@ -21,6 +30,7 @@ type ExtendedProfile = ApplicantProfile & {
   };
 };
 
+// Simplifies a question so different spellings look the same
 function normalizeLabel(label: string): string {
   return label
     .toLowerCase()
@@ -32,6 +42,7 @@ function normalizeLabel(label: string): string {
     .trim();
 }
 
+// The same, and drops openings like "Please enter your..."
 function normalizePersonalLabel(label: string): string {
   return normalizeLabel(label)
     .replace(/:/g, "")
@@ -320,6 +331,7 @@ const AGREEMENT_LABEL =
 const NOT_AGREEMENT =
   /bound by|subject to|party to|restrict|non.?compet|non.?solicit|confidentiality agreement|signed|any agreements?|have you (?:ever )?(?:entered|signed)/i;
 
+// True when the text is a real question, not just a field name
 function asksQuestion(label: string): boolean {
   return (
     label.includes("?") || /^\s*(?:are|have|do|does|did|is|was|were|will|would|can|could)\b/i.test(label)
@@ -373,6 +385,7 @@ export function resolveAgreementAnswer(question: Question, profile: ApplicantPro
   };
 }
 
+// True for questions about visas, citizenship or the right to work. The app never guesses these.
 export function isWorkAuthorizationQuestion(label: string): boolean {
   return /sponsor|visa|citizen|refugee|export.control|clearance|work.authorization|authori[sz]ed to work|legally work|eligible to work|right to work|work permit|employment eligibility/i.test(
     label
@@ -468,9 +481,11 @@ export type ApplicationContext = {
   appliedBefore: boolean;
 };
 
+// Fields where one of the given options is picked, and fields where text is typed
 const CHOICE_TYPES = ["combobox", "radio", "select", "checkbox"];
 const TEXT_TYPES = ["text", "textarea"];
 
+// Makes one finished answer and writes the reason to the log
 function answer(question: Question, value: string, reason: string): AIAnswer {
   console.log(`Default answer (${reason}): ${question.label} -> ${value}`);
   return { id: question.id, value, status: "answered" };
@@ -520,6 +535,7 @@ function fittingRange(options: string[], amount: number): string | null {
   return fitting.length === 1 ? fitting[0]! : null;
 }
 
+// Expected pay, as an hourly or yearly amount or as a range from a list
 function salaryAnswer(question: Question, rate?: number, annual?: number): AIAnswer | null {
   const yearly = /annual|per year|yearly|\bbase salary\b|\/\s*yr\b/i.test(question.label);
 
@@ -542,6 +558,7 @@ function salaryAnswer(question: Question, rate?: number, annual?: number): AIAns
   return option ? answer(question, option, "salary") : null;
 }
 
+// "How did you hear about us?"
 function heardAboutAnswer(question: Question, source: string): AIAnswer | null {
   if (TEXT_TYPES.includes(question.type)) {
     return answer(question, source, "source");
@@ -568,9 +585,11 @@ function heardAboutAnswer(question: Question, source: string): AIAnswer | null {
   return matches.length === 1 ? answer(question, matches[0]!, "source") : null;
 }
 
+// Well-known job websites
 const JOB_BOARDS =
   /linkedin|indeed|handshake|glassdoor|ziprecruiter|simplify|monster|dice|wellfound|built ?in/i;
 
+// Answers "No", but only when the form has one clear "No"
 function noAnswer(question: Question, reason: string): AIAnswer | null {
   if (CHOICE_TYPES.includes(question.type)) {
     const no = noOption(question.options);
@@ -580,6 +599,7 @@ function noAnswer(question: Question, reason: string): AIAnswer | null {
   return TEXT_TYPES.includes(question.type) ? answer(question, "No", reason) : null;
 }
 
+// Answers "Yes", but only when the form has one clear "Yes"
 function yesAnswer(question: Question, reason: string): AIAnswer | null {
   if (CHOICE_TYPES.includes(question.type)) {
     const yes = question.options.filter(o => /^\s*yes\b/i.test(o));
@@ -694,6 +714,7 @@ function normalizeSchool(name: string): string {
     .trim();
 }
 
+// Questions that mention school but don't ask for its name
 const NOT_SCHOOL_NAME =
   /high school|school year|returning to school|enrolled|degree|major|gpa|graduat|organization|club|student|attending [a-z]+ university\?/i;
 
@@ -784,6 +805,7 @@ export function resolveSchoolOrAddress(question: Question, profile: ApplicantPro
 // Only an option that clearly means the profile value is chosen.
 const NOT_ANSWER = /decline|don.?t wish|do not wish|prefer not|not to (?:answer|disclose|say)|choose not/i;
 
+// The one option that fits; none when several do, so the app never picks by chance
 function uniqueOption(options: string[], test: (option: string) => boolean): string | null {
   const found = options.filter(o => !NOT_ANSWER.test(o) && test(o));
   return found.length === 1 ? found[0]! : null;
@@ -807,6 +829,8 @@ function sameMeaning(options: string[], value: string): string | null {
 // "No" answers worded differently: "No", "No, I am not a veteran"
 const isNo = (o: string) => /^\s*no\b/i.test(o) || /\bi am not\b|\bnot a\b/i.test(o);
 
+// Voluntary questions (gender, race, veteran, disability): only what the user put in the profile,
+// and only when one option clearly means the same
 export function resolveVoluntaryAnswer(question: Question, profile: ApplicantProfile): AIAnswer | null {
   if (!CHOICE_TYPES.includes(question.type) || !question.options.length) return null;
 
